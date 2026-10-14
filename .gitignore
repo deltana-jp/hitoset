@@ -1,0 +1,11 @@
+.gradle/
+**/build/
+local.properties
+*.jks
+signing/
+*.keystore
+
+.kotlin/
+review-artifact/
+
+verification/
