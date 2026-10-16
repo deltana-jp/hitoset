@@ -96,18 +96,13 @@ class MainActivity : ComponentActivity() {
         }
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding).widthIn(max = 640.dp).padding(horizontal = 20.dp)) {
-            Row(Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text("ひとセット", fontSize = 28.sp, fontWeight = FontWeight.Bold)
-                    Text("積み重ねを、手の中に。", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
-                }
-                Text("LOCAL", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
-            }
+            Text("ひとセット", fontSize = 28.sp, fontWeight = FontWeight.Bold,
+                modifier = Modifier.padding(top = 12.dp, bottom = 8.dp))
             if (!vm.ready) { LinearProgressIndicator(Modifier.fillMaxWidth()); Text("記録を読み込んでいます") }
             if (vm.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
             if (tab == 2) {
                 Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                    Text("自分の記録を、自分で保管", style = MaterialTheme.typography.titleLarge)
+                    Text("バックアップ", style = MaterialTheme.typography.titleLarge)
                     Text("${vm.rows.size} セットを端末に保存中。ログインや通信はありません。端末の故障やアプリ削除に備えて、定期的に書き出してください。")
                     Button(onClick = { export.launch("hitoset-$today.json") }, enabled = vm.ready && !vm.busy, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) { Text("JSONを書き出す") }
                     OutlinedButton(onClick = { restore.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) }, enabled = vm.ready && !vm.busy, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) { Text("JSONから復元する") }
@@ -135,24 +130,27 @@ class MainActivity : ComponentActivity() {
                     Column(Modifier.padding(16.dp)) {
                         Text("記録する種目を選択  ▾", style = MaterialTheme.typography.labelMedium)
                         Text(selected.name, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                        Text(previous?.let { "前回 ${it.date} · ${it.summary()}" } ?: "最初のセットを記録しましょう", style = MaterialTheme.typography.bodySmall)
+                        Text(previous?.let { "前回 ${it.date} · ${it.summary()}" } ?: "前回の記録なし", style = MaterialTheme.typography.bodySmall)
                     }
                 }
                 Text("${day.size} セット · ${day.map { it.exerciseId }.distinct().size} 種目", modifier = Modifier.padding(vertical = 8.dp), style = MaterialTheme.typography.labelLarge)
                 }
                 if (day.isEmpty()) {
                     item {
-                        Text("まだ記録がありません\n種目を選んで、下のボタンから。", modifier = Modifier.padding(vertical = 40.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("記録がありません", modifier = Modifier.padding(vertical = 24.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 } else {
                     items(day.asReversed(), key = { it.id }) { s ->
                         Card(modifier = Modifier.fillMaxWidth()) {
-                            Row(Modifier.padding(start = 16.dp, top = 8.dp, bottom = 8.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Row(Modifier.padding(start = 12.dp, top = 4.dp, bottom = 4.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Column(Modifier.weight(1f).clickable(enabled = !vm.busy) {
                                     editId = s.id; draftDate = s.date; draftExercise = s.exerciseId; draftId = s.id
-                                }.padding(vertical = 8.dp)) {
-                                    Text("${day.indexOf(s) + 1} セット目", style = MaterialTheme.typography.labelSmall)
-                                    Text(Exercises.get(s.exerciseId).name + if (s.warmup) " · アップ" else "", style = MaterialTheme.typography.labelLarge)
+                                }.heightIn(min = 48.dp).padding(vertical = 4.dp), verticalArrangement = Arrangement.Center) {
+                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        Text("${day.indexOf(s) + 1} セット目", style = MaterialTheme.typography.labelSmall)
+                                        Text(Exercises.get(s.exerciseId).name + if (s.warmup) " · アップ" else "", style = MaterialTheme.typography.labelLarge,
+                                            modifier = Modifier.weight(1f))
+                                    }
                                     Text(s.summary(), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                                 }
                                 TextButton(onClick = { editId = s.id; draftDate = s.date; draftExercise = s.exerciseId; draftId = s.id }, enabled = !vm.busy) { Text("訂正") }
