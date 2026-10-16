@@ -26,13 +26,6 @@ jobs:
           printf '%s/bin\n' "$JAVA_HOME_21_X64" >> "$GITHUB_PATH"
           test -f "$ANDROID_HOME/platforms/android-36/android.jar"
           test -x "$ANDROID_HOME/build-tools/35.0.0/apksigner"
-      - name: Generate disposable review signing key
-        run: |
-          mkdir -p signing
-          keytool -genkeypair -noprompt -keystore signing/debug.keystore \
-            -storepass android -keypass android -alias androiddebugkey \
-            -keyalg RSA -keysize 2048 -validity 30 \
-            -dname 'CN=HitoSet Review,OU=Testing,O=HitoSet,C=JP'
       - name: Build, test and lint review application
         run: bash ./gradlew --no-daemon -PreviewBuild=true assembleDebug testDebugUnitTest lintDebug
       - name: Prepare APK and checksums
