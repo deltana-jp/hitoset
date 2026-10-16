@@ -4,18 +4,23 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
     id("org.jetbrains.kotlin.kapt")
 }
-val reviewBuild = providers.gradleProperty("reviewBuild").orNull == "true"
 android {
     namespace = "jp.aebash.workout"
     compileSdk = 36
     defaultConfig {
-        applicationId = if (reviewBuild) "jp.aebash.hitoset.review" else "jp.aebash.hitoset"
-        manifestPlaceholders["appLabel"] = if (reviewBuild) "ひとセット（レビュー）" else "ひとセット"
+        applicationId = "jp.aebash.hitoset"
+        manifestPlaceholders["appLabel"] = "ひとセット"
         minSdk = 26
         targetSdk = 36
         versionCode = 4
-        versionName = if (reviewBuild) "1.1.0-review" else "1.1.0"
+        versionName = "1.1.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+    }
+    signingConfigs.getByName("debug") {
+        storeFile = rootProject.file("signing/debug.keystore")
+        storePassword = "android"
+        keyAlias = "androiddebugkey"
+        keyPassword = "android"
     }
     buildFeatures { compose = true }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }

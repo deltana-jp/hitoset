@@ -1,11 +1,14 @@
-name: Android review APK
+name: Android debug APK
 on:
   pull_request:
     branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
 permissions:
   contents: read
 concurrency:
-  group: android-review-${{ github.event.pull_request.number }}
+  group: android-debug-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 jobs:
   build:
@@ -17,7 +20,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.event.pull_request.head.sha }}
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
       - name: Use installed JDK and SDK
         run: |
@@ -26,31 +29,31 @@ jobs:
           printf '%s/bin\n' "$JAVA_HOME_21_X64" >> "$GITHUB_PATH"
           test -f "$ANDROID_HOME/platforms/android-36/android.jar"
           test -x "$ANDROID_HOME/build-tools/35.0.0/apksigner"
-      - name: Build, test and lint review application
-        run: bash ./gradlew --no-daemon -PreviewBuild=true assembleDebug testDebugUnitTest lintDebug
+      - name: Build, test and lint debug application
+        run: bash ./gradlew --no-daemon assembleDebug testDebugUnitTest lintDebug
       - name: Prepare APK and checksums
         env:
-          REVIEW_SHA: ${{ github.event.pull_request.head.sha }}
+          BUILD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
-          mkdir -p review-artifact
-          cp app/build/outputs/apk/debug/app-debug.apk "review-artifact/hitoset-1.1.0-review-${REVIEW_SHA}.apk"
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose app/build/outputs/apk/debug/app-debug.apk > review-artifact/signature.txt
-          printf '%s\n' "$REVIEW_SHA" > review-artifact/COMMIT.txt
-          cp HEALTH_CONNECT.md review-artifact/
-          cd review-artifact
+          mkdir -p apk-artifact
+          cp app/build/outputs/apk/debug/app-debug.apk "apk-artifact/hitoset-debug-${BUILD_SHA}.apk"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs app/build/outputs/apk/debug/app-debug.apk > apk-artifact/signature.txt
+          printf '%s\n' "$BUILD_SHA" > apk-artifact/COMMIT.txt
+          cp HEALTH_CONNECT.md apk-artifact/
+          cd apk-artifact
           sha256sum *.apk > SHA256SUMS.txt
-      - name: Review APK (7 days)
+      - name: Debug APK (7 days)
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
-          name: hitoset-1.1.0-review-${{ github.event.pull_request.head.sha }}
+          name: hitoset-debug-${{ github.event.pull_request.head.sha || github.sha }}
           retention-days: 7
           if-no-files-found: error
-          path: review-artifact/
+          path: apk-artifact/
       - name: Test and lint reports (7 days)
         if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
-          name: reports-${{ github.event.pull_request.head.sha }}
+          name: reports-${{ github.event.pull_request.head.sha || github.sha }}
           retention-days: 7
           if-no-files-found: warn
           path: |

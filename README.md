@@ -5,7 +5,7 @@ AI、ログイン、クラウド同期、INTERNET権限はありません。1.1.
 
 ## 使い方
 
-1. レビュー対象のAPKをAndroid端末へ移し、ファイルアプリから開く。配布方式・通常版とレビュー版の違いは[レビューAPKと検証](#レビューapkと検証)参照。PRのChecksから成功runのActions artifactを取得する。
+1. debug APKをAndroid端末へ移し、ファイルアプリから開く。取得方法は[APK配布と検証](#apk配布と検証)参照。
 2. 端末から求められた場合、そのファイルアプリに「不明なアプリのインストール」を許可する。
 3. 「今日」で種目カードを押し、25種目から選ぶ。
 4. 下の「＋ セット追加」で重量・回数または秒数を入力し、「保存する」。重量は±2.5kg、回数は±1、時間は±30秒のボタンも使える。
@@ -53,7 +53,11 @@ JDK 17以上、Android SDK platform 36 / build-tools 35.0.0を用意する。
 - バージョンを固定し、Room schema v1とv2を `app/schemas` に出力。破壊的migrationは使用しない。
 - 初回ビルドとRobolectricテストはGoogle Maven/Maven Central等から依存を取得する。
 
-debugビルドはAndroid標準の署名設定を使います。署名鍵は各開発環境の `$HOME/.android/debug.keystore`（Windowsでは `%USERPROFILE%\.android\debug.keystore`）に自動生成されるため、プロジェクト内への鍵の配置は不要です。配布済みAPKと鍵が異なる場合は上書きインストールできません。アンインストールすると端末内の記録が消えるため、事前にJSONを書き出してください。データを残して上書き更新するには、同じapplicationIdと同じ署名鍵が必要です。debug署名は開発専用であり、本番署名には使用しないでください。
+debugビルドはGit管理された、このアプリ専用の `signing/debug.keystore` を使います。Actions・Android Studio・ローカルCLIのすべてで同じapplicationId `jp.aebash.hitoset` と鍵を使うため、環境をまたいで上書きインストールできます。鍵の個別配置やSecrets設定は不要です。この鍵とパスワードは公開前提の開発用であり、誰でも同じ署名のAPKを作れます。信頼するソース・Actions runから取得したAPKだけをインストールしてください。本番署名や他アプリには絶対に流用せず、release用の秘密鍵は別途Git管理外で保管してください。releaseビルドにこの鍵は設定していません。
+
+実機へUSB接続してローカル版をインストールする場合は `./gradlew installDebug`（Windowsは `.\gradlew.bat installDebug`）を実行します。`versionCode` はリポジトリで共通管理し、配布更新時に増やしてください。端末に入っている版より低い値のAPKは通常インストールできません。
+
+以前の配布APK・環境別debug鍵でインストールしたAPKは、今回の共通鍵と異なるため上書きできない場合があります。初回の入れ替え前にJSONを書き出し、必要ならアンインストールしてから新APKを入れて復元してください。アンインストールすると端末内の記録が消えます。旧 `jp.aebash.hitoset.review` は別アプリなので、必要な記録をJSONで移してください。Health Connectに送信済みの記録がある場合は、旧アプリを削除する前に整理してください。
 
 成果物: `app/build/outputs/apk/debug/app-debug.apk`
 テスト: `app/build/reports/tests/testDebugUnitTest/index.html`
@@ -73,10 +77,10 @@ lint: `app/build/reports/lint-results-debug.html`
 
 1.1.0では1セットに実時刻を入力・確認した場合に限り書き込む。Roomを正本にして変更/削除の反映待ちを保持し、再送は固定client IDでupsertする。重量など対応しない項目は送らない。詳細は[HEALTH_CONNECT.md](HEALTH_CONNECT.md)。
 
-## レビューAPKと検証
+## APK配布と検証
 
-PRのChecksから成功したActions runを開き、Artifactsの `hitoset-1.1.0-review-<SHA>` をダウンロードする。保持期間は7日。APK、SHA256SUMS.txt、COMMIT.txt、Health Connectの操作説明を含む。テスト・lintレポートは同じrunの `reports-<SHA>` にある。実行結果はPRに記載する。
+mainへのpush、main宛てPR、手動実行で「Android debug APK」が動きます。成功したActions runから、Artifactsの `hitoset-debug-<SHA>` をダウンロードしてください。保持期間は7日。APK、SHA256SUMS.txt、COMMIT.txt、署名証明書情報、Health Connectの操作説明を含みます。テスト・lintレポートは同じrunの `reports-<SHA>` にあります。継続利用するAPKはmainの成功runから取得することを推奨します。
 
-CIは `-PreviewBuild=true` で別ID `jp.aebash.hitoset.review` / 「ひとセット（レビュー）」を生成する。通常版は残してテストデータで試す。CIの署名鍵は毎回変わるため、別runのレビュー版へ上書き更新できない。再インストールには旧レビュー版の削除が必要で、その版の端末内データは消える。必要な記録は先にJSONへ退避し、HCへ送ったテスト記録も削除前に整理する。通常版を更新する場合は元の署名鍵が必要。
+Actionsもローカルも同じdebugアプリであり、上書きすると同じ端末内DBを使います。PR版も普段の記録へ影響するため、インストール前にJSONバックアップを取ってください。APKの配布を行うだけで、端末への自動インストールは行いません。
 
 テストはJVM/Robolectric・Compose UI test。実機のHealth Connect、OSのファイル選択・戻るジェスチャー・プロセス終了からの復帰は別途実機で確認する。

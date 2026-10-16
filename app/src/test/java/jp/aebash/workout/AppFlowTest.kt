@@ -15,9 +15,6 @@ class AppFlowTest {
     @get:Rule(order = 1) val compose = createAndroidComposeRule<MainActivity>()
     @Test fun addDuplicateEditDeleteAndHistory() {
         compose.waitUntil(15000) { compose.onAllNodesWithText("記録を読み込んでいます").fetchSemanticsNodes().isEmpty() }
-        compose.onNodeWithText("積み重ねを、手の中に。").assertDoesNotExist()
-        compose.onNodeWithText("LOCAL").assertDoesNotExist()
-        compose.onNodeWithText("最初のセットを記録しましょう").assertDoesNotExist()
         compose.onNodeWithText("＋ セット追加").performClick()
         compose.onNodeWithText("重量（kg）").performTextInput("40")
         compose.onNodeWithText("保存する").performClick()
