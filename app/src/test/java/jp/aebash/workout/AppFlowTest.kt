@@ -23,6 +23,12 @@ class AppFlowTest {
         compose.onNodeWithText("前セット複製").performClick()
         compose.waitUntil(15000) { compose.onAllNodesWithText("2 セット · 1 種目").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithTag("records").performScrollToIndex(1)
+        compose.onAllNodes(hasText("セット目", substring = true), useUnmergedTree = true)[0].assertTextEquals("2 セット目")
+        compose.onNodeWithText("履歴").performClick()
+        compose.onNodeWithTag("records").performScrollToIndex(1)
+        compose.onAllNodes(hasText("セット目", substring = true), useUnmergedTree = true)[0].assertTextEquals("2 セット目")
+        compose.onNodeWithText("今日", useUnmergedTree = true).performClick()
+        compose.onNodeWithTag("records").performScrollToIndex(1)
         compose.waitUntil(15000) { compose.onAllNodes(hasText("訂正") and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
         compose.onAllNodesWithText("訂正")[0].performScrollTo().performClick()
         compose.onNodeWithText("回数").performTextReplacement("8")
