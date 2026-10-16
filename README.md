@@ -53,7 +53,7 @@ JDK 17以上、Android SDK platform 36 / build-tools 35.0.0を用意する。
 - バージョンを固定し、Room schema v1とv2を `app/schemas` に出力。破壊的migrationは使用しない。
 - 初回ビルドとRobolectricテストはGoogle Maven/Maven Central等から依存を取得する。
 
-署名鍵はGitに含めません。ビルドには `signing/debug.keystore` を用意してください。配布済みAPKをデータを残して更新するには、同じapplicationIdと同じ署名鍵が必要です。新しい鍵で作ったAPKはそのまま上書きインストールできません。開発用署名であり、公開配布・本番署名には使用しないでください。
+debugビルドはAndroid標準の署名設定を使います。署名鍵は各開発環境の `$HOME/.android/debug.keystore`（Windowsでは `%USERPROFILE%\.android\debug.keystore`）に自動生成されるため、プロジェクト内への鍵の配置は不要です。配布済みAPKと鍵が異なる場合は上書きインストールできません。アンインストールすると端末内の記録が消えるため、事前にJSONを書き出してください。データを残して上書き更新するには、同じapplicationIdと同じ署名鍵が必要です。debug署名は開発専用であり、本番署名には使用しないでください。
 
 成果物: `app/build/outputs/apk/debug/app-debug.apk`
 テスト: `app/build/reports/tests/testDebugUnitTest/index.html`
