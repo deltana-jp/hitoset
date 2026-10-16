@@ -145,7 +145,7 @@ class MainActivity : ComponentActivity() {
                         Text("まだ記録がありません\n種目を選んで、下のボタンから。", modifier = Modifier.padding(vertical = 40.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 } else {
-                    items(day, key = { it.id }) { s ->
+                    items(day.asReversed(), key = { it.id }) { s ->
                         Card(modifier = Modifier.fillMaxWidth()) {
                             Row(Modifier.padding(start = 16.dp, top = 8.dp, bottom = 8.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Column(Modifier.weight(1f).clickable(enabled = !vm.busy) {
