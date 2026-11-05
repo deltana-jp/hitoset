@@ -164,7 +164,7 @@ class MainActivity : ComponentActivity() {
         }
     }
     if (healthPanel) HealthPanel(vm) { healthPanel = false }
-    if (picker) ExercisePicker(exerciseId, { exerciseId = it; picker = false }, { picker = false })
+    if (picker) ExercisePicker(exerciseId, recentExercises(vm.rows), { exerciseId = it; picker = false }, { picker = false })
     draftId?.let { id ->
         val existing = editId?.let { key -> vm.rows.find { it.id == key } }
         // Editing waits for Room after recreation; never turn a missing edit into a new record.
@@ -190,18 +190,33 @@ class MainActivity : ComponentActivity() {
         DatePickerDialog(context, { _, y, m, day -> onChange(LocalDate.of(y, m + 1, day).toString()) }, d.year, d.monthValue - 1, d.dayOfMonth).show()
     }
 }
-@Composable fun ExercisePicker(selected: String, onPick: (String) -> Unit, close: () -> Unit) {
+@Composable fun ExercisePicker(selected: String, recent: List<Exercise>, onPick: (String) -> Unit, close: () -> Unit) {
     var search by rememberSaveable { mutableStateOf("") }
+    // Recorded exercises come first while browsing; a search covers all 26 without duplicates.
+    val showRecent = search.isBlank() && recent.isNotEmpty()
     AlertDialog(onDismissRequest = close, title = { Text("種目を選ぶ") }, text = {
         Column {
             OutlinedTextField(search, { search = it }, label = { Text("種目名で検索") }, singleLine = true)
             LazyColumn(Modifier.heightIn(max = 420.dp)) {
+                if (showRecent) {
+                    item { PickerHeading("最近つかった種目") }
+                    items(recent, key = { "recent-${it.id}" }) { e -> ExerciseRow(e, selected, onPick) }
+                    item { HorizontalDivider(); PickerHeading("すべての種目") }
+                }
                 items(Exercises.all.filter { it.name.contains(search, true) || it.group.contains(search) }, key = { it.id }) { e ->
-                    ListItem(headlineContent = { Text(e.name, fontWeight = if (e.id == selected) FontWeight.Bold else FontWeight.Normal) }, supportingContent = { Text(e.group) }, modifier = Modifier.clickable { onPick(e.id) })
+                    ExerciseRow(e, selected, onPick)
                 }
             }
         }
     }, confirmButton = { TextButton(onClick = close) { Text("閉じる") } })
+}
+@Composable private fun PickerHeading(text: String) {
+    Text(text, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary,
+        modifier = Modifier.padding(start = 16.dp, top = 12.dp, bottom = 4.dp))
+}
+@Composable private fun ExerciseRow(e: Exercise, selected: String, onPick: (String) -> Unit) {
+    ListItem(headlineContent = { Text(e.name, fontWeight = if (e.id == selected) FontWeight.Bold else FontWeight.Normal) },
+        supportingContent = { Text(e.group) }, modifier = Modifier.clickable { onPick(e.id) })
 }
 
 @Composable fun SetEditor(id: String, initialDate: String, exerciseId: String, existing: SetRecord?, busy: Boolean, editing: Boolean,

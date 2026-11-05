@@ -37,7 +37,16 @@ object Exercises {
         Exercise("breaststroke", "平泳ぎ", "cardio", "有酸素")
     )
     fun get(id: String) = all.firstOrNull { it.id == id } ?: error("対応していない種目です")
+    fun find(id: String) = all.firstOrNull { it.id == id }
 }
+
+// Exercises already recorded, most recently used first. Unknown ids are skipped.
+fun recentExercises(rows: List<SetRecord>, limit: Int = 6): List<Exercise> =
+    rows.sortedWith(compareByDescending<SetRecord> { it.date }.thenByDescending { it.position })
+        .map { it.exerciseId }
+        .distinct()
+        .mapNotNull { Exercises.find(it) }
+        .take(limit)
 
 @Entity(tableName = "sets")
 data class SetRecord(
