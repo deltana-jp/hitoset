@@ -12,6 +12,7 @@ object Exercises {
         Exercise("bench-press", "ベンチプレス", "weight", "胸・肩"),
         Exercise("incline-dumbbell-press", "インクラインダンベルプレス", "weight", "胸・肩"),
         Exercise("chest-press", "チェストプレス", "weight", "胸・肩"),
+        Exercise("push-up", "腕立て伏せ", "bodyweight", "胸・肩"),
         Exercise("side-raise", "サイドレイズ", "weight", "胸・肩"),
         Exercise("shoulder-press", "ショルダープレス", "weight", "胸・肩"),
         Exercise("lat-pulldown", "ラットプルダウン", "weight", "背中"),
