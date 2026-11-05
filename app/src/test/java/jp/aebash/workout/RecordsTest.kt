@@ -24,7 +24,7 @@ class RecordsTest {
     @Test fun invalidWeightRejected() { listOf("NaN", "-1", "0", "1.0001", "2001", "1e3").forEach { assertThrows(Exception::class.java) { Rules.grams(it) } } }
     @Test fun decimalRepsRejected() { assertThrows(IllegalArgumentException::class.java) { Rules.positiveInt("1.5", 10000, "回数") } }
     @Test fun dateBoundaryAndLeap() { assertEquals("2024-02-29", Rules.date("2024-02-29")); assertThrows(Exception::class.java) { Rules.date("2026-02-29") } }
-    @Test fun seedKindsAndIds() { assertEquals(25, Exercises.all.size); assertEquals(25, Exercises.all.map { it.id }.distinct().size) }
+    @Test fun seedKindsAndIds() { assertEquals(26, Exercises.all.size); assertEquals(26, Exercises.all.map { it.id }.distinct().size) }
     @Test fun bodyweightAndUnknownRemainDistinct() = runBlocking {
         val a = sample().copy(weightMode = "bodyweight", weightGrams = null)
         val b = sample().copy(weightMode = "unknown", weightGrams = null)
