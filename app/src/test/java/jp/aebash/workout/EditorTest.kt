@@ -10,7 +10,7 @@ import org.robolectric.annotation.Config
 import java.util.UUID
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [35])
+@Config(sdk = [35], qualifiers = "ja")
 class EditorTest {
     @get:Rule val compose = createComposeRule()
     @Test fun saveNumericalSet() {

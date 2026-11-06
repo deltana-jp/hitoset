@@ -8,6 +8,9 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -34,7 +37,8 @@ import java.util.UUID
     var draftExercise by rememberSaveable { mutableStateOf(exerciseId) }
     var deleting by remember { mutableStateOf<SetRecord?>(null) }
     val snack = remember { SnackbarHostState() }
-    LaunchedEffect(vm.notice) { vm.notice?.let { snack.showSnackbar(it); vm.clearNotice() } }
+    val resources = LocalContext.current.resources
+    LaunchedEffect(vm.notice) { vm.notice?.let { snack.showSnackbar(it.resolve(resources)); vm.clearNotice() } }
     val export = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { it?.let(vm::export) }
     val restore = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { it?.let(vm::previewImport) }
     val onDate = rememberDatePicker(historyDate) { historyDate = it }
@@ -50,24 +54,24 @@ import java.util.UUID
                 if (tab != 2) {
                     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedButton(onClick = { previous?.let { vm.duplicate(it, date) } }, enabled = previous != null && vm.ready && !vm.busy,
-                            modifier = Modifier.weight(1f).heightIn(min = 56.dp)) { Text("前セット複製") }
+                            modifier = Modifier.weight(1f).heightIn(min = 56.dp)) { Text(stringResource(R.string.duplicate_previous)) }
                         Button(onClick = {
                             editId = null; draftDate = date; draftExercise = exerciseId; draftId = UUID.randomUUID().toString()
-                        }, enabled = vm.ready && !vm.busy, modifier = Modifier.weight(1f).heightIn(min = 56.dp)) { Text("＋ セット追加") }
+                        }, enabled = vm.ready && !vm.busy, modifier = Modifier.weight(1f).heightIn(min = 56.dp)) { Text(stringResource(R.string.add_set)) }
                     }
                 }
                 NavigationBar {
-                    listOf("今日", "履歴", "バックアップ").forEachIndexed { i, label ->
-                        NavigationBarItem(selected = tab == i, onClick = { tab = i }, icon = { Text(listOf("●", "▤", "↗")[i], fontSize = 22.sp) }, label = { Text(label) })
+                    listOf(R.string.tab_today, R.string.tab_history, R.string.tab_backup).forEachIndexed { i, label ->
+                        NavigationBarItem(selected = tab == i, onClick = { tab = i }, icon = { Text(listOf("●", "▤", "↗")[i], fontSize = 22.sp) }, label = { Text(stringResource(label)) })
                     }
                 }
             }
         }
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding).widthIn(max = 640.dp).padding(horizontal = 20.dp)) {
-            Text("ひとセット", fontSize = 28.sp, fontWeight = FontWeight.Bold,
+            Text(stringResource(R.string.app_name), fontSize = 28.sp, fontWeight = FontWeight.Bold,
                 modifier = Modifier.padding(top = 12.dp, bottom = 8.dp))
-            if (!vm.ready) { LinearProgressIndicator(Modifier.fillMaxWidth()); Text("記録を読み込んでいます") }
+            if (!vm.ready) { LinearProgressIndicator(Modifier.fillMaxWidth()); Text(stringResource(R.string.loading_records)) }
             if (vm.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
             if (tab == 2) {
                 BackupScreen(vm, today, onExport = { export.launch("hitoset-$today.json") },
@@ -91,13 +95,13 @@ import java.util.UUID
             onClose = { if (!vm.busy) draftId = null },
             onSave = { vm.save(it, editId != null) { draftId = null } })
     }
-    deleting?.let { s -> AlertDialog(onDismissRequest = { if (!vm.busy) deleting = null }, title = { Text("このセットを削除？") },
-        text = { Text("${Exercises.get(s.exerciseId).name}\n${s.summary()}\n削除は元に戻せません。Health Connectに送信済みの場合、バックアップ→連携・送信状態から削除を反映してください。") },
-        confirmButton = { TextButton(onClick = { vm.delete(s) { deleting = null } }, enabled = !vm.busy) { Text("削除する") } },
-        dismissButton = { TextButton(onClick = { deleting = null }, enabled = !vm.busy) { Text("キャンセル") } }) }
-    vm.pendingImport?.let { rows -> AlertDialog(onDismissRequest = vm::cancelImport, title = { Text("${rows.size}件のバックアップを復元？") },
-        text = { Text("記録を追加します。重複はスキップします。同じIDで内容が違う場合、復元をすべて中止します。") },
-        confirmButton = { TextButton(onClick = vm::restore, enabled = !vm.busy) { Text("復元する") } },
-        dismissButton = { TextButton(onClick = vm::cancelImport, enabled = !vm.busy) { Text("キャンセル") } }) }
-    vm.error?.let { message -> AlertDialog(onDismissRequest = vm::clearError, title = { Text("処理を確認してください") }, text = { Text(message) }, confirmButton = { TextButton(onClick = vm::clearError) { Text("閉じる") } }) }
+    deleting?.let { s -> AlertDialog(onDismissRequest = { if (!vm.busy) deleting = null }, title = { Text(stringResource(R.string.delete_set_title)) },
+        text = { Text(stringResource(R.string.delete_set_body, Exercises.get(s.exerciseId).label(), s.summary().str())) },
+        confirmButton = { TextButton(onClick = { vm.delete(s) { deleting = null } }, enabled = !vm.busy) { Text(stringResource(R.string.delete_confirm)) } },
+        dismissButton = { TextButton(onClick = { deleting = null }, enabled = !vm.busy) { Text(stringResource(R.string.cancel)) } }) }
+    vm.pendingImport?.let { rows -> AlertDialog(onDismissRequest = vm::cancelImport, title = { Text(pluralStringResource(R.plurals.restore_title, rows.size, rows.size)) },
+        text = { Text(stringResource(R.string.restore_body)) },
+        confirmButton = { TextButton(onClick = vm::restore, enabled = !vm.busy) { Text(stringResource(R.string.restore_confirm)) } },
+        dismissButton = { TextButton(onClick = vm::cancelImport, enabled = !vm.busy) { Text(stringResource(R.string.cancel)) } }) }
+    vm.error?.let { message -> AlertDialog(onDismissRequest = vm::clearError, title = { Text(stringResource(R.string.error_title)) }, text = { Text(message.str()) }, confirmButton = { TextButton(onClick = vm::clearError) { Text(stringResource(R.string.close)) } }) }
 }

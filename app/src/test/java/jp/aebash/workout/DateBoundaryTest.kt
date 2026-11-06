@@ -13,7 +13,7 @@ import java.time.Instant
 import java.util.TimeZone
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [35])
+@Config(sdk = [35], qualifiers = "ja")
 class DateBoundaryTest {
     @get:Rule(order = 0) val applicationFactory = ApplicationFactoryIsolationRule()
     @get:Rule(order = 1) val compose = createAndroidComposeRule<MainActivity>()

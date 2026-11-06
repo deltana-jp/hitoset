@@ -12,50 +12,50 @@ class WorkoutViewModel(app: Application) : AndroidViewModel(app) {
     private val db = WorkoutDb.open(app)
     private val records = Records(db)
     private val healthWriter = AndroidHealthWriter(app)
-    private val healthSync = HealthSync(db, healthWriter)
+    private val healthSync = HealthSync(db, healthWriter) { Lang.of(getApplication<Application>().resources) }
     var healthLinks by mutableStateOf<List<HealthLink>>(emptyList()); private set
     var healthAvailable by mutableStateOf(false); private set
     var healthGranted by mutableStateOf(false); private set
-    var healthAvailability by mutableStateOf("未確認"); private set
+    var healthAvailability by mutableStateOf<UiText>(text(R.string.hc_unchecked)); private set
     fun refreshHealth() { viewModelScope.launch {
         try {
             val status = healthWriter.availability()
             healthAvailable = status == androidx.health.connect.client.HealthConnectClient.SDK_AVAILABLE
             healthAvailability = when(status) {
-                androidx.health.connect.client.HealthConnectClient.SDK_AVAILABLE -> "Health Connectを利用できます"
-                androidx.health.connect.client.HealthConnectClient.SDK_UNAVAILABLE_PROVIDER_UPDATE_REQUIRED -> "Health Connectの導入・更新が必要です"
-                else -> "この端末ではHealth Connectを利用できません"
+                androidx.health.connect.client.HealthConnectClient.SDK_AVAILABLE -> text(R.string.hc_available)
+                androidx.health.connect.client.HealthConnectClient.SDK_UNAVAILABLE_PROVIDER_UPDATE_REQUIRED -> text(R.string.hc_update_required)
+                else -> text(R.string.hc_unsupported)
             }
             healthGranted = healthAvailable && healthWriter.permitted()
-        } catch (e: Exception) { if (e is CancellationException) throw e; healthGranted = false; healthAvailability = "Health Connectに接続できません。ローカル記録は利用できます" }
+        } catch (e: Exception) { if (e is CancellationException) throw e; healthGranted = false; healthAvailability = text(R.string.hc_connect_failed) }
     } }
     fun sendHealth(id: String, start: String, end: String, done: () -> Unit) = run(healthOperation = true) {
         healthSync.setTimes(id,start,end)
         healthSync.send(id)
-        notice = "Health Connectへの送信が完了しました"
+        notice = text(R.string.notice_hc_sent)
         done()
     }
     fun forgetDeletedHealth(id: String, done: () -> Unit) = run(healthOperation = true) {
-        healthSync.forgetDeleted(id); notice = "確認に基づき端末の削除待ちを解除しました（HC操作なし）"; done()
+        healthSync.forgetDeleted(id); notice = text(R.string.notice_hc_forgotten); done()
     }
     fun deleteHealth(id: String, done: () -> Unit) = run(healthOperation = true) {
-        healthSync.remove(id); notice = "Health Connectの対応記録を削除しました"; done()
+        healthSync.remove(id); notice = text(R.string.notice_hc_deleted); done()
     }
     var rows by mutableStateOf<List<SetRecord>>(emptyList()); private set
     var ready by mutableStateOf(false); private set
     var busy by mutableStateOf(false); private set
-    var error by mutableStateOf<String?>(null); private set
-    var notice by mutableStateOf<String?>(null); private set
+    var error by mutableStateOf<UiText?>(null); private set
+    var notice by mutableStateOf<UiText?>(null); private set
     var pendingImport by mutableStateOf<List<SetRecord>?>(null); private set
     private var lastDuplicate: Long? = null
     init {
         viewModelScope.launch {
             try { healthSync.changes.collect { healthLinks = it } }
-            catch (e: Exception) { if (e is CancellationException) throw e; error = "Health Connectの対応情報を読めません" }
+            catch (e: Exception) { if (e is CancellationException) throw e; error = text(R.string.err_hc_links_load) }
         }
         viewModelScope.launch {
             try { records.changes.collect { rows = it; ready = true } }
-            catch (e: Exception) { if (e is CancellationException) throw e; error = "記録を読めません。アプリを再起動してください。${e.message.orEmpty()}" }
+            catch (e: Exception) { if (e is CancellationException) throw e; error = text(R.string.err_load_records, e.uiText()) }
         }
     }
     fun clearError() { error = null }
@@ -67,13 +67,13 @@ class WorkoutViewModel(app: Application) : AndroidViewModel(app) {
             try { action() }
             catch (e: Exception) {
                 if (e is CancellationException) throw e
-                error = (if (healthOperation) "Health Connect処理が完了しませんでした。反映済みの可能性があります。連携画面の状態を確認して再試行してください。" else "処理が完了しませんでした。入力・保存先を確認してください。") + "\n${e.message.orEmpty()}"
+                error = text(if (healthOperation) R.string.err_hc_failed else R.string.err_failed, e.uiText())
             } finally { busy = false }
         }
     }
     fun save(s: SetRecord, editing: Boolean, done: () -> Unit) = run {
         records.save(s, editing)
-        notice = if (editing) "訂正しました" else "1セット記録しました"
+        notice = text(if (editing) R.string.notice_edited else R.string.notice_saved)
         done()
     }
     fun duplicate(s: SetRecord, date: String) {
@@ -82,25 +82,25 @@ class WorkoutViewModel(app: Application) : AndroidViewModel(app) {
         lastDuplicate = now
         save(s.copy(id = UUID.randomUUID().toString(), date = date, position = 0), false) {}
     }
-    fun delete(s: SetRecord, done: () -> Unit) = run { records.delete(s.id); notice = "削除しました"; done() }
+    fun delete(s: SetRecord, done: () -> Unit) = run { records.delete(s.id); notice = text(R.string.notice_deleted); done() }
     fun export(uri: Uri) = run {
-        val text = Backup.encode(records.all())
+        val json = Backup.encode(records.all())
         withContext(Dispatchers.IO) {
-            val stream = getApplication<Application>().contentResolver.openOutputStream(uri, "wt") ?: error("ファイルを開けません")
-            stream.use { it.write(text.toByteArray(Charsets.UTF_8)); it.flush() }
+            val stream = getApplication<Application>().contentResolver.openOutputStream(uri, "wt") ?: fail(R.string.err_open_file)
+            stream.use { it.write(json.toByteArray(Charsets.UTF_8)); it.flush() }
         }
-        notice = "バックアップを書き出しました"
+        notice = text(R.string.notice_exported)
     }
     fun previewImport(uri: Uri) = run {
         pendingImport = withContext(Dispatchers.IO) {
-            val input = getApplication<Application>().contentResolver.openInputStream(uri) ?: error("ファイルを開けません")
+            val input = getApplication<Application>().contentResolver.openInputStream(uri) ?: fail(R.string.err_open_file)
             input.use { Backup.decode(Backup.read(it)) }
         }
     }
     fun cancelImport() { if (!busy) pendingImport = null }
     fun restore() {
         val incoming = pendingImport ?: return
-        run { val count = records.restore(incoming); pendingImport = null; notice = "$count 件を復元しました（同じ記録は重複しません）" }
+        run { val count = records.restore(incoming); pendingImport = null; notice = plural(R.plurals.notice_restored, count) }
     }
     override fun onCleared() { db.close() }
 }

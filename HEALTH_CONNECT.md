@@ -11,7 +11,7 @@ Roomのセット記録が正本。Health Connect（HC）は明示操作で送信
 | セットUUID | 端末内health_linksに対応づけ。HC用clientRecordIdは初回時刻設定時に生成し維持 |
 | 開始・終了 | ユーザーが入力・確認したOffsetDateTimeをInstantと各ZoneOffsetへ分解 |
 | 実施日 | 開始時刻のオフセットで表す日付と一致必須 |
-| 種目名 | titleに「種目名（1セット）」 |
+| 種目名 | titleに「種目名（1セット）」。英語表示では「Exercise (1 set)」。送信時の表示言語で書き、言語を切り替えただけでは再送待ちにしない |
 | 筋トレ種目 | session exerciseType = STRENGTH_TRAINING |
 | 散歩・プールウォーキング | WALKING（プールの区別はtitleのみ） |
 | バイク | BIKING（屋内外を推測しない） |

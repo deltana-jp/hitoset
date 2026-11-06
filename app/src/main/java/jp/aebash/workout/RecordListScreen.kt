@@ -11,6 +11,8 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 
@@ -32,7 +34,7 @@ import androidx.compose.ui.unit.dp
     LazyColumn(modifier.testTag("records"), verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(bottom = 12.dp)) {
         item {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text(if (tab == 0) "今日の記録" else "過去の記録", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+                Text(stringResource(if (tab == 0) R.string.today_records else R.string.past_records), style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
                 if (tab == 1) TextButton(onClick = onDate) { Text(historyDate) } else Text(today.substring(5).replace('-', '/'))
             }
             if (tab == 1) {
@@ -42,16 +44,18 @@ import androidx.compose.ui.unit.dp
             }
             Card(onClick = onPickExercise, modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)) {
                 Column(Modifier.padding(16.dp)) {
-                    Text("記録する種目を選択  ▾", style = MaterialTheme.typography.labelMedium)
-                    Text(selected.name, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                    Text(previous?.let { "前回 ${it.date} · ${it.summary()}" } ?: "前回の記録なし", style = MaterialTheme.typography.bodySmall)
+                    Text(stringResource(R.string.pick_exercise), style = MaterialTheme.typography.labelMedium)
+                    Text(selected.label(), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                    Text(previous?.let { stringResource(R.string.previous_set, it.date, it.summary().str()) } ?: stringResource(R.string.no_previous), style = MaterialTheme.typography.bodySmall)
                 }
             }
-            Text("${day.size} セット · ${day.map { it.exerciseId }.distinct().size} 種目", modifier = Modifier.padding(vertical = 8.dp), style = MaterialTheme.typography.labelLarge)
+            Text(day.map { it.exerciseId }.distinct().size.let { n ->
+                stringResource(R.string.day_summary, pluralStringResource(R.plurals.count_sets, day.size, day.size), pluralStringResource(R.plurals.count_exercises, n, n))
+            }, modifier = Modifier.padding(vertical = 8.dp), style = MaterialTheme.typography.labelLarge)
         }
         if (day.isEmpty()) {
             item {
-                Text("記録がありません", modifier = Modifier.padding(vertical = 24.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(stringResource(R.string.no_records), modifier = Modifier.padding(vertical = 24.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         } else {
             // asReversed() shows newest first; the displayed number still counts from the oldest set of the day.
@@ -60,14 +64,14 @@ import androidx.compose.ui.unit.dp
                     Row(Modifier.padding(start = 12.dp, top = 4.dp, bottom = 4.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f).clickable(enabled = !vm.busy) { onEdit(s) }.heightIn(min = 48.dp).padding(vertical = 4.dp), verticalArrangement = Arrangement.Center) {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Text("${day.size - i} セット目", style = MaterialTheme.typography.labelSmall)
-                                Text(Exercises.get(s.exerciseId).name + if (s.warmup) " · アップ" else "", style = MaterialTheme.typography.labelLarge,
+                                Text(stringResource(R.string.set_number, day.size - i), style = MaterialTheme.typography.labelSmall)
+                                Text(Exercises.get(s.exerciseId).label() + if (s.warmup) stringResource(R.string.warmup_suffix) else "", style = MaterialTheme.typography.labelLarge,
                                     modifier = Modifier.weight(1f))
                             }
-                            Text(s.summary(), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                            Text(s.summary().str(), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                         }
-                        TextButton(onClick = { onEdit(s) }, enabled = !vm.busy) { Text("訂正") }
-                        TextButton(onClick = { onDelete(s) }, enabled = !vm.busy) { Text("削除") }
+                        TextButton(onClick = { onEdit(s) }, enabled = !vm.busy) { Text(stringResource(R.string.edit)) }
+                        TextButton(onClick = { onDelete(s) }, enabled = !vm.busy) { Text(stringResource(R.string.delete)) }
                     }
                 }
             }

@@ -37,15 +37,13 @@ class Records(private val db: WorkoutDb) {
         Rules.validate(record)
         val old = db.sets().find(record.id)
         if (editing) {
-            require(old != null) { "記録が見つかりません。閉じて再確認してください" }
+            need(old != null, R.string.err_record_not_found)
             val position = if (old.date == record.date) old.position else db.sets().next(record.date)
             db.sets().update(Rules.validate(record.copy(position = position)))
         } else {
             // A repeated submission of the same draft is idempotent.
             if (old == null) db.sets().insert(Rules.validate(record.copy(position = db.sets().next(record.date))))
-            else require(old.copy(position = record.position) == record) {
-                "この入力はすでに保存済みです。閉じて記録の「訂正」から変更してください"
-            }
+            else need(old.copy(position = record.position) == record, R.string.err_already_saved)
         }
     }
     suspend fun delete(id: String) = db.withTransaction {
@@ -55,14 +53,14 @@ class Records(private val db: WorkoutDb) {
         db.sets().delete(id)
     }
     suspend fun restore(records: List<SetRecord>): Int = db.withTransaction {
-        require(records.size <= Backup.MAX_RECORDS) { "記録が多すぎます" }
-        require(records.map { it.id }.distinct().size == records.size) { "IDが重複しています" }
+        need(records.size <= Backup.MAX_RECORDS, R.string.err_too_many_records)
+        need(records.map { it.id }.distinct().size == records.size, R.string.err_duplicate_id)
         records.forEach { Rules.validate(it) }
         var added = 0
         for (record in records.sortedWith(compareBy<SetRecord> { it.date }.thenBy { it.position }.thenBy { it.id })) {
             val old = db.sets().find(record.id)
             if (old != null) {
-                require(old.copy(position = record.position) == record) { "同じIDの異なる記録があります。復元を中止しました" }
+                need(old.copy(position = record.position) == record, R.string.err_restore_conflict)
             } else {
                 val position = if (db.sets().positionCount(record.date, record.position) == 0) record.position else db.sets().next(record.date)
                 db.sets().insert(Rules.validate(record.copy(position = position)))

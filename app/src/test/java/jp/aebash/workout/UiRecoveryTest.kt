@@ -14,7 +14,7 @@ import org.robolectric.annotation.Config
 
 /** Exercises the real Activity, ViewModel and Room connection. */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [35])
+@Config(sdk = [35], qualifiers = "ja")
 class UiRecoveryTest {
     @get:Rule(order = 0) val applicationFactory = ApplicationFactoryIsolationRule()
     @get:Rule(order = 1) val compose = createAndroidComposeRule<MainActivity>()

@@ -150,7 +150,7 @@ class HealthSyncTest {
         assertEquals(listOf(1L, 2L), writer.writes.map { it.metadata.clientRecordVersion })
         assertEquals(1, writer.remote.size)
         assertEquals("remote-$id", link().recordId)
-        assertTrue(HealthMapping.status(row, link()).startsWith("最終送信成功"))
+        assertEquals(HealthStatus.SENT, HealthMapping.status(row, link()))
     }
 
     @Test fun coroutineCancellationAfterRemoteAcceptanceKeepsRetryIdentity() = runBlocking {
@@ -200,12 +200,12 @@ class HealthSyncTest {
         val edited = row.copy(reps = 12, weightGrams = 25000)
         records.save(edited, true)
         assertEquals(1, writer.writes.size) // No implicit health write when editing locally.
-        assertTrue(HealthMapping.status(edited, link()).startsWith("変更または再試行待ち"))
+        assertEquals(HealthStatus.RETRY_PENDING, HealthMapping.status(edited, link()))
         sync.send(row.id)
         assertEquals(sent.clientId, link().clientId)
         assertEquals(2L, link().version)
         assertEquals(12, writer.writes.last().segments.single().repetitions)
-        assertTrue(HealthMapping.status(edited, link()).startsWith("最終送信成功"))
+        assertEquals(HealthStatus.SENT, HealthMapping.status(edited, link()))
     }
 
     @Test fun localOnlyEditsKeepSentStatusWithoutAnotherHealthWrite() = runBlocking {
@@ -213,7 +213,7 @@ class HealthSyncTest {
         val sent = link()
         val edited = row.copy(weightMode = "unknown", weightGrams = null, warmup = false, position = 9)
         records.save(edited, true)
-        assertTrue(HealthMapping.status(edited, link()).startsWith("最終送信成功"))
+        assertEquals(HealthStatus.SENT, HealthMapping.status(edited, link()))
         assertEquals(sent, link())
         assertEquals(1, writer.writes.size)
     }
@@ -221,20 +221,20 @@ class HealthSyncTest {
     @Test fun omittedRepetitionsStaySentButTitleAndSentRepetitionsBecomeDirty() = runBlocking {
         val unsupported = row.copy(exerciseId = "incline-dumbbell-curl")
         records.save(unsupported, false); sync.setTimes(row.id, start, end); sync.send(row.id)
-        assertTrue(HealthMapping.status(unsupported.copy(reps = 12, perSide = true), link()).startsWith("最終送信成功"))
-        assertTrue(HealthMapping.status(row, link()).startsWith("変更または再試行待ち"))
+        assertEquals(HealthStatus.SENT, HealthMapping.status(unsupported.copy(reps = 12, perSide = true), link()))
+        assertEquals(HealthStatus.RETRY_PENDING, HealthMapping.status(row, link()))
         records.save(row.copy(perSide = true), true); sync.send(row.id)
-        assertTrue(HealthMapping.status(row.copy(perSide = true, reps = 12), link()).startsWith("最終送信成功"))
-        assertTrue(HealthMapping.status(row, link()).startsWith("変更または再試行待ち"))
+        assertEquals(HealthStatus.SENT, HealthMapping.status(row.copy(perSide = true, reps = 12), link()))
+        assertEquals(HealthStatus.RETRY_PENDING, HealthMapping.status(row, link()))
     }
 
     @Test fun equivalentTimeNotationStaysSentButChangedOffsetOrInvalidDateDoesNot() = runBlocking {
         prepare(); sync.send(row.id)
         val sent = link()
-        assertTrue(HealthMapping.status(row, sent.copy(start = "2025-01-02T10:00+09:00")).startsWith("最終送信成功"))
-        assertTrue(HealthMapping.status(row, sent.copy(start = "2025-01-02T01:00:00Z", end = "2025-01-02T01:00:45Z")).startsWith("変更または再試行待ち"))
-        assertTrue(HealthMapping.status(row.copy(date = "2025-01-03"), sent).startsWith("変更または再試行待ち"))
-        assertFalse(HealthMapping.status(row.copy(date = "2025-01-03"), sent.copy(sentSnapshot = "")).startsWith("最終送信成功"))
+        assertEquals(HealthStatus.SENT, HealthMapping.status(row, sent.copy(start = "2025-01-02T10:00+09:00")))
+        assertEquals(HealthStatus.RETRY_PENDING, HealthMapping.status(row, sent.copy(start = "2025-01-02T01:00:00Z", end = "2025-01-02T01:00:45Z")))
+        assertEquals(HealthStatus.RETRY_PENDING, HealthMapping.status(row.copy(date = "2025-01-03"), sent))
+        assertNotEquals(HealthStatus.SENT, HealthMapping.status(row.copy(date = "2025-01-03"), sent.copy(sentSnapshot = "")))
     }
 
     @Test fun editDuringExternalWriteCannotMarkNewValuesAsSent() = runBlocking {
@@ -244,14 +244,14 @@ class HealthSyncTest {
         sync.send(row.id)
         assertEquals(8, writer.writes.single().segments.single().repetitions)
         assertEquals(listOf(edited), records.all())
-        assertTrue(HealthMapping.status(edited, link()).startsWith("変更または再試行待ち"))
+        assertEquals(HealthStatus.RETRY_PENDING, HealthMapping.status(edited, link()))
     }
 
     @Test fun editingActualTimesMarksDirtyWithoutImplicitExternalWrite() = runBlocking {
         prepare(); sync.send(row.id)
         val id = link().clientId
         sync.setTimes(row.id, "2025-01-02T11:00:00+09:00", "2025-01-02T11:00:45+09:00")
-        assertTrue(HealthMapping.status(row, link()).startsWith("変更または再試行待ち"))
+        assertEquals(HealthStatus.RETRY_PENDING, HealthMapping.status(row, link()))
         assertEquals(1, writer.writes.size)
         sync.send(row.id)
         assertEquals(id, writer.writes.last().metadata.clientRecordId)
@@ -322,14 +322,14 @@ class HealthSyncTest {
         assertTrue(records.all().isEmpty())
         assertTrue(link().deleted)
         assertEquals("", link().sentSnapshot)
-        assertTrue(HealthMapping.status(null, link()).startsWith("削除反映待ち"))
+        assertEquals(HealthStatus.DELETE_PENDING, HealthMapping.status(null, link()))
         sync.remove(row.id)
         assertTrue(writer.remote.isEmpty())
     }
 
     @Test fun offsetTimestampsAreMappedToExactInstantsWithoutInventedWeightOrDoubleReps() {
         val link = HealthLink(row.id, clientId = "test-client", start = start, end = end, version = 7)
-        val record = HealthMapping.record(row, link, now)
+        val record = HealthMapping.record(row, link, Lang.JA, now)
         assertEquals(Instant.parse("2025-01-02T01:00:00Z"), record.startTime)
         assertEquals(Instant.parse("2025-01-02T01:00:45Z"), record.endTime)
         assertEquals(ZoneOffset.ofHours(9), record.startZoneOffset)
@@ -337,14 +337,33 @@ class HealthSyncTest {
         assertEquals("test-client", record.metadata.clientRecordId)
         assertEquals(7L, record.metadata.clientRecordVersion)
         assertEquals(8, record.segments.single().repetitions)
-        assertEquals(0, HealthMapping.record(row.copy(perSide = true), link, now).segments.single().repetitions)
-        assertTrue(HealthMapping.record(row.copy(exerciseId = "incline-dumbbell-curl"), link, now).segments.isEmpty())
+        assertEquals(0, HealthMapping.record(row.copy(perSide = true), link, Lang.JA, now).segments.single().repetitions)
+        assertTrue(HealthMapping.record(row.copy(exerciseId = "incline-dumbbell-curl"), link, Lang.JA, now).segments.isEmpty())
+    }
+
+    @Test fun titleFollowsLanguageAndSwitchingLanguageKeepsSentStatus() {
+        val link = HealthLink(row.id, clientId = "test-client", start = start, end = end, version = 1)
+        assertEquals("ベンチプレス（1セット）", HealthMapping.record(row, link, Lang.JA, now).title)
+        assertEquals("Bench press (1 set)", HealthMapping.record(row, link, Lang.EN, now).title)
+        // A record sent in either language stays "sent" after the UI language changes.
+        for (lang in Lang.entries) {
+            val sent = link.copy(attempted = true, sentSnapshot = HealthMapping.snapshot(row, link, lang))
+            assertEquals(HealthStatus.SENT, HealthMapping.status(row, sent))
+            assertEquals(HealthStatus.RETRY_PENDING, HealthMapping.status(row.copy(exerciseId = "deadlift"), sent))
+        }
+    }
+
+    @Test fun sendUsesTheConfiguredLanguageForTheTitle() = runBlocking {
+        prepare()
+        HealthSync(db, writer) { Lang.EN }.send(row.id)
+        assertEquals("Bench press (1 set)", writer.writes.last().title)
+        assertEquals(HealthStatus.SENT, HealthMapping.status(row, link()))
     }
 
     @Test fun timedRecordDurationUsesInstantDifferenceAcrossOffsetChanges() {
         val timed = row.copy(exerciseId = "plank", weightMode = "unknown", weightGrams = null, reps = null, seconds = 45)
         val link = HealthLink(row.id, start = "2025-01-02T01:00:00+01:00", end = "2025-01-02T02:00:45+02:00")
-        val result = HealthMapping.record(timed, link, now)
+        val result = HealthMapping.record(timed, link, Lang.JA, now)
         assertEquals(Instant.parse("2025-01-02T00:00:00Z"), result.startTime)
         assertEquals(Instant.parse("2025-01-02T00:00:45Z"), result.endTime)
         assertEquals(ZoneOffset.ofHours(1), result.startZoneOffset)

@@ -16,6 +16,12 @@ AI、ログイン、クラウド同期、INTERNET権限はありません。1.1.
 入力のキャンセル／戻るでは破棄確認を表示し、保存しない。保存成功前に入力画面は閉じない。
 保存した記録はRoom/SQLiteに残り、再起動後も使用できる。アプリ削除はデータ削除になるため、先にJSONを書き出す。
 
+## 表示言語
+
+日本語と英語に対応。端末の言語が日本語なら日本語、それ以外は英語で表示する。Android 13以降は「設定 > アプリ > ひとセット > 言語」でアプリだけ切り替えられる。
+UI文言は `app/src/main/res/values/strings.xml`（英語・既定）と `values-ja/strings.xml`（日本語）。キーは両方にそろえる（lintのMissingTranslationで検出）。種目名と部位は `Model.kt` の辞書に両言語で持つ。検索はどちらの言語でもできる。
+JSONバックアップの形式は言語に依存しない。
+
 ## データの意味
 
 - 独立したUUIDを各セットに割り当て、日付と明示的なpositionで順序を保持する。
@@ -65,7 +71,8 @@ lint: `app/build/reports/lint-results-debug.html`
 
 ## 構成
 
-- `Model.kt`: 種目、セット、入力検証、表示。
+- `Model.kt`: 種目（日英名）、セット、入力検証、表示。
+- `Text.kt`: 表示時に解決する文字列（`UiText`）と、文字列リソースを持つ検証エラー。
 - `Database.kt`: Room Entity/DAO/DB、保存・復元トランザクション。
 - `Backup.kt`: JSON出力、サイズ上限、厳格な型検証。
 - `WorkoutViewModel.kt`: 保存状態、エラー、バックアップ処理。

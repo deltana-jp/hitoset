@@ -13,7 +13,7 @@ import org.robolectric.annotation.Config
 
 /** API26 deliberately cannot support Health Connect; the local app must still work. */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [26])
+@Config(sdk = [26], qualifiers = "ja")
 class HealthUiTest {
     @get:Rule(order = 0) val applicationFactory = ApplicationFactoryIsolationRule()
     @get:Rule(order = 1) val compose = createAndroidComposeRule<MainActivity>()

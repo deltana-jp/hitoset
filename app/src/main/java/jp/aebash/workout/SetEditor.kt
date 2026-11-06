@@ -13,6 +13,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -42,46 +43,47 @@ import java.time.LocalDate
     var error by rememberSaveable(id) { mutableStateOf<String?>(null) }
     var discard by rememberSaveable(id) { mutableStateOf(false) }
     val datePicker = rememberDatePicker(date) { date = it }
+    val resources = LocalContext.current.resources
     Dialog(onDismissRequest = { if (!busy) discard = true }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(Modifier.fillMaxWidth().fillMaxHeight(.94f).imePadding().padding(8.dp), shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surface) {
             Column(Modifier.padding(20.dp)) {
-                Text(if (editing) "セットを訂正" else "セットを追加", style = MaterialTheme.typography.labelLarge)
-                Text(ex.name, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                Text(stringResource(if (editing) R.string.editor_edit else R.string.editor_add), style = MaterialTheme.typography.labelLarge)
+                Text(ex.label(), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                 Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    TextButton(onClick = datePicker, enabled = !busy) { Text("実施日  $date  ▾") }
+                    TextButton(onClick = datePicker, enabled = !busy) { Text(stringResource(R.string.editor_date, date)) }
                     if (timed) {
-                        NumberInput("時間（秒）", seconds, { seconds = it }, 30, false, !busy)
-                        Text("1分 = 60秒。${seconds.toIntOrNull()?.let { "現在 ${it / 60}分 ${it % 60}秒" } ?: ""}", style = MaterialTheme.typography.bodySmall)
+                        NumberInput(stringResource(R.string.seconds_label), seconds, { seconds = it }, 30, false, !busy)
+                        Text(seconds.toIntOrNull()?.let { stringResource(R.string.seconds_hint_current, it / 60, it % 60) } ?: stringResource(R.string.seconds_hint), style = MaterialTheme.typography.bodySmall)
                     } else {
                         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            listOf("kg" to "kg", "bodyweight" to "自重", "unknown" to "未入力").forEach { (key, label) ->
+                            listOf("kg" to stringResource(R.string.weight_mode_kg), "bodyweight" to stringResource(R.string.weight_bodyweight), "unknown" to stringResource(R.string.weight_mode_unknown)).forEach { (key, label) ->
                                 FilterChip(selected = mode == key, onClick = { mode = key }, enabled = !busy, label = { Text(label) })
                             }
                         }
-                        if (mode == "kg") NumberInput("重量（kg）", weight, { weight = it }, 2, true, !busy)
-                        NumberInput("回数", reps, { reps = it }, 1, false, !busy)
-                        Row(verticalAlignment = Alignment.CenterVertically) { Checkbox(side, { side = it }, enabled = !busy); Text("左右それぞれ（片側の回数）") }
-                        Text("ダンベルは片手分の重量です。", style = MaterialTheme.typography.bodySmall)
+                        if (mode == "kg") NumberInput(stringResource(R.string.weight_label), weight, { weight = it }, 2, true, !busy)
+                        NumberInput(stringResource(R.string.reps_label), reps, { reps = it }, 1, false, !busy)
+                        Row(verticalAlignment = Alignment.CenterVertically) { Checkbox(side, { side = it }, enabled = !busy); Text(stringResource(R.string.per_side)) }
+                        Text(stringResource(R.string.dumbbell_note), style = MaterialTheme.typography.bodySmall)
                     }
-                    Row(verticalAlignment = Alignment.CenterVertically) { Checkbox(warmup, { warmup = it }, enabled = !busy); Text("ウォームアップ") }
+                    Row(verticalAlignment = Alignment.CenterVertically) { Checkbox(warmup, { warmup = it }, enabled = !busy); Text(stringResource(R.string.warmup)) }
                     error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                 }
                 Button(onClick = {
                     try {
                         val record = SetRecord(id, Rules.date(date), ex.id, existing?.position ?: 0, mode,
                             if (mode == "kg") Rules.grams(weight) else null,
-                            if (timed) null else Rules.positiveInt(reps, 10000, "回数"),
-                            if (timed) Rules.positiveInt(seconds, 86400, "秒数") else null, side, warmup)
+                            if (timed) null else Rules.positiveInt(reps, 10000, R.string.reps_label),
+                            if (timed) Rules.positiveInt(seconds, 86400, R.string.seconds_name) else null, side, warmup)
                         Rules.validate(record); error = null; onSave(record)
-                    } catch (e: Exception) { error = e.message ?: "入力を確認してください" }
-                }, enabled = !busy, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) { Text(if (busy) "保存中…" else "保存する") }
-                TextButton(onClick = { discard = true }, enabled = !busy, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("キャンセル") }
+                    } catch (e: Exception) { error = (e as? Localized)?.text?.resolve(resources) ?: e.message ?: resources.getString(R.string.check_input) }
+                }, enabled = !busy, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) { Text(stringResource(if (busy) R.string.saving else R.string.save)) }
+                TextButton(onClick = { discard = true }, enabled = !busy, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(stringResource(R.string.cancel)) }
             }
         }
     }
-    if (discard) AlertDialog(onDismissRequest = { discard = false }, title = { Text("入力を破棄して閉じる？") },
-        text = { Text("保存前の入力は記録されません。") },
-        confirmButton = { TextButton(onClick = onClose) { Text("破棄する") } }, dismissButton = { TextButton(onClick = { discard = false }) { Text("入力に戻る") } })
+    if (discard) AlertDialog(onDismissRequest = { discard = false }, title = { Text(stringResource(R.string.discard_title)) },
+        text = { Text(stringResource(R.string.discard_body)) },
+        confirmButton = { TextButton(onClick = onClose) { Text(stringResource(R.string.discard_confirm)) } }, dismissButton = { TextButton(onClick = { discard = false }) { Text(stringResource(R.string.back_to_input)) } })
 }
 @Composable fun NumberInput(label: String, value: String, update: (String) -> Unit, step: Int, decimal: Boolean, enabled: Boolean) {
     Column {
