@@ -45,7 +45,7 @@ class UiRecoveryTest {
     }
 
     private fun enterSet() {
-        compose.onNodeWithText("＋ セット追加").performClick()
+        compose.startSet()
         compose.onNodeWithText("重量（kg）").performTextInput("22.5")
         compose.onNodeWithText("回数").performTextReplacement("8")
     }

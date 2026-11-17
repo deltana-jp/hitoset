@@ -2,6 +2,9 @@ package jp.aebash.workout
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.room.Entity
 import androidx.room.PrimaryKey
 import androidx.annotation.StringRes
@@ -11,7 +14,7 @@ import java.util.UUID
 
 enum class ExerciseGroup(val ja: String, val en: String) {
     CHEST_SHOULDERS("胸・肩", "Chest & shoulders"), BACK("背中", "Back"), ARMS("腕", "Arms"),
-    LEGS("脚", "Legs"), CORE("体幹", "Core"), CARDIO("有酸素", "Cardio");
+    LEGS("脚", "Legs"), CORE("体幹", "Core"), CARDIO("有酸素", "Cardio"), OTHER("その他", "Other");
     fun label(lang: Lang) = if (lang == Lang.JA) ja else en
 }
 // Names are dictionary data in every supported language (not UI resources), so that Health Connect
@@ -19,11 +22,21 @@ enum class ExerciseGroup(val ja: String, val en: String) {
 data class Exercise(val id: String, val ja: String, val en: String, val kind: String, val group: ExerciseGroup) {
     fun name(lang: Lang) = if (lang == Lang.JA) ja else en
     fun matches(query: String) = listOf(ja, en, group.ja, group.en).any { it.contains(query.trim(), ignoreCase = true) }
+    // One the user added. It has a single name, used in every language.
+    val custom get() = id.startsWith("custom-")
 }
+// The stored form of an added exercise; the built-in dictionary stays in code.
+@Entity(tableName = "exercises")
+data class CustomExercise(@PrimaryKey val id: String, val name: String, val kind: String, val group: String) {
+    fun toExercise() = Exercise(id, name, name, kind, ExerciseGroup.entries.firstOrNull { it.name == group } ?: ExerciseGroup.OTHER)
+}
+fun Exercise.toCustom() = CustomExercise(id, ja, kind, group.name)
 @Composable @ReadOnlyComposable fun Exercise.label() = name(currentLang())
 @Composable @ReadOnlyComposable fun ExerciseGroup.text() = label(currentLang())
 object Exercises {
-    val all = listOf(
+    const val MAX_CUSTOM = 500
+    val kinds = listOf("weight" to R.string.kind_weight, "bodyweight" to R.string.kind_bodyweight, "time" to R.string.kind_time, "cardio" to R.string.kind_cardio)
+    val builtIn = listOf(
         Exercise("bench-press", "ベンチプレス", "Bench press", "weight", ExerciseGroup.CHEST_SHOULDERS),
         Exercise("incline-dumbbell-press", "インクラインダンベルプレス", "Incline dumbbell press", "weight", ExerciseGroup.CHEST_SHOULDERS),
         Exercise("chest-press", "チェストプレス", "Chest press", "weight", ExerciseGroup.CHEST_SHOULDERS),
@@ -51,9 +64,27 @@ object Exercises {
         Exercise("walking", "散歩", "Walking", "cardio", ExerciseGroup.CARDIO),
         Exercise("breaststroke", "平泳ぎ", "Breaststroke", "cardio", ExerciseGroup.CARDIO)
     )
-    fun get(id: String) = all.firstOrNull { it.id == id } ?: fail(R.string.err_unknown_exercise)
-    fun find(id: String) = all.firstOrNull { it.id == id }
+    private class Dictionary(val custom: List<Exercise>) {
+        val all = builtIn + custom
+        val byId = all.associateBy { it.id }
+    }
+    // Mirror of the exercises table for display and input forms; the database and backup code check against
+    // their own consistent view. Snapshot state so names recompose after a rename. Built once per change, so a
+    // lookup per list row costs a map read.
+    private var dictionary by mutableStateOf(Dictionary(emptyList()))
+    var custom: List<Exercise>
+        get() = dictionary.custom
+        set(value) { dictionary = Dictionary(value) }
+    val all get() = dictionary.all
+    // Display never fails on a set whose exercise is missing; saving and sending still reject it through Rules.validate.
+    fun get(id: String) = find(id) ?: Exercise(id, "不明な種目", "Unknown exercise", "weight", ExerciseGroup.OTHER)
+    fun find(id: String) = dictionary.byId[id]
 }
+
+// The set a new entry starts from: the last one of that exercise on or before the date.
+fun lastSet(rows: List<SetRecord>, exerciseId: String, date: String): SetRecord? =
+    rows.filter { it.exerciseId == exerciseId && it.date <= date }
+        .maxWithOrNull(compareBy<SetRecord> { it.date }.thenBy { it.position })
 
 // Exercises already recorded, most recently used first. Unknown ids are skipped.
 fun recentExercises(rows: List<SetRecord>, limit: Int = 6): List<Exercise> =
@@ -96,10 +127,18 @@ object Rules {
         need(number != null && number in 1..max, R.string.err_int_range, text(label), max)
         return number
     }
-    fun validate(s: SetRecord): SetRecord {
+    fun exercise(e: Exercise): Exercise {
+        val uuid = e.id.removePrefix("custom-")
+        need(e.custom && runCatching { UUID.fromString(uuid).toString() }.getOrNull() == uuid, R.string.err_exercise_id)
+        need(e.ja == e.en && e.ja == e.ja.trim() && e.ja.length in 1..40 && e.ja.none { it.isISOControl() }, R.string.err_exercise_name)
+        need(Exercises.kinds.any { it.first == e.kind }, R.string.err_exercise_kind)
+        return e
+    }
+    // find is the dictionary to check against: stored data uses the database's or the file's, forms use Exercises::find.
+    fun validate(s: SetRecord, find: (String) -> Exercise?): SetRecord {
         need(UUID.fromString(s.id).toString() == s.id, R.string.err_record_id)
         date(s.date)
-        val ex = Exercises.get(s.exerciseId)
+        val ex = find(s.exerciseId) ?: fail(R.string.err_unknown_exercise)
         need(s.position in 0..1_000_000_000, R.string.err_position)
         need(s.weightMode in listOf("kg", "bodyweight", "unknown"), R.string.err_weight_mode)
         if (s.weightMode == "kg") need(s.weightGrams != null && s.weightGrams in 1..2_000_000, R.string.err_weight)
@@ -112,9 +151,9 @@ object Rules {
     }
 }
 fun kgText(grams: Long) = BigDecimal(grams).movePointLeft(3).stripTrailingZeros().toPlainString()
-fun SetRecord.summary(): UiText = if (seconds != null) {
+fun durationText(seconds: Long): UiText =
     if (seconds >= 60) text(R.string.duration_min_sec, seconds / 60, seconds % 60) else text(R.string.duration_sec, seconds)
-} else {
+fun SetRecord.summary(): UiText = if (seconds != null) durationText(seconds.toLong()) else {
     val weight = when (weightMode) {
         "kg" -> text(R.string.weight_kg, kgText(weightGrams!!)); "bodyweight" -> text(R.string.weight_bodyweight); else -> text(R.string.weight_unknown)
     }

@@ -4,20 +4,30 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.InputStream
 
+class BackupData(val sets: List<SetRecord>, val exercises: List<Exercise>)
 object Backup {
     const val MAX_BYTES = 5 * 1024 * 1024
     const val MAX_RECORDS = 20000
-    fun encode(records: List<SetRecord>): String {
+    // The file carries its own exercises, so it is checked against those and never against this device's list.
+    private fun dictionary(exercises: List<Exercise>): (String) -> Exercise? = (Exercises.builtIn + exercises).associateBy { it.id }::get
+    fun encode(records: List<SetRecord>, exercises: List<Exercise>): String {
         need(records.size <= MAX_RECORDS, R.string.err_backup_too_many)
+        need(exercises.size <= Exercises.MAX_CUSTOM, R.string.err_too_many_exercises, Exercises.MAX_CUSTOM)
+        val find = dictionary(exercises)
         val rows = JSONArray()
         records.forEach { s ->
-            Rules.validate(s)
+            Rules.validate(s, find)
             rows.put(JSONObject().put("id", s.id).put("date", s.date).put("exerciseId", s.exerciseId)
                 .put("position", s.position).put("weightMode", s.weightMode)
                 .put("weightGrams", s.weightGrams ?: JSONObject.NULL).put("reps", s.reps ?: JSONObject.NULL)
                 .put("seconds", s.seconds ?: JSONObject.NULL).put("perSide", s.perSide).put("warmup", s.warmup))
         }
-        val result = JSONObject().put("format", "hitoset").put("version", 1).put("sets", rows).toString(2)
+        // Without added exercises the file stays v1, which every earlier release can still restore.
+        val root = JSONObject().put("format", "hitoset").put("version", if (exercises.isEmpty()) 1 else 2)
+        if (exercises.isNotEmpty()) root.put("exercises", JSONArray().also { list ->
+            exercises.forEach { e -> list.put(JSONObject().put("id", Rules.exercise(e).id).put("name", e.ja).put("kind", e.kind).put("group", e.group.name)) }
+        })
+        val result = root.put("sets", rows).toString(2)
         need(result.toByteArray(Charsets.UTF_8).size <= MAX_BYTES, R.string.err_backup_too_large)
         return result
     }
@@ -34,11 +44,22 @@ object Backup {
         need(bytes.size <= MAX_BYTES, R.string.err_file_too_large)
         return bytes.toString(Charsets.UTF_8)
     }
-    fun decode(text: String): List<SetRecord> {
+    fun decode(text: String): BackupData {
         need(text.toByteArray(Charsets.UTF_8).size <= MAX_BYTES, R.string.err_file_too_large)
         validateJson(text)
         val root = JSONObject(text)
-        need(root.get("format") == "hitoset" && integer(root, "version") == 1L, R.string.err_backup_format)
+        need(root.get("format") == "hitoset" && integer(root, "version") in 1L..2L, R.string.err_backup_format)
+        val exercises = if (integer(root, "version") == 1L) emptyList() else root.getJSONArray("exercises").let { list ->
+            need(list.length() <= Exercises.MAX_CUSTOM, R.string.err_too_many_exercises, Exercises.MAX_CUSTOM)
+            (0 until list.length()).map { i ->
+                val o = list.getJSONObject(i)
+                fun string(key: String) = (o.get(key) as? String) ?: fail(R.string.err_bad_string, key)
+                val group = string("group").let { name -> ExerciseGroup.entries.firstOrNull { it.name == name } } ?: fail(R.string.err_exercise_group)
+                Rules.exercise(Exercise(string("id"), string("name"), string("name"), string("kind"), group))
+            }
+        }
+        need(exercises.map { it.id }.distinct().size == exercises.size, R.string.err_duplicate_exercise_id)
+        val find = dictionary(exercises)
         val rows = root.getJSONArray("sets")
         need(rows.length() <= MAX_RECORDS, R.string.err_too_many_records)
         val result = (0 until rows.length()).map { i ->
@@ -53,11 +74,11 @@ object Backup {
             fun string(key: String) = (o.get(key) as? String) ?: fail(R.string.err_bad_string, key)
             fun bool(key: String) = (o.get(key) as? Boolean) ?: fail(R.string.err_bad_bool, key)
             Rules.validate(SetRecord(string("id"), string("date"), string("exerciseId"), integer(o, "position"),
-                string("weightMode"), optional("weightGrams"), optionalInt("reps"), optionalInt("seconds"), bool("perSide"), bool("warmup")))
+                string("weightMode"), optional("weightGrams"), optionalInt("reps"), optionalInt("seconds"), bool("perSide"), bool("warmup")), find)
         }
         need(result.map { it.id }.distinct().size == result.size, R.string.err_duplicate_id)
         need(result.map { it.date to it.position }.distinct().size == result.size, R.string.err_duplicate_position)
-        return result
+        return BackupData(result, exercises)
     }
     // Android JSONObject accepts trailing content and duplicate keys; reject both before decoding.
     private fun validateJson(text: String) {

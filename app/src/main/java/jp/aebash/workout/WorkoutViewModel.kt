@@ -46,15 +46,21 @@ class WorkoutViewModel(app: Application) : AndroidViewModel(app) {
     var busy by mutableStateOf(false); private set
     var error by mutableStateOf<UiText?>(null); private set
     var notice by mutableStateOf<UiText?>(null); private set
-    var pendingImport by mutableStateOf<List<SetRecord>?>(null); private set
+    var pendingImport by mutableStateOf<BackupData?>(null); private set
     private var lastDuplicate: Long? = null
+    private var orphansReported = false
     init {
         viewModelScope.launch {
             try { healthSync.changes.collect { healthLinks = it } }
             catch (e: Exception) { if (e is CancellationException) throw e; error = text(R.string.err_hc_links_load) }
         }
         viewModelScope.launch {
-            try { records.changes.collect { rows = it; ready = true } }
+            try { records.snapshots.collect { (sets, custom) ->
+                Exercises.custom = custom; rows = sets; ready = true
+                // Damaged data stays visible and deletable rather than blocking the whole app.
+                val known = (Exercises.builtIn + custom).mapTo(HashSet()) { it.id }
+                if (!orphansReported && sets.any { it.exerciseId !in known }) { orphansReported = true; error = text(R.string.err_orphan_sets) }
+            } }
             catch (e: Exception) { if (e is CancellationException) throw e; error = text(R.string.err_load_records, e.uiText()) }
         }
     }
@@ -83,8 +89,10 @@ class WorkoutViewModel(app: Application) : AndroidViewModel(app) {
         save(s.copy(id = UUID.randomUUID().toString(), date = date, position = 0), false) {}
     }
     fun delete(s: SetRecord, done: () -> Unit) = run { records.delete(s.id); notice = text(R.string.notice_deleted); done() }
+    fun saveExercise(e: Exercise, done: () -> Unit) = run { Exercises.custom = records.saveExercise(e); notice = text(R.string.notice_exercise_saved); done() }
+    fun deleteExercise(id: String, done: () -> Unit) = run { Exercises.custom = records.deleteExercise(id); notice = text(R.string.notice_exercise_deleted); done() }
     fun export(uri: Uri) = run {
-        val json = Backup.encode(records.all())
+        val json = Backup.encode(records.all(), records.allExercises())
         withContext(Dispatchers.IO) {
             val stream = getApplication<Application>().contentResolver.openOutputStream(uri, "wt") ?: fail(R.string.err_open_file)
             stream.use { it.write(json.toByteArray(Charsets.UTF_8)); it.flush() }
@@ -100,7 +108,7 @@ class WorkoutViewModel(app: Application) : AndroidViewModel(app) {
     fun cancelImport() { if (!busy) pendingImport = null }
     fun restore() {
         val incoming = pendingImport ?: return
-        run { val count = records.restore(incoming); pendingImport = null; notice = plural(R.plurals.notice_restored, count) }
+        run { val count = records.restore(incoming.sets, incoming.exercises); pendingImport = null; notice = plural(R.plurals.notice_restored, count) }
     }
     override fun onCleared() { db.close() }
 }

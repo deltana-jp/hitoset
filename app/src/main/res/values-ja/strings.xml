@@ -2,14 +2,11 @@
 <!-- Japanese. Keep keys in sync with values/strings.xml. -->
 <resources>
     <string name="app_name">ひとセット</string>
-    <string name="tab_today">今日</string>
     <string name="tab_history">履歴</string>
-    <string name="tab_backup">バックアップ</string>
-    <string name="duplicate_previous">前セット複製</string>
-    <string name="add_set">＋ セット追加</string>
+    <string name="add_set">＋ セット</string>
     <string name="loading_records">記録を読み込んでいます</string>
     <string name="delete_set_title">このセットを削除？</string>
-    <string name="delete_set_body">%1$s\n%2$s\n削除は元に戻せません。Health Connectに送信済みの場合、バックアップ→連携・送信状態から削除を反映してください。</string>
+    <string name="delete_set_body">%1$s\n%2$s\n削除は元に戻せません。Health Connectに送信済みの場合、設定→連携・送信状態から削除を反映してください。</string>
     <string name="delete_confirm">削除する</string>
     <string name="restore_body">記録を追加します。重複はスキップします。同じIDで内容が違う場合、復元をすべて中止します。</string>
     <string name="restore_confirm">復元する</string>
@@ -18,12 +15,7 @@
     <string name="cancel">キャンセル</string>
     <string name="back">戻る</string>
     <string name="today_records">今日の記録</string>
-    <string name="past_records">過去の記録</string>
-    <string name="pick_exercise">"記録する種目を選択  ▾"</string>
-    <string name="previous_set">前回 %1$s · %2$s</string>
-    <string name="no_previous">前回の記録なし</string>
     <string name="day_summary">%1$s · %2$s</string>
-    <string name="no_records">記録がありません</string>
     <string name="set_number">%1$d セット目</string>
     <string name="warmup_suffix">" · アップ"</string>
     <string name="edit">訂正</string>
@@ -84,7 +76,7 @@
     <string name="err_backup_too_many">記録数がバックアップ上限を超えています</string>
     <string name="err_backup_too_large">バックアップが5MBを超えています</string>
     <string name="err_file_too_large">ファイルが5MBを超えています</string>
-    <string name="err_backup_format">ひとセット形式 v1 のファイルを選んでください</string>
+    <string name="err_backup_format">ひとセット形式 v1・v2 のファイルを選んでください</string>
     <string name="err_too_many_records">記録が多すぎます</string>
     <string name="err_missing_field">項目 %1$s がありません</string>
     <string name="err_number_range">数値が範囲外です</string>
@@ -198,5 +190,83 @@
     </plurals>
     <plurals name="notice_restored">
         <item quantity="other">%d 件を復元しました（同じ記録は重複しません）</item>
+    </plurals>
+    <string name="tab_record">記録</string>
+    <string name="tab_exercises">種目</string>
+    <string name="settings">設定</string>
+    <string name="settings_back">← 戻る</string>
+    <string name="history_back">← 履歴</string>
+    <string name="backup_title">バックアップ</string>
+    <string name="add_exercise">＋ 種目を追加</string>
+    <string name="duplicate_set">同じ内容で追加</string>
+    <string name="progress">推移</string>
+    <string name="recent_exercises">最近の種目</string>
+    <string name="reference_sets">前回 %1$s：%2$s</string>
+    <string name="list_separator">、</string>
+    <string name="summary_separator">" ・ "</string>
+    <string name="exercise_count">%1$s %2$d</string>
+    <string name="empty_today">今日の記録はまだありません。下の「＋ 種目を追加」から始めます。</string>
+    <string name="empty_day_editing">この日の記録はまだありません。下の「＋ 種目を追加」から入力します。</string>
+    <string name="empty_day">この日の記録はありません。</string>
+    <string name="pick_date">日付を選んで記録</string>
+    <string name="history_empty">記録した日がここに並びます。</string>
+    <string name="day_label">%1$s（%2$s）</string>
+    <string name="edit_day">編集</string>
+    <string name="done">完了</string>
+    <string name="exercises_empty">記録した種目がここに並びます。押すと推移を見られます。</string>
+    <string name="exercise_last">最終 %1$s · %2$s</string>
+    <string name="editor_date_fixed">"実施日  %1$s"</string>
+    <string name="picker_new_exercise">＋ 新しい種目を作る</string>
+    <string name="exercise_new_title">新しい種目を作る</string>
+    <string name="exercise_edit_title">種目を編集</string>
+    <string name="exercise_name">種目名</string>
+    <string name="exercise_kind_new">記録方法（あとから変更できません）</string>
+    <string name="exercise_kind_fixed">記録方法（変更できません）</string>
+    <string name="kind_weight">重量×回数</string>
+    <string name="kind_bodyweight">自重×回数</string>
+    <string name="kind_time">時間（キープ）</string>
+    <string name="kind_cardio">時間（有酸素）</string>
+    <string name="exercise_group">部位</string>
+    <string name="exercise_delete">この種目を削除</string>
+    <string name="exercise_delete_blocked">記録がある種目は削除できません。</string>
+    <string name="exercise_save">種目を保存</string>
+    <string name="exercise_modify">編集</string>
+    <string name="exercise_own">%1$s · 追加した種目</string>
+    <string name="err_exercise_name_taken">同じ名前の種目があります</string>
+    <string name="err_exercise_id">種目IDが不正です</string>
+    <string name="err_exercise_name">種目名は1〜40文字で入力してください</string>
+    <string name="err_exercise_kind">種目の記録方法が不正です</string>
+    <string name="err_exercise_group">種目の部位が不正です</string>
+    <string name="err_kind_fixed">記録方法はあとから変更できません</string>
+    <string name="err_too_many_exercises">追加できる種目は%1$d件までです</string>
+    <string name="err_exercise_in_use">記録がある種目は削除できません</string>
+    <string name="err_duplicate_exercise_id">種目IDが重複しています</string>
+    <string name="err_exercise_kind_conflict">同じIDで記録方法の異なる種目があります。復元を中止しました</string>
+    <string name="err_orphan_sets">種目が見つからない記録があります。「不明な種目」と表示します。その記録は訂正とバックアップの書き出しができません。不要なら削除してください。</string>
+    <string name="notice_exercise_saved">種目を保存しました</string>
+    <string name="notice_exercise_deleted">種目を削除しました</string>
+    <string name="progress_title">種目の推移</string>
+    <string name="no_records_yet">まだ記録がありません。</string>
+    <string name="best_title">自己ベスト（%1$s）</string>
+    <string name="metric_weight">最大重量</string>
+    <string name="metric_reps">最大回数</string>
+    <string name="metric_longest">最長時間</string>
+    <string name="metric_total">合計時間</string>
+    <string name="reps_count">%1$d 回</string>
+    <string name="estimated_max">推定1RM 約 %1$s kg（%2$s の %3$s kg × %4$d 回から）</string>
+    <string name="chart_needs_two_days">2日分の記録がたまると、ここに推移のグラフが出ます。</string>
+    <string name="chart_title">%1$sの推移</string>
+    <string name="chart_description">%1$sの推移。%2$d日分。最初 %3$s、最新 %4$s、最高 %5$s</string>
+    <plurals name="count_days">
+        <item quantity="other">%d日分</item>
+    </plurals>
+    <plurals name="days_recorded">
+        <item quantity="other">%d日分の記録</item>
+    </plurals>
+    <plurals name="restore_includes_exercises">
+        <item quantity="other">追加した種目%d件を含みます。</item>
+    </plurals>
+    <plurals name="hc_rename_note">
+        <item quantity="other">Health Connectに送信済みの%dセットは、名前を変えると変更待ちになります。反映には1セットずつ再送が必要です。</item>
     </plurals>
 </resources>

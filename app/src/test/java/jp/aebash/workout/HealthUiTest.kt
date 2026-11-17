@@ -34,7 +34,7 @@ class HealthUiTest {
     }
 
     private fun openPanel() {
-        compose.onNodeWithText("バックアップ").performClick()
+        compose.onNodeWithText("設定").performClick()
         compose.onNodeWithText("連携・送信状態を確認").performScrollTo().performClick()
         compose.waitUntil(15000) {
             compose.onAllNodesWithText("この端末ではHealth Connectを利用できません").fetchSemanticsNodes().isNotEmpty()
@@ -75,8 +75,8 @@ class HealthUiTest {
         openPanel()
         compose.onNodeWithText("書き込み権限を確認").assertDoesNotExist()
         compose.onNodeWithText("閉じる").performClick()
-        compose.onNodeWithText("今日").performClick()
-        compose.onNodeWithText("＋ セット追加").performClick()
+        compose.onNodeWithText("記録").performClick()
+        compose.startSet()
         compose.onNodeWithText("重量（kg）").performTextInput("22.5")
         compose.onNodeWithText("保存する").performClick()
         compose.waitUntil(15000) {

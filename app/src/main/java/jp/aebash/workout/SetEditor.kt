@@ -30,15 +30,17 @@ import java.time.LocalDate
 }
 
 @Composable fun SetEditor(id: String, initialDate: String, exerciseId: String, existing: SetRecord?, busy: Boolean, editing: Boolean,
-    onClose: () -> Unit, onSave: (SetRecord) -> Unit) {
+    onClose: () -> Unit, onSave: (SetRecord) -> Unit, template: SetRecord? = null) {
     val ex = Exercises.get(exerciseId)
     val timed = ex.kind in listOf("time", "cardio")
+    // A new set starts from the previous set of the same exercise; warm-up is never carried over.
+    val from = existing ?: template
     var date by rememberSaveable(id) { mutableStateOf(initialDate) }
-    var mode by rememberSaveable(id) { mutableStateOf(existing?.weightMode ?: if (ex.kind == "bodyweight") "bodyweight" else if (timed) "unknown" else "kg") }
-    var weight by rememberSaveable(id) { mutableStateOf(existing?.weightGrams?.let(::kgText) ?: "") }
-    var reps by rememberSaveable(id) { mutableStateOf(existing?.reps?.toString() ?: "10") }
-    var seconds by rememberSaveable(id) { mutableStateOf(existing?.seconds?.toString() ?: if (ex.kind == "cardio") "600" else "30") }
-    var side by rememberSaveable(id) { mutableStateOf(existing?.perSide ?: false) }
+    var mode by rememberSaveable(id) { mutableStateOf(from?.weightMode ?: if (ex.kind == "bodyweight") "bodyweight" else if (timed) "unknown" else "kg") }
+    var weight by rememberSaveable(id) { mutableStateOf(from?.weightGrams?.let(::kgText) ?: "") }
+    var reps by rememberSaveable(id) { mutableStateOf(from?.reps?.toString() ?: "10") }
+    var seconds by rememberSaveable(id) { mutableStateOf(from?.seconds?.toString() ?: if (ex.kind == "cardio") "600" else "30") }
+    var side by rememberSaveable(id) { mutableStateOf(from?.perSide ?: false) }
     var warmup by rememberSaveable(id) { mutableStateOf(existing?.warmup ?: false) }
     var error by rememberSaveable(id) { mutableStateOf<String?>(null) }
     var discard by rememberSaveable(id) { mutableStateOf(false) }
@@ -50,7 +52,9 @@ import java.time.LocalDate
                 Text(stringResource(if (editing) R.string.editor_edit else R.string.editor_add), style = MaterialTheme.typography.labelLarge)
                 Text(ex.label(), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                 Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    TextButton(onClick = datePicker, enabled = !busy) { Text(stringResource(R.string.editor_date, date)) }
+                    // A new set belongs to the day it was started from; only a correction can move a set to another day.
+                    if (editing) TextButton(onClick = datePicker, enabled = !busy) { Text(stringResource(R.string.editor_date, date)) }
+                    else Text(stringResource(R.string.editor_date_fixed, date), color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 12.dp))
                     if (timed) {
                         NumberInput(stringResource(R.string.seconds_label), seconds, { seconds = it }, 30, false, !busy)
                         Text(seconds.toIntOrNull()?.let { stringResource(R.string.seconds_hint_current, it / 60, it % 60) } ?: stringResource(R.string.seconds_hint), style = MaterialTheme.typography.bodySmall)
@@ -74,7 +78,7 @@ import java.time.LocalDate
                             if (mode == "kg") Rules.grams(weight) else null,
                             if (timed) null else Rules.positiveInt(reps, 10000, R.string.reps_label),
                             if (timed) Rules.positiveInt(seconds, 86400, R.string.seconds_name) else null, side, warmup)
-                        Rules.validate(record); error = null; onSave(record)
+                        Rules.validate(record, Exercises::find); error = null; onSave(record)
                     } catch (e: Exception) { error = (e as? Localized)?.text?.resolve(resources) ?: e.message ?: resources.getString(R.string.check_input) }
                 }, enabled = !busy, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) { Text(stringResource(if (busy) R.string.saving else R.string.save)) }
                 TextButton(onClick = { discard = true }, enabled = !busy, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(stringResource(R.string.cancel)) }

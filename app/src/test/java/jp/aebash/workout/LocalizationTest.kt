@@ -58,18 +58,33 @@ class LocalizationTest {
         assertTrue(bench.matches("bench") && bench.matches("ベンチ") && bench.matches("Chest") && bench.matches("胸"))
     }
 
+    @Test fun addedExerciseKeepsItsOneNameInEveryLanguage() {
+        val own = Exercise("custom-00000000-0000-0000-0000-000000000900", "懸垂", "懸垂", "bodyweight", ExerciseGroup.OTHER)
+        assertEquals(own.name(Lang.JA), own.name(Lang.EN))
+        assertEquals("Other", ExerciseGroup.OTHER.label(Lang.EN)); assertEquals("その他", ExerciseGroup.OTHER.label(Lang.JA))
+        assertEquals("2026-10-31 (Sat)", dayLabel("2026-10-31", resources(Locale.ENGLISH)))
+        assertEquals("2026-10-31（土）", dayLabel("2026-10-31", resources(Locale.JAPANESE)))
+        assertEquals("8 reps", Metric.REPS.text(8).resolve(resources(Locale.ENGLISH)))
+        assertEquals("1 min 15 s", Metric.TOTAL.text(75).resolve(resources(Locale.ENGLISH)))
+    }
+
     @Test fun englishAppFlow() {
         compose.waitUntil(15000) { compose.onAllNodesWithText("Loading records").fetchSemanticsNodes().isEmpty() }
         compose.onNodeWithText("HitoSet").assertExists()
-        compose.onNodeWithText("Bench press").assertExists()
         compose.onNodeWithText("0 sets · 0 exercises").assertExists()
-        compose.onNodeWithText("+ Add set").performClick()
+        compose.onNodeWithText("+ Add exercise").performClick()
+        compose.onAllNodes(hasText("Bench press") and hasAnyAncestor(isDialog())).onFirst().performClick()
         compose.onNodeWithText("Weight (kg)").performTextInput("40")
         compose.onNodeWithText("Save").performClick()
         compose.waitUntil(15000) { compose.onAllNodesWithText("1 set · 1 exercise").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("40 kg × 10 reps").assertExists()
         compose.onNodeWithText("Set 1").assertExists()
-        compose.onNodeWithText("Backup").performClick()
+        compose.onNodeWithText("Repeat last set").assertExists()
+        compose.onNodeWithText("Exercises").performClick()
+        compose.onNodeWithText("Bench press").performClick()
+        compose.onNodeWithText("Personal best (Max weight)").assertExists()
+        compose.onNodeWithText("Close").performClick()
+        compose.onNodeWithText("Settings").performClick()
         compose.onNodeWithText("Export JSON").assertExists()
     }
 }

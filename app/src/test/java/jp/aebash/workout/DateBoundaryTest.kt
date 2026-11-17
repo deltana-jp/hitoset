@@ -38,8 +38,8 @@ class DateBoundaryTest {
     }
     private fun pollDate() { compose.mainClock.advanceTimeBy(1200); compose.waitForIdle() }
     private fun add(weight: String = "22.5") {
-        compose.onNodeWithText("＋ セット追加").performClick()
-        compose.onNodeWithText("重量（kg）").performTextInput(weight)
+        compose.startSet()
+        compose.onNodeWithText("重量（kg）").performTextReplacement(weight)
     }
     private fun save() {
         compose.onNodeWithText("保存する").performClick()
@@ -48,17 +48,17 @@ class DateBoundaryTest {
 
     @Test fun midnightUpdatesTodayButOpenDraftKeepsOriginalDate() {
         add()
-        compose.onNodeWithText("実施日  2026-10-06  ▾").assertExists()
+        compose.onNodeWithText("実施日  2026-10-06").assertExists()
         compose.runOnIdle { instant = Instant.parse("2026-10-07T00:00:01Z") }
         pollDate()
-        compose.onNodeWithText("実施日  2026-10-06  ▾").assertExists()
+        compose.onNodeWithText("実施日  2026-10-06").assertExists()
         save()
         await { vm.rows.size == 1 }
         assertEquals("2026-10-06", vm.rows.single().date)
         compose.onNodeWithText("10/07").assertExists()
         compose.onNodeWithText("0 セット · 0 種目").assertExists()
         add("30")
-        compose.onNodeWithText("実施日  2026-10-07  ▾").assertExists()
+        compose.onNodeWithText("実施日  2026-10-07").assertExists()
         save()
         await { vm.rows.size == 2 }
         assertEquals(listOf("2026-10-07", "2026-10-06"), vm.rows.map { it.date })
@@ -67,15 +67,19 @@ class DateBoundaryTest {
 
     @Test fun historySelectionAndPastDayInputRemainFixedAcrossMidnight() {
         add(); save(); await { vm.rows.size == 1 }
+        // A past day opened from the history stays that day, and input there goes to it, across midnight.
         compose.onNodeWithText("履歴").performClick()
+        compose.onNodeWithText("2026-10-06（火）").performClick()
         compose.runOnIdle { instant = Instant.parse("2026-10-07T00:00:01Z") }
         pollDate()
         compose.onNodeWithText("1 セット · 1 種目").assertExists()
+        compose.onNodeWithText("＋ 種目を追加").assertDoesNotExist()
+        compose.onNodeWithText("編集").performClick()
         add("30")
-        compose.onNodeWithText("実施日  2026-10-06  ▾").assertExists()
+        compose.onNodeWithText("実施日  2026-10-06").assertExists()
         save(); await { vm.rows.size == 2 }
         assertEquals(listOf("2026-10-06", "2026-10-06"), vm.rows.map { it.date })
-        compose.onNodeWithText("今日").performClick()
+        compose.onNodeWithText("記録").performClick()
         compose.onNodeWithText("10/07").assertExists()
         compose.onNodeWithText("0 セット · 0 種目").assertExists()
     }
@@ -87,7 +91,7 @@ class DateBoundaryTest {
         add()
         compose.runOnIdle { TimeZone.setDefault(TimeZone.getTimeZone("America/Los_Angeles")) }
         pollDate()
-        compose.onNodeWithText("実施日  2026-10-07  ▾").assertExists()
+        compose.onNodeWithText("実施日  2026-10-07").assertExists()
         save(); await { vm.rows.size == 1 }
         compose.onNodeWithText("10/06").assertExists()
         assertEquals("2026-10-07", vm.rows.single().date)

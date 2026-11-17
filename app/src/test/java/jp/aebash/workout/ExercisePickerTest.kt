@@ -34,19 +34,19 @@ class ExercisePickerTest {
     }
     @Test fun recentSectionPicksInOneTap() {
         var picked: String? = null
-        compose.setContent { HitoTheme { ExercisePicker("bench-press", listOf(Exercises.get("plank")), { picked = it }, {}) } }
+        compose.setContent { HitoTheme { ExercisePicker(listOf(Exercises.get("plank")), { picked = it }, {}, {}, {}) } }
         compose.onNodeWithText("最近つかった種目").assertExists()
         compose.onAllNodesWithText("プランク")[0].performClick()
         compose.runOnIdle { assertEquals("plank", picked) }
     }
     @Test fun searchHidesRecentSection() {
-        compose.setContent { HitoTheme { ExercisePicker("bench-press", listOf(Exercises.get("plank")), {}, {}) } }
+        compose.setContent { HitoTheme { ExercisePicker(listOf(Exercises.get("plank")), {}, {}, {}, {}) } }
         compose.onNodeWithText("種目名で検索").performTextInput("ベンチ")
         compose.onNodeWithText("最近つかった種目").assertDoesNotExist()
         compose.onNodeWithText("ベンチプレス").assertExists()
     }
     @Test fun noRecordsShowsOnlyFullList() {
-        compose.setContent { HitoTheme { ExercisePicker("bench-press", emptyList(), {}, {}) } }
+        compose.setContent { HitoTheme { ExercisePicker(emptyList(), {}, {}, {}, {}) } }
         compose.onNodeWithText("最近つかった種目").assertDoesNotExist()
         compose.onNodeWithText("ベンチプレス").assertExists()
     }

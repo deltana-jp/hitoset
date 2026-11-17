@@ -10,9 +10,12 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 
-@Composable fun BackupScreen(vm: WorkoutViewModel, today: String, onExport: () -> Unit, onRestore: () -> Unit, onHealthPanel: () -> Unit) {
+// Things done now and then, kept off the tabs: backup and the Health Connect link.
+@Composable fun SettingsScreen(vm: WorkoutViewModel, onBack: () -> Unit, onExport: () -> Unit, onRestore: () -> Unit, onHealthPanel: () -> Unit) {
     Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        Text(stringResource(R.string.tab_backup), style = MaterialTheme.typography.titleLarge)
+        TextButton(onClick = onBack, contentPadding = PaddingValues(0.dp)) { Text(stringResource(R.string.settings_back)) }
+        Text(stringResource(R.string.settings), style = MaterialTheme.typography.titleLarge)
+        Text(stringResource(R.string.backup_title), style = MaterialTheme.typography.titleMedium)
         Text(pluralStringResource(R.plurals.backup_stored, vm.rows.size, vm.rows.size))
         Button(onClick = onExport, enabled = vm.ready && !vm.busy, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) { Text(stringResource(R.string.export_json)) }
         OutlinedButton(onClick = onRestore, enabled = vm.ready && !vm.busy, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) { Text(stringResource(R.string.restore_json)) }

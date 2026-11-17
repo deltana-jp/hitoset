@@ -30,7 +30,7 @@ class FileFlowTest {
         compose.runOnIdle { vm.export(uri) }
         compose.waitUntil(15000) { compose.onAllNodes(isRoot()).fetchSemanticsNodes(); !vm.busy }
         assertNull(vm.error)
-        assertEquals(listOf(row), Backup.decode(file.readText()))
+        assertEquals(listOf(row), decodeSets(file.readText()))
         compose.runOnIdle { vm.delete(row) {} }
         compose.waitUntil(15000) { compose.onAllNodes(isRoot()).fetchSemanticsNodes(); !vm.busy && vm.rows.isEmpty() }
         compose.runOnIdle { vm.previewImport(uri) }

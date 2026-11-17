@@ -64,7 +64,7 @@ object HealthMapping {
         "walking", "pool-walking" -> R.string.hc_type_walking
         "bike" -> R.string.hc_type_biking
         "treadmill", "breaststroke" -> R.string.hc_type_other
-        else -> R.string.hc_type_strength
+        else -> if (customCardio(row)) R.string.hc_type_other else R.string.hc_type_strength
     }
     // The title is written in the UI language at send time. 1.1.0 always wrote the Japanese form.
     fun title(row: SetRecord, lang: Lang): String = Exercises.get(row.exerciseId).name(lang).let {
@@ -75,8 +75,10 @@ object HealthMapping {
         "treadmill" -> ExerciseSessionRecord.EXERCISE_TYPE_OTHER_WORKOUT
         "bike" -> ExerciseSessionRecord.EXERCISE_TYPE_BIKING
         "breaststroke" -> ExerciseSessionRecord.EXERCISE_TYPE_OTHER_WORKOUT
-        else -> ExerciseSessionRecord.EXERCISE_TYPE_STRENGTH_TRAINING
+        else -> if (customCardio(row)) ExerciseSessionRecord.EXERCISE_TYPE_OTHER_WORKOUT else ExerciseSessionRecord.EXERCISE_TYPE_STRENGTH_TRAINING
     }
+    // A user's own cardio exercise says nothing about its activity; never call it strength training.
+    private fun customCardio(row: SetRecord) = Exercises.find(row.exerciseId)?.let { it.custom && it.kind == "cardio" } == true
     // Only exact dictionary matches. Unsupported/ambiguous exercises retain their title, not a guessed segment.
     fun segmentType(row: SetRecord): Int? = when(row.exerciseId) {
         "bench-press" -> ExerciseSegment.EXERCISE_SEGMENT_TYPE_BENCH_PRESS
@@ -99,7 +101,7 @@ object HealthMapping {
         else -> null
     }
     fun record(row: SetRecord, link: HealthLink, lang: Lang, now: Instant = Instant.now()): ExerciseSessionRecord {
-        Rules.validate(row)
+        Rules.validate(row, Exercises::find)
         val (a,b) = times(row, link.start, link.end, now)
         return ExerciseSessionRecord(startTime = a.toInstant(), startZoneOffset = a.offset,
             endTime = b.toInstant(), endZoneOffset = b.offset,
@@ -158,6 +160,8 @@ class HealthSync(private val db: WorkoutDb, private val writer: HealthWriter, pr
             val row = needNotNull(db.sets().find(id), R.string.err_no_record)
             val old = needNotNull(db.health().find(id), R.string.err_hc_set_times)
             need(!old.deleted, R.string.err_hc_apply_delete_first)
+            // What leaves the device is checked against the stored exercises, not only the in-memory mirror.
+            Rules.validate(row, (Exercises.builtIn + db.exercises().all().map { it.toExercise() }).associateBy { it.id }::get)
             HealthMapping.record(row,old,lang())
             val next = old.copy(version = Math.addExact(old.version,1), attempted = true, sentSnapshot = "")
             db.health().put(next) // Persist identity/version BEFORE external write, including uncertain failure.

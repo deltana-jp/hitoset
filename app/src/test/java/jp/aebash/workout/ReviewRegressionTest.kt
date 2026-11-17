@@ -50,23 +50,23 @@ class ReviewRegressionTest {
     )
 
     @Test fun handwrittenFixtureRestoresEveryFieldForAllFourKinds() = runBlocking {
-        val decoded = Backup.decode(fixture)
+        val decoded = decodeSets(fixture)
         assertEquals(expected(), decoded)
         assertEquals(5, records.restore(decoded))
         assertEquals(expected(), records.all())
         // Export interoperability remains necessary, but is not the only oracle.
-        assertEquals(expected(), Backup.decode(Backup.encode(records.all())))
-        assertEquals(0, records.restore(Backup.decode(fixture)))
+        assertEquals(expected(), decodeSets(Backup.encode(records.all())))
+        assertEquals(0, records.restore(decodeSets(fixture)))
         assertEquals(expected(), records.all())
     }
 
     private suspend fun rejectsWithoutChangingRows(text: String) {
         val before = records.all()
         var rejected = false
-        try { records.restore(Backup.decode(text)) } catch (_: Exception) { rejected = true }
+        try { records.restore(decodeSets(text)) } catch (_: Exception) { rejected = true }
         assertTrue("Invalid fixture must be rejected", rejected)
         assertEquals(before, records.all())
-        assertEquals(before, Backup.decode(Backup.encode(records.all())))
+        assertEquals(before, decodeSets(Backup.encode(records.all())))
     }
 
     @Test fun unknownExerciseRejectedBeforeAnyInsert() = runBlocking {
@@ -109,7 +109,7 @@ class ReviewRegressionTest {
         records.save(weight(90), false)
         rejectsWithoutChangingRows(fixture + " garbage")
         rejectsWithoutChangingRows(fixture + " {}")
-        assertEquals(expected(), Backup.decode(fixture + " \n\t"))
+        assertEquals(expected(), decodeSets(fixture + " \n\t"))
     }
 
     @Test fun duplicateObjectKeysRejectedEvenWhenValuesAgree() = runBlocking {
@@ -134,7 +134,7 @@ class ReviewRegressionTest {
 
     private suspend fun assertUnchangedAndExportable(before: List<SetRecord>) {
         assertEquals(before, records.all())
-        assertEquals(before, Backup.decode(Backup.encode(records.all())))
+        assertEquals(before, decodeSets(Backup.encode(records.all())))
     }
 
     @Test fun newSaveAtPositionLimitCannotPersistInvalidPosition() = runBlocking {

@@ -89,12 +89,12 @@ class HealthSyncTest {
             old.execSQL("INSERT INTO sets VALUES ('00000000-0000-0000-0000-000000000002', '2025-01-01', 'plank', 7, 'unknown', NULL, NULL, 45, 0, 0)")
             old.version = 1
         }
-        val upgraded = Room.databaseBuilder(context, WorkoutDb::class.java, name).addMigrations(MIGRATION_1_2).allowMainThreadQueries().build()
+        val upgraded = Room.databaseBuilder(context, WorkoutDb::class.java, name).addMigrations(MIGRATION_1_2, MIGRATION_2_3).allowMainThreadQueries().build()
         try {
             assertEquals(listOf(row.copy(position = 4, perSide = true),
                 SetRecord("00000000-0000-0000-0000-000000000002", "2025-01-01", "plank", 7, "unknown", null, null, 45, false, false)), upgraded.sets().all())
             assertNull(upgraded.health().find(row.id))
-            assertEquals(2, upgraded.openHelper.writableDatabase.version)
+            assertEquals(3, upgraded.openHelper.writableDatabase.version)
             val fresh = HealthLink(row.id, clientId = "new-migration-client")
             upgraded.health().put(fresh)
             assertEquals(fresh, upgraded.health().find(row.id))
@@ -103,12 +103,12 @@ class HealthSyncTest {
 
     @Test fun oldJsonRestoresValuesWithoutImportingForeignHealthIdentity() = runBlocking {
         val oldJson = """{"format":"hitoset","version":1,"sets":[{"id":"00000000-0000-0000-0000-000000000001","date":"2025-01-02","exerciseId":"bench-press","position":0,"weightMode":"kg","weightGrams":22500,"reps":8,"seconds":null,"perSide":false,"warmup":true}]}"""
-        assertEquals(1, records.restore(Backup.decode(oldJson)))
+        assertEquals(1, records.restore(decodeSets(oldJson)))
         assertEquals(listOf(row), records.all())
         assertNull(db.health().find(row.id))
         // Unknown extra data in another device's JSON cannot seed HC tracking.
         val foreign = oldJson.dropLast(1) + """, "health_links":[{"setId":"${row.id}","clientId":"foreign-client","recordId":"foreign-record"}]}"""
-        assertEquals(0, records.restore(Backup.decode(foreign)))
+        assertEquals(0, records.restore(decodeSets(foreign)))
         sync.setTimes(row.id, start, end)
         assertNotEquals("foreign-client", link().clientId)
         assertEquals("", link().recordId)

@@ -61,7 +61,7 @@ class RecordsTest {
     @Test fun backupRoundTrip() = runBlocking {
         records.save(sample(), false)
         records.save(sample().copy(exerciseId = "plank", weightMode = "unknown", weightGrams = null, reps = null, seconds = 45), false)
-        val original = records.all(); val decoded = Backup.decode(Backup.encode(original)); assertEquals(original, decoded)
+        val original = records.all(); val decoded = decodeSets(Backup.encode(original)); assertEquals(original, decoded)
     }
     @Test fun restoreTwiceNoDuplicates() = runBlocking {
         val backup = listOf(sample(position = 0), sample(position = 1))
@@ -75,20 +75,20 @@ class RecordsTest {
     }
     @Test fun corruptImportDoesNotChangeDatabase() = runBlocking {
         records.save(sample(), false)
-        assertThrows(Exception::class.java) { Backup.decode("{bad json") }; assertEquals(1, records.all().size)
+        assertThrows(Exception::class.java) { decodeSets("{bad json") }; assertEquals(1, records.all().size)
     }
-    @Test fun wrongVersionRejected() { assertThrows(Exception::class.java) { Backup.decode("{\"format\":\"hitoset\",\"version\":2,\"sets\":[]}") } }
+    @Test fun wrongVersionRejected() { assertThrows(Exception::class.java) { decodeSets("{\"format\":\"hitoset\",\"version\":2,\"sets\":[]}") } }
     @Test fun numericStringAndFractionRejected() {
         val json = Backup.encode(listOf(sample()))
         listOf(json.replace("22500", "\"22500\""), json.replace("22500", "22500.5")).forEach {
-            assertThrows(Exception::class.java) { Backup.decode(it) }
+            assertThrows(Exception::class.java) { decodeSets(it) }
         }
     }
-    @Test fun duplicateIdsRejected() { val a = sample(); assertThrows(Exception::class.java) { Backup.decode(Backup.encode(listOf(a, a))) } }
+    @Test fun duplicateIdsRejected() { val a = sample(); assertThrows(Exception::class.java) { decodeSets(Backup.encode(listOf(a, a))) } }
     @Test fun oversizedImportRejected() { assertThrows(Exception::class.java) { Backup.read(ByteArray(Backup.MAX_BYTES + 1).inputStream()) } }
     @Test fun restoreIntoFreshDbKeepsMeaningAndOrder() = runBlocking {
         val source = listOf(sample(position = 2), sample(position = 6).copy(weightMode = "bodyweight", weightGrams = null))
-        val restored = Backup.decode(Backup.encode(source))
+        val restored = decodeSets(Backup.encode(source))
         records.restore(restored)
         assertEquals(source.map { it.id }, records.all().map { it.id })
         assertEquals(source, records.all())
@@ -97,7 +97,7 @@ class RecordsTest {
         repeat(3) { records.save(sample(), false) }
         val original = records.all()
         records.delete(original[1].id)
-        records.restore(Backup.decode(Backup.encode(original)))
+        records.restore(decodeSets(Backup.encode(original)))
         assertEquals(original, records.all())
     }
     @Test fun restorePositionCollisionAppends() = runBlocking {

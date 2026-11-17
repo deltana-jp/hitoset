@@ -13,36 +13,94 @@ import org.robolectric.annotation.Config
 class AppFlowTest {
     @get:Rule(order = 0) val applicationFactory = ApplicationFactoryIsolationRule()
     @get:Rule(order = 1) val compose = createAndroidComposeRule<MainActivity>()
-    @Test fun addDuplicateEditDeleteAndHistory() {
-        compose.waitUntil(15000) { compose.onAllNodesWithText("記録を読み込んでいます").fetchSemanticsNodes().isEmpty() }
-        compose.onNodeWithText("＋ セット追加").performClick()
+    private fun shown(text: String) = compose.waitUntil(15000) { compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() }
+    private fun gone(text: String) = compose.waitUntil(15000) { compose.onAllNodesWithText(text).fetchSemanticsNodes().isEmpty() }
+    private fun enabled(text: String) = compose.waitUntil(15000) { compose.onAllNodes(hasText(text) and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
+
+    @Test fun recordTodayThenReadAndEditItFromTheHistory() {
+        gone("記録を読み込んでいます")
+        // 記録: today's input, grouped under the exercise.
+        compose.onNodeWithText("今日の記録はまだありません。下の「＋ 種目を追加」から始めます。").assertExists()
+        compose.startSet()
+        compose.onNodeWithText("実施日", substring = true).assertHasNoClickAction()
         compose.onNodeWithText("重量（kg）").performTextInput("40")
         compose.onNodeWithText("保存する").performClick()
-        compose.waitUntil(15000) { compose.onAllNodesWithText("1 セット · 1 種目").fetchSemanticsNodes().isNotEmpty() }
-        compose.waitUntil(15000) { compose.onAllNodes(hasText("前セット複製") and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithText("前セット複製").performClick()
-        compose.waitUntil(15000) { compose.onAllNodesWithText("2 セット · 1 種目").fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithTag("records").performScrollToIndex(1)
-        compose.onAllNodes(hasText("セット目", substring = true), useUnmergedTree = true)[0].assertTextEquals("2 セット目")
+        shown("1 セット · 1 種目")
+        enabled("同じ内容で追加")
+        compose.onNodeWithText("同じ内容で追加").performClick()
+        shown("2 セット · 1 種目")
+        compose.onNodeWithText("2 セット目").assertExists()
+        compose.onAllNodesWithText("40 kg × 10 回").assertCountEquals(2)
+
+        // 履歴: a list of days; a day opens read-only.
         compose.onNodeWithText("履歴").performClick()
-        compose.onNodeWithTag("records").performScrollToIndex(1)
-        compose.onAllNodes(hasText("セット目", substring = true), useUnmergedTree = true)[0].assertTextEquals("2 セット目")
-        compose.onNodeWithText("今日", useUnmergedTree = true).performClick()
-        compose.onNodeWithTag("records").performScrollToIndex(1)
-        compose.waitUntil(15000) { compose.onAllNodes(hasText("訂正") and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
-        compose.onAllNodesWithText("訂正")[0].performScrollTo().performClick()
+        compose.onNodeWithText("＋ 種目を追加").assertDoesNotExist()
+        compose.onNodeWithText("ベンチプレス 2").assertExists()
+        // The day the app saved under, not a second reading of the clock that could fall after midnight.
+        val day = androidx.lifecycle.ViewModelProvider(compose.activity)[WorkoutViewModel::class.java].rows.first().date
+        compose.onNodeWithText(dayLabel(day, compose.activity.resources)).performClick()
+        compose.onNodeWithText("2 セット · 1 種目").assertExists()
+        compose.onAllNodesWithText("訂正").assertCountEquals(0)
+        compose.onAllNodesWithText("＋ セット").assertCountEquals(0)
+        compose.onNodeWithText("＋ 種目を追加").assertDoesNotExist()
+
+        // Its edit mode is where the past is changed.
+        compose.onNodeWithText("編集").performClick()
+        compose.onNodeWithText("＋ 種目を追加").assertExists()
+        enabled("訂正")
+        compose.onAllNodesWithText("訂正")[0].performClick()
+        compose.onNodeWithText("実施日", substring = true).assertHasClickAction()
         compose.onNodeWithText("回数").performTextReplacement("8")
         compose.onNodeWithText("保存する").performClick()
-        compose.waitUntil(15000) { compose.onAllNodesWithText("40 kg × 8 回").fetchSemanticsNodes().isNotEmpty() }
-        compose.waitUntil(15000) { compose.onAllNodes(hasText("削除") and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
-        compose.onAllNodesWithText("削除")[0].performScrollTo().performClick()
+        shown("40 kg × 8 回")
+        enabled("削除")
+        compose.onAllNodesWithText("削除")[0].performClick()
         compose.onNodeWithText("削除する").performClick()
-        compose.waitUntil(15000) { compose.onAllNodesWithText("削除する").fetchSemanticsNodes().isEmpty() }
-        compose.onNodeWithTag("records").performScrollToIndex(0)
-        compose.waitUntil(15000) { compose.onAllNodesWithText("1 セット · 1 種目").fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithText("履歴").performClick()
-        compose.onNodeWithText("過去の記録").performScrollTo().assertExists()
-        compose.onNodeWithTag("records").performScrollToIndex(1)
+        gone("削除する")
+        shown("1 セット · 1 種目")
         compose.onNodeWithText("40 kg × 10 回").assertExists()
+        compose.onNodeWithText("完了").performClick()
+        compose.onAllNodesWithText("訂正").assertCountEquals(0)
+        compose.onNodeWithText("← 履歴").performClick()
+        compose.onNodeWithText("ベンチプレス 1").assertExists()
+
+        // 種目: the way into progress.
+        compose.onNodeWithText("種目").performClick()
+        compose.onNodeWithText("最終 $day · 1日分").assertExists()
+        compose.onNodeWithText("ベンチプレス").performClick()
+        compose.onNodeWithText("自己ベスト（最大重量）").assertExists()
+        compose.onNodeWithText("閉じる").performClick()
+
+        // Settings sit behind the header, not on a tab.
+        compose.onNodeWithText("設定").performClick()
+        compose.onNodeWithText("JSONを書き出す").assertExists()
+        compose.onNodeWithText("← 戻る").performClick()
+        compose.onNodeWithTag("exercises").assertExists()
+    }
+
+    @Test fun recentExerciseIsOfferedOnAnEmptyDayAndADayWithoutRecordsOpensForInput() {
+        gone("記録を読み込んでいます")
+        val vm = androidx.lifecycle.ViewModelProvider(compose.activity)[WorkoutViewModel::class.java]
+        val past = SetRecord("00000000-0000-0000-0000-000000000001", "2020-01-06", "plank", 0, "unknown", null, null, 45, false, false)
+        compose.runOnIdle { vm.save(past, false) {} }
+        // Nothing today, but the exercise used before is one tap away with what it was last time.
+        shown("最近の種目")
+        compose.onNodeWithText("0 セット · 0 種目").assertExists()
+        compose.onNodeWithText("前回 2020-01-06：45秒").assertExists()
+        enabled("同じ内容で追加")
+        // On the small test screen the card's buttons sit under the "saved" snackbar until it leaves.
+        compose.mainClock.advanceTimeBy(5000)
+        compose.onNodeWithText("同じ内容で追加").performScrollTo().performClick()
+        compose.waitUntil(15000) { compose.onAllNodes(isRoot()).fetchSemanticsNodes(); vm.rows.size == 2 && !vm.busy }
+        compose.onNodeWithTag("records").performScrollToIndex(0)
+        compose.onNodeWithText("1 セット · 1 種目").assertExists()
+        compose.onNodeWithText("最近の種目").assertDoesNotExist()
+        compose.runOnIdle { org.junit.Assert.assertNotEquals("2020-01-06", vm.rows.first().date) }
+        // A recorded day opens for reading.
+        compose.onNodeWithText("履歴").performClick()
+        compose.mainClock.advanceTimeBy(5000)
+        compose.onNodeWithText("2020-01-06（月）").performClick()
+        compose.onNodeWithText("編集").assertExists()
+        compose.onAllNodesWithText("＋ セット").assertCountEquals(0)
     }
 }
