@@ -31,6 +31,8 @@ jobs:
           test -x "$ANDROID_HOME/build-tools/35.0.0/apksigner"
       - name: Build, test and lint debug application
         run: bash ./gradlew --no-daemon assembleDebug testDebugUnitTest lintDebug
+      - name: Compile and lint isolated device UI tests
+        run: bash ./gradlew --no-daemon assembleUiTest assembleUiTestAndroidTest lintUiTest
       - name: Prepare APK and checksums
         env:
           BUILD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}

@@ -27,7 +27,12 @@ class AppFlowTest {
         compose.onNodeWithText("保存する").performClick()
         shown("1 セット · 1 種目")
         enabled("同じ内容で追加")
-        compose.onNodeWithText("同じ内容で追加").performClick()
+        val repeat = compose.onNodeWithText("同じ内容で追加").performScrollTo()
+        val notice = compose.onNodeWithText("1セット記録しました").assertIsDisplayed()
+        org.junit.Assert.assertFalse("保存通知が複製ボタンに重ならないこと",
+            notice.fetchSemanticsNode().boundsInRoot.overlaps(repeat.fetchSemanticsNode().boundsInRoot))
+        repeat.performClick()
+        compose.onNodeWithTag("records").performScrollToIndex(0)
         shown("2 セット · 1 種目")
         compose.onNodeWithText("2 セット目").assertExists()
         compose.onAllNodesWithText("40 kg × 10 回").assertCountEquals(2)
@@ -40,32 +45,35 @@ class AppFlowTest {
         val day = androidx.lifecycle.ViewModelProvider(compose.activity)[WorkoutViewModel::class.java].rows.first().date
         compose.onNodeWithText(dayLabel(day, compose.activity.resources)).performClick()
         compose.onNodeWithText("2 セット · 1 種目").assertExists()
-        compose.onAllNodesWithText("訂正").assertCountEquals(0)
+        compose.onAllNodesWithContentDescription("1 セット目の操作").assertCountEquals(0)
         compose.onAllNodesWithText("＋ セット").assertCountEquals(0)
         compose.onNodeWithText("＋ 種目を追加").assertDoesNotExist()
 
         // Its edit mode is where the past is changed.
         compose.onNodeWithText("編集").performClick()
         compose.onNodeWithText("＋ 種目を追加").assertExists()
-        enabled("訂正")
-        compose.onAllNodesWithText("訂正")[0].performClick()
+        compose.onNodeWithText("1 セット目").performScrollTo()
+        compose.onNodeWithText("1セット記録しました").assertIsDisplayed()
+        compose.onNodeWithText("1 セット目").performClick()
         compose.onNodeWithText("実施日", substring = true).assertHasClickAction()
         compose.onNodeWithText("回数").performTextReplacement("8")
         compose.onNodeWithText("保存する").performClick()
         shown("40 kg × 8 回")
+        compose.onNodeWithContentDescription("1 セット目の操作").performScrollTo().performClick()
         enabled("削除")
         compose.onAllNodesWithText("削除")[0].performClick()
         compose.onNodeWithText("削除する").performClick()
         gone("削除する")
+        compose.onNodeWithTag("records").performScrollToIndex(0)
         shown("1 セット · 1 種目")
         compose.onNodeWithText("40 kg × 10 回").assertExists()
         compose.onNodeWithText("完了").performClick()
-        compose.onAllNodesWithText("訂正").assertCountEquals(0)
+        compose.onAllNodesWithContentDescription("1 セット目の操作").assertCountEquals(0)
         compose.onNodeWithText("← 履歴").performClick()
         compose.onNodeWithText("ベンチプレス 1").assertExists()
 
         // 種目: the way into progress.
-        compose.onNodeWithText("種目").performClick()
+        compose.onNodeWithText("種目別").performClick()
         compose.onNodeWithText("最終 $day · 1日分").assertExists()
         compose.onNodeWithText("ベンチプレス").performClick()
         compose.onNodeWithText("自己ベスト（最大重量）").assertExists()
@@ -73,7 +81,7 @@ class AppFlowTest {
 
         // Settings sit behind the header, not on a tab.
         compose.onNodeWithText("設定").performClick()
-        compose.onNodeWithText("JSONを書き出す").assertExists()
+        compose.onNodeWithText("バックアップを保存").assertExists()
         compose.onNodeWithText("← 戻る").performClick()
         compose.onNodeWithTag("exercises").assertExists()
     }
@@ -86,10 +94,9 @@ class AppFlowTest {
         // Nothing today, but the exercise used before is one tap away with what it was last time.
         shown("最近の種目")
         compose.onNodeWithText("0 セット · 0 種目").assertExists()
-        compose.onNodeWithText("前回 2020-01-06：45秒").assertExists()
+        compose.onNodeWithTag("records").performScrollToNode(hasText("前回 2020-01-06：45秒"))
+        compose.onNodeWithText("前回 2020-01-06：45秒").assertIsDisplayed()
         enabled("同じ内容で追加")
-        // On the small test screen the card's buttons sit under the "saved" snackbar until it leaves.
-        compose.mainClock.advanceTimeBy(5000)
         compose.onNodeWithText("同じ内容で追加").performScrollTo().performClick()
         compose.waitUntil(15000) { compose.onAllNodes(isRoot()).fetchSemanticsNodes(); vm.rows.size == 2 && !vm.busy }
         compose.onNodeWithTag("records").performScrollToIndex(0)
@@ -98,7 +105,7 @@ class AppFlowTest {
         compose.runOnIdle { org.junit.Assert.assertNotEquals("2020-01-06", vm.rows.first().date) }
         // A recorded day opens for reading.
         compose.onNodeWithText("履歴").performClick()
-        compose.mainClock.advanceTimeBy(5000)
+        compose.onNodeWithTag("history").performScrollToNode(hasText("2020-01-06（月）"))
         compose.onNodeWithText("2020-01-06（月）").performClick()
         compose.onNodeWithText("編集").assertExists()
         compose.onAllNodesWithText("＋ セット").assertCountEquals(0)

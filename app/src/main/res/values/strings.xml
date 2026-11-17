@@ -8,7 +8,7 @@
     <string name="delete_set_title">Delete this set?</string>
     <string name="delete_set_body">%1$s\n%2$s\nThis cannot be undone.</string>
     <string name="delete_confirm">Delete</string>
-    <string name="restore_body">Records will be added and duplicates skipped. If any record has the same ID but different content, the whole restore is cancelled.</string>
+    <string name="restore_body">Records will be added. Existing records are skipped. If a record conflicts with its backup copy, the restore is cancelled.</string>
     <string name="restore_confirm">Restore</string>
     <string name="error_title">Please check</string>
     <string name="close">Close</string>
@@ -51,10 +51,10 @@
     <string name="picker_search">Search exercises</string>
     <string name="picker_recent">Recently used</string>
     <string name="picker_all">All exercises</string>
-    <string name="export_json">Export JSON</string>
-    <string name="restore_json">Restore from JSON</string>
-    <string name="restore_note">Restoring only adds records. Records with the same ID and content are skipped; if an ID matches with different content, everything is rolled back. Current records are never overwritten.</string>
-    <string name="units_note">Dumbbells are recorded as kg per hand, sides as reps per side. Timed exercises are stored in seconds.</string>
+    <string name="export_json">Save backup</string>
+    <string name="restore_json">Restore backup</string>
+    <string name="restore_note">Adds records from your backup without overwriting current records. Existing records are skipped. If a record conflicts with its backup copy, nothing is restored.</string>
+    <string name="units_note">Dumbbells are recorded as kg per hand, sides as reps per side. Cardio duration can be entered in minutes and seconds.</string>
     <string name="err_unknown_exercise">Unsupported exercise</string>
     <string name="err_date_required">Please choose a date</string>
     <string name="err_date_range">The date must be between 1900 and 2100</string>
@@ -193,4 +193,29 @@
         <item quantity="one">"Includes %d custom exercise. "</item>
         <item quantity="other">"Includes %d custom exercises. "</item>
     </plurals>
+    <string name="minutes_label">Time (minutes)</string>
+    <string name="err_minutes">Enter whole minutes from 0 to 1440</string>
+    <string name="err_seconds_part">Enter whole seconds from 0 to 59</string>
+    <string name="history_by_day">By date</string>
+    <string name="history_by_exercise">By exercise</string>
+    <string name="show_reference">Show all previous sets</string>
+    <string name="hide_reference">Collapse previous sets</string>
+    <string name="set_actions">Actions for set %1$d</string>
+    <string name="edit_hint">Tap a set to edit</string>
+    <string name="duplicate_source">Copy from %1$s, set %2$d: %3$s</string>
+    <string name="decrease_value">Decrease %1$s by %2$s</string>
+    <string name="increase_value">Increase %1$s by %2$s</string>
+    <string name="edit_set_action">Edit %1$s, set %2$d</string>
+    <string name="view_exercise_progress">View progress for %1$s</string>
+    <string name="edit_exercise_action">Edit exercise %1$s</string>
+    <string name="pick_exercise_action">Record %1$s</string>
+    <string name="backup_format_note">Saves a JSON file. Keep a copy outside this device so you can restore your records.</string>
+    <string name="export_invalid_set">This record contains an invalid value.</string>
+    <string name="export_review_title">Some records cannot be backed up</string>
+    <string name="export_review_counts">Records to save: %1$d\nRecords excluded: %2$d</string>
+    <string name="export_review_body">Review the excluded records below. Save only the valid records, or cancel. Excluded records stay on this device.</string>
+    <string name="export_excluded_identity">Record: %1$s\nExercise: %2$s</string>
+    <string name="export_nothing_valid">No records can be saved. Close this dialog and check your records.</string>
+    <string name="export_valid_only">Save valid records only</string>
+    <string name="notice_exported_partial">Saved %1$d records; %2$d excluded.</string>
 </resources>

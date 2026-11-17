@@ -266,11 +266,13 @@ class CoreFeaturesFlowTest {
         compose.onNodeWithText("懸垂").assertExists()
         // The next set opens with the previous values.
         compose.waitUntil(15000) { compose.onAllNodes(hasText("＋ セット") and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("＋ セット").performScrollTo()
+        compose.onNodeWithText("1セット記録しました").assertIsDisplayed()
         compose.onNodeWithText("＋ セット").performClick()
         compose.onNodeWithText("回数").assertTextContains("7")
         compose.onNodeWithText("キャンセル").performClick()
-        compose.onNodeWithText("破棄する").performClick()
-        compose.onNodeWithText("推移").performClick()
+        compose.onNodeWithText("破棄する").assertDoesNotExist()
+        compose.onNodeWithText("推移").performScrollTo().performClick()
         compose.onNodeWithText("自己ベスト（最大回数）").assertExists()
         compose.onNodeWithText("7 回").assertExists()
         compose.onNodeWithText("閉じる").performClick()

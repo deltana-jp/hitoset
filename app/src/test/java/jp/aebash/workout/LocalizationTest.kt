@@ -68,6 +68,14 @@ class LocalizationTest {
         assertEquals("1 min 15 s", Metric.TOTAL.text(75).resolve(resources(Locale.ENGLISH)))
     }
 
+    @Test fun damagedDatesRemainVisibleInBothLanguages() {
+        for (locale in listOf(Locale.ENGLISH, Locale.JAPANESE)) {
+            for (date in listOf("2026-02-30", "not-a-date", "")) {
+                assertEquals(date, dayLabel(date, resources(locale)))
+            }
+        }
+    }
+
     @Test fun englishAppFlow() {
         compose.waitUntil(15000) { compose.onAllNodesWithText("Loading records").fetchSemanticsNodes().isEmpty() }
         compose.onNodeWithText("HitoSet").assertExists()
@@ -80,11 +88,12 @@ class LocalizationTest {
         compose.onNodeWithText("40 kg × 10 reps").assertExists()
         compose.onNodeWithText("Set 1").assertExists()
         compose.onNodeWithText("Repeat last set").assertExists()
-        compose.onNodeWithText("Exercises").performClick()
+        compose.onNodeWithText("History").performClick()
+        compose.onNodeWithText("By exercise").performClick()
         compose.onNodeWithText("Bench press").performClick()
         compose.onNodeWithText("Personal best (Max weight)").assertExists()
         compose.onNodeWithText("Close").performClick()
         compose.onNodeWithText("Settings").performClick()
-        compose.onNodeWithText("Export JSON").assertExists()
+        compose.onNodeWithText("Save backup").assertExists()
     }
 }

@@ -8,8 +8,7 @@ import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.*
 import java.util.UUID
 
-class WorkoutViewModel(app: Application) : AndroidViewModel(app) {
-    private val db = WorkoutDb.open(app)
+class WorkoutViewModel @JvmOverloads constructor(app: Application, private val db: WorkoutDb = WorkoutDb.open(app)) : AndroidViewModel(app) {
     private val records = Records(db)
     var rows by mutableStateOf<List<SetRecord>>(emptyList()); private set
     var ready by mutableStateOf(false); private set
@@ -17,6 +16,8 @@ class WorkoutViewModel(app: Application) : AndroidViewModel(app) {
     var error by mutableStateOf<UiText?>(null); private set
     var notice by mutableStateOf<UiText?>(null); private set
     var pendingImport by mutableStateOf<BackupData?>(null); private set
+    var pendingExport by mutableStateOf<ExportPlan?>(null); private set
+    private var confirmedExport: ExportPlan? = null
     private var lastDuplicate: Long? = null
     private var orphansReported = false
     init {
@@ -57,13 +58,31 @@ class WorkoutViewModel(app: Application) : AndroidViewModel(app) {
     fun delete(s: SetRecord, done: () -> Unit) = run { records.delete(s.id); notice = text(R.string.notice_deleted); done() }
     fun saveExercise(e: Exercise, done: () -> Unit) = run { Exercises.custom = records.saveExercise(e); notice = text(R.string.notice_exercise_saved); done() }
     fun deleteExercise(id: String, done: () -> Unit) = run { Exercises.custom = records.deleteExercise(id); notice = text(R.string.notice_exercise_deleted); done() }
+    fun prepareExport(chooseFile: () -> Unit) = run {
+        confirmedExport = null
+        val (sets, exercises) = records.backupSnapshot()
+        val plan = withContext(Dispatchers.Default) { Backup.exportPlan(sets, exercises) }
+        if (plan.excluded.isEmpty()) { confirmedExport = plan; chooseFile() }
+        else pendingExport = plan
+    }
+    fun confirmExport(chooseFile: () -> Unit) {
+        val plan = pendingExport ?: return
+        if (busy || plan.exportedCount == 0) return
+        confirmedExport = plan
+        pendingExport = null
+        chooseFile()
+    }
+    fun cancelExport() { if (!busy) { pendingExport = null; confirmedExport = null } }
     fun export(uri: Uri) = run {
-        val json = Backup.encode(records.all(), records.allExercises())
+        val plan = confirmedExport
+        val json = plan?.json ?: records.backupSnapshot().let { (sets, exercises) -> Backup.encode(sets, exercises) }
         withContext(Dispatchers.IO) {
             val stream = getApplication<Application>().contentResolver.openOutputStream(uri, "wt") ?: fail(R.string.err_open_file)
             stream.use { it.write(json.toByteArray(Charsets.UTF_8)); it.flush() }
         }
-        notice = text(R.string.notice_exported)
+        confirmedExport = null
+        notice = if (plan != null && plan.excluded.isNotEmpty()) text(R.string.notice_exported_partial, plan.exportedCount, plan.excluded.size)
+            else text(R.string.notice_exported)
     }
     fun previewImport(uri: Uri) = run {
         pendingImport = withContext(Dispatchers.IO) {

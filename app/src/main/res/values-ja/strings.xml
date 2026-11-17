@@ -8,7 +8,7 @@
     <string name="delete_set_title">このセットを削除？</string>
     <string name="delete_set_body">%1$s\n%2$s\n削除は元に戻せません。</string>
     <string name="delete_confirm">削除する</string>
-    <string name="restore_body">記録を追加します。重複はスキップします。同じIDで内容が違う場合、復元をすべて中止します。</string>
+    <string name="restore_body">記録を追加します。同じ記録は追加しません。同じ記録の内容が食い違う場合は、復元を中止します。</string>
     <string name="restore_confirm">復元する</string>
     <string name="error_title">処理を確認してください</string>
     <string name="close">閉じる</string>
@@ -17,7 +17,7 @@
     <string name="day_summary">%1$s · %2$s</string>
     <string name="set_number">%1$d セット目</string>
     <string name="warmup_suffix">" · アップ"</string>
-    <string name="edit">訂正</string>
+    <string name="edit">編集</string>
     <string name="delete">削除</string>
     <string name="duration_min_sec">%1$d分 %2$d秒</string>
     <string name="duration_sec">%1$d秒</string>
@@ -26,7 +26,7 @@
     <string name="weight_unknown">重量未入力</string>
     <string name="set_summary">%1$s × %2$d 回</string>
     <string name="set_summary_per_side">%1$s × %2$d 回 / 片側</string>
-    <string name="editor_edit">セットを訂正</string>
+    <string name="editor_edit">セットを編集</string>
     <string name="editor_add">セットを追加</string>
     <string name="editor_date">"実施日  %1$s  ▾"</string>
     <string name="seconds_label">時間（秒）</string>
@@ -51,10 +51,10 @@
     <string name="picker_search">種目名で検索</string>
     <string name="picker_recent">最近つかった種目</string>
     <string name="picker_all">すべての種目</string>
-    <string name="export_json">JSONを書き出す</string>
-    <string name="restore_json">JSONから復元する</string>
-    <string name="restore_note">復元は追加方式です。同じID・内容の記録はスキップし、同じIDで内容が違う場合は全件を取り消します。今の記録を上書きしません。</string>
-    <string name="units_note">ダンベルは片手分のkg、左右は片側の回数として記録します。時間種目は秒で保存します。</string>
+    <string name="export_json">バックアップを保存</string>
+    <string name="restore_json">バックアップから復元</string>
+    <string name="restore_note">バックアップにある記録を追加します。同じ記録は追加しません。同じ記録の内容が食い違う場合は、復元を中止します。今の記録は上書きしません。</string>
+    <string name="units_note">ダンベルは片手分のkg、左右は片側の回数として記録します。有酸素の時間は分・秒で入力できます。</string>
     <string name="err_unknown_exercise">対応していない種目です</string>
     <string name="err_date_required">日付を選んでください</string>
     <string name="err_date_range">日付は1900〜2100年にしてください</string>
@@ -86,12 +86,12 @@
     <string name="err_json_invalid">JSONが不正です</string>
     <string name="err_json_trailing">JSONの末尾が不正です</string>
     <string name="err_record_not_found">記録が見つかりません。閉じて再確認してください</string>
-    <string name="err_already_saved">この入力はすでに保存済みです。閉じて記録の「訂正」から変更してください</string>
+    <string name="err_already_saved">この入力はすでに保存済みです。閉じて記録の「編集」から変更してください</string>
     <string name="err_restore_conflict">同じIDの異なる記録があります。復元を中止しました</string>
     <string name="err_open_file">ファイルを開けません</string>
     <string name="err_load_records">記録を読めません。アプリを再起動してください。%1$s</string>
     <string name="err_failed">処理が完了しませんでした。入力・保存先を確認してください。\n%1$s</string>
-    <string name="notice_edited">訂正しました</string>
+    <string name="notice_edited">編集しました</string>
     <string name="notice_saved">1セット記録しました</string>
     <string name="notice_deleted">削除しました</string>
     <string name="notice_exported">バックアップを書き出しました</string>
@@ -161,7 +161,7 @@
     <string name="err_exercise_in_use">記録がある種目は削除できません</string>
     <string name="err_duplicate_exercise_id">種目IDが重複しています</string>
     <string name="err_exercise_kind_conflict">同じIDで記録方法の異なる種目があります。復元を中止しました</string>
-    <string name="err_orphan_sets">種目が見つからない記録があります。「不明な種目」と表示します。その記録は訂正とバックアップの書き出しができません。不要なら削除してください。</string>
+    <string name="err_orphan_sets">種目が見つからない記録があります。「不明な種目」と表示します。その記録は編集とバックアップの書き出しができません。不要なら削除してください。</string>
     <string name="notice_exercise_saved">種目を保存しました</string>
     <string name="notice_exercise_deleted">種目を削除しました</string>
     <string name="progress_title">種目の推移</string>
@@ -185,4 +185,29 @@
     <plurals name="restore_includes_exercises">
         <item quantity="other">追加した種目%d件を含みます。</item>
     </plurals>
+    <string name="minutes_label">時間（分）</string>
+    <string name="err_minutes">分は0〜1440の整数で入力してください</string>
+    <string name="err_seconds_part">秒は0〜59の整数で入力してください</string>
+    <string name="history_by_day">日付別</string>
+    <string name="history_by_exercise">種目別</string>
+    <string name="show_reference">前回の全セットを表示</string>
+    <string name="hide_reference">前回のセットを折りたたむ</string>
+    <string name="set_actions">%1$d セット目の操作</string>
+    <string name="edit_hint">セットをタップして編集</string>
+    <string name="duplicate_source">複製元 %1$s・%2$d セット目：%3$s</string>
+    <string name="decrease_value">%1$sを%2$s減らす</string>
+    <string name="increase_value">%1$sを%2$s増やす</string>
+    <string name="edit_set_action">%1$sの%2$dセット目を編集</string>
+    <string name="view_exercise_progress">%1$sの推移を見る</string>
+    <string name="edit_exercise_action">種目「%1$s」を編集</string>
+    <string name="pick_exercise_action">%1$sを記録</string>
+    <string name="backup_format_note">JSON形式のファイルを保存します。端末が使えなくなったときに備えて、端末の外にも保管してください。</string>
+    <string name="export_invalid_set">記録の値が不正です。</string>
+    <string name="export_review_title">保存できない記録があります</string>
+    <string name="export_review_counts">保存できる記録：%1$d件\n除外する記録：%2$d件</string>
+    <string name="export_review_body">下の記録はバックアップに含められません。対象を確認して、正常な記録だけ保存するか、キャンセルしてください。除外した記録も端末には残ります。</string>
+    <string name="export_excluded_identity">記録ID：%1$s\n種目ID：%2$s</string>
+    <string name="export_nothing_valid">保存できる記録がありません。閉じて記録を確認してください。</string>
+    <string name="export_valid_only">正常な記録だけ保存</string>
+    <string name="notice_exported_partial">%1$d件を保存しました（%2$d件は除外）</string>
 </resources>

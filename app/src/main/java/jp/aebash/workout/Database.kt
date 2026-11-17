@@ -42,6 +42,7 @@ class Records(private val db: WorkoutDb) {
         .map { db.withTransaction { db.sets().all() to stored() } }
     suspend fun all() = db.sets().all()
     suspend fun allExercises() = stored()
+    suspend fun backupSnapshot() = db.withTransaction { db.sets().all() to stored() }
     private suspend fun stored() = db.exercises().all().map { it.toExercise() }
     // Call inside a transaction: the dictionary a set is checked against must match what is stored.
     private suspend fun dictionary(): (String) -> Exercise? = (Exercises.builtIn + stored()).associateBy { it.id }::get

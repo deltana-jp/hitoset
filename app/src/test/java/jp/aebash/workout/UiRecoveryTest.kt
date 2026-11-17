@@ -126,10 +126,10 @@ class UiRecoveryTest {
         compose.onNodeWithText("保存する").performClick()
         awaitSavedCount(1)
         val original = compose.runOnIdle { vm.rows.single() }
-        compose.mainClock.advanceTimeBy(5000)
-        compose.onNodeWithText("1セット記録しました").assertDoesNotExist()
+        compose.onNodeWithText("1セット記録しました").assertIsDisplayed()
         compose.onNodeWithTag("records").performScrollToIndex(1)
-        compose.onNodeWithText("削除").performScrollTo().performClick()
+        compose.onNodeWithContentDescription("1 セット目の操作").performScrollTo().performClick()
+        compose.onNodeWithText("削除").performClick()
         compose.onNodeWithText("このセットを削除？").assertExists()
         compose.onNodeWithText("キャンセル").performClick()
         compose.onNodeWithText("このセットを削除？").assertDoesNotExist()

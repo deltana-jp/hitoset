@@ -5,6 +5,9 @@ import org.json.JSONObject
 import java.io.InputStream
 
 class BackupData(val sets: List<SetRecord>, val exercises: List<Exercise>)
+data class ExcludedSet(val record: SetRecord, val reason: UiText)
+data class ExportPlan(val json: String, val exportedCount: Int, val excluded: List<ExcludedSet>)
+
 object Backup {
     const val MAX_BYTES = 5 * 1024 * 1024
     const val MAX_RECORDS = 20000
@@ -30,6 +33,28 @@ object Backup {
         val result = root.put("sets", rows).toString(2)
         need(result.toByteArray(Charsets.UTF_8).size <= MAX_BYTES, R.string.err_backup_too_large)
         return result
+    }
+    // Recovery is explicit: callers must show every excluded record before writing this plan.
+    // encode/decode remain strict, so the resulting file can be restored by the normal importer.
+    fun exportPlan(records: List<SetRecord>, exercises: List<Exercise>): ExportPlan {
+        val find = dictionary(exercises)
+        val valid = mutableListOf<SetRecord>()
+        val excluded = mutableListOf<ExcludedSet>()
+        val ids = HashSet<String>()
+        val positions = HashSet<Pair<String, Long>>()
+        records.forEach { record ->
+            try {
+                Rules.validate(record, find)
+                need(record.id !in ids, R.string.err_duplicate_id)
+                need((record.date to record.position) !in positions, R.string.err_duplicate_position)
+                ids.add(record.id)
+                positions.add(record.date to record.position)
+                valid.add(record)
+            } catch (e: RuntimeException) {
+                excluded.add(ExcludedSet(record, (e as? Localized)?.text ?: text(R.string.export_invalid_set)))
+            }
+        }
+        return ExportPlan(encode(valid, exercises), valid.size, excluded.toList())
     }
     fun read(input: InputStream): String {
         val out = java.io.ByteArrayOutputStream()

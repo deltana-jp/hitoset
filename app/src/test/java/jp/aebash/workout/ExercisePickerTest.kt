@@ -16,6 +16,17 @@ class ExercisePickerTest {
     private fun row(date: String, position: Long, exerciseId: String) =
         SetRecord(UUID.randomUUID().toString(), date, exerciseId, position, "unknown", null, 10, null, false, false)
 
+    @Test fun exerciseDraftConfirmsOnlyWhileChanged() {
+        var closed = false
+        compose.setContent { HitoTheme { ExerciseEditor("custom-test", null, "新種目", false, false, {}, {}, { closed = true }) } }
+        compose.onNodeWithText("種目名").performTextReplacement("変更後")
+        compose.onNodeWithText("キャンセル").performClick()
+        compose.onNodeWithText("入力に戻る").performClick()
+        compose.runOnIdle { assertFalse(closed) }
+        compose.onNodeWithText("種目名").performTextReplacement("新種目")
+        compose.onNodeWithText("キャンセル").performClick()
+        compose.runOnIdle { assertTrue(closed) }
+    }
     @Test fun recentKeepsLatestFirstWithoutDuplicates() {
         val rows = listOf(
             row("2026-11-05", 0, "bench-press"),
