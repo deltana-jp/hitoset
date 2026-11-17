@@ -55,10 +55,7 @@ import java.time.LocalDate
     var warmup by rememberSaveable(id) { mutableStateOf(existing?.warmup ?: false) }
     var error by rememberSaveable(id) { mutableStateOf<String?>(null) }
     var errorField by rememberSaveable(id) { mutableStateOf<String?>(null) }
-    var discard by rememberSaveable(id) { mutableStateOf(false) }
-    val current = listOf(date, mode, weight, reps, seconds, minutes, cardioSeconds, side.toString(), warmup.toString()).joinToString("\u0000")
-    val initial by rememberSaveable(id) { mutableStateOf(current) }
-    fun requestClose() { if (!busy) { if (current != initial) discard = true else onClose() } }
+    fun requestClose() { if (!busy) onClose() }
     val datePicker = rememberDatePicker(date) { date = it }
     val resources = LocalContext.current.resources
     Dialog(onDismissRequest = { requestClose() }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
@@ -122,9 +119,7 @@ import java.time.LocalDate
             }
         }
     }
-    if (discard) AlertDialog(onDismissRequest = { discard = false }, title = { Text(stringResource(R.string.discard_title)) },
-        text = { Text(stringResource(R.string.discard_body)) },
-        confirmButton = { TextButton(onClick = onClose) { Text(stringResource(R.string.discard_confirm)) } }, dismissButton = { TextButton(onClick = { discard = false }) { Text(stringResource(R.string.back_to_input)) } })
+
 }
 @Composable fun NumberInput(label: String, value: String, update: (String) -> Unit, step: Int, decimal: Boolean, enabled: Boolean, error: String? = null) {
     val focus = remember { FocusRequester() }

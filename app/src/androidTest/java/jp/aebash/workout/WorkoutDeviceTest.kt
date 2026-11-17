@@ -95,7 +95,6 @@ class WorkoutDeviceTest {
         compose.onNodeWithText(label(R.string.notice_edited)).assertIsDisplayed()
         compose.onNodeWithContentDescription(app.getString(R.string.set_actions, 1)).performClick()
         compose.onNodeWithText(label(R.string.delete)).performClick()
-        compose.onNodeWithText(label(R.string.delete_confirm)).performClick()
         compose.waitUntil(15000) { !vm!!.busy && vm!!.rows.size == 1 }
         compose.runOnIdle { assertEquals(10, vm!!.rows.single().reps) }
     }

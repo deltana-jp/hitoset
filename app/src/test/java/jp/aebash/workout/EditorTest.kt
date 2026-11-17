@@ -45,15 +45,12 @@ class EditorTest {
         compose.onNodeWithText("重量は小数3桁までの数値で入力してください").assertExists()
         compose.runOnIdle { assertFalse(saved) }
     }
-    @Test fun changedDraftRequiresConfirmationButRevertedDraftDoesNot() {
+    @Test fun changedDraftClosesWithoutConfirmation() {
         var closed = false
         compose.setContent { HitoTheme { SetEditor("draft", "2026-10-06", "bench-press", null, false, false, { closed = true }, {}) } }
         compose.onNodeWithText("回数").performTextReplacement("8")
         compose.onNodeWithText("キャンセル").performClick()
-        compose.onNodeWithText("入力に戻る").performClick()
-        compose.runOnIdle { assertFalse(closed) }
-        compose.onNodeWithText("回数").performTextReplacement("10")
-        compose.onNodeWithText("キャンセル").performClick()
+        compose.onNodeWithText("入力に戻る").assertDoesNotExist()
         compose.runOnIdle { assertTrue(closed) }
     }
     @Test fun cardioValidatesSecondsAndSavesCombinedDuration() {

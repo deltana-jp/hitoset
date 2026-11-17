@@ -52,7 +52,7 @@ class UiRecoveryTest {
 
     private fun awaitSavedCount(count: Int) {
         compose.waitUntil(15000) {
-            compose.onAllNodesWithText("$count セット · 1 種目").fetchSemanticsNodes().isNotEmpty()
+            compose.onAllNodesWithText("$count セット · ${if (count == 0) 0 else 1} 種目").fetchSemanticsNodes().isNotEmpty()
         }
         compose.runOnIdle { assertFalse(vm.busy) }
         assertEquals(count, countRows())
@@ -106,34 +106,26 @@ class UiRecoveryTest {
         }
     }
 
-    @Test fun cancelThenReturnKeepsInputUntilExplicitDiscard() {
+    @Test fun cancelDiscardsInputWithoutConfirmation() {
         enterSet()
         compose.onNodeWithText("キャンセル").performClick()
-        compose.onNodeWithText("入力に戻る").performClick()
-        compose.onNodeWithText("重量（kg）").assertTextContains("22.5")
-        compose.onNodeWithText("回数").assertTextContains("8")
-        assertEquals(0, countRows())
-
-        compose.onNodeWithText("キャンセル").performClick()
-        compose.onNodeWithText("破棄する").performClick()
+        compose.onNodeWithText("入力に戻る").assertDoesNotExist()
+        compose.onNodeWithText("破棄する").assertDoesNotExist()
         compose.onNodeWithText("セットを追加").assertDoesNotExist()
         assertEquals(0, countRows())
         compose.runOnIdle { assertTrue(vm.rows.isEmpty()); assertFalse(vm.busy) }
     }
 
-    @Test fun cancellingDeleteKeepsPersistedSet() {
+    @Test fun deleteRemovesPersistedSetWithoutConfirmation() {
         enterSet()
         compose.onNodeWithText("保存する").performClick()
         awaitSavedCount(1)
-        val original = compose.runOnIdle { vm.rows.single() }
-        compose.onNodeWithText("1セット記録しました").assertIsDisplayed()
         compose.onNodeWithTag("records").performScrollToIndex(1)
         compose.onNodeWithContentDescription("1 セット目の操作").performScrollTo().performClick()
         compose.onNodeWithText("削除").performClick()
-        compose.onNodeWithText("このセットを削除？").assertExists()
-        compose.onNodeWithText("キャンセル").performClick()
+        awaitSavedCount(0)
         compose.onNodeWithText("このセットを削除？").assertDoesNotExist()
-        compose.runOnIdle { assertEquals(original, vm.rows.single()); assertFalse(vm.busy) }
-        assertEquals(1, countRows())
+        compose.runOnIdle { assertTrue(vm.rows.isEmpty()); assertFalse(vm.busy) }
+        assertEquals(0, countRows())
     }
 }

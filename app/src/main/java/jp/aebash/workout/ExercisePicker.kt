@@ -64,11 +64,9 @@ import androidx.compose.ui.unit.dp
     var kind by rememberSaveable(id) { mutableStateOf(existing?.kind ?: "weight") }
     var group by rememberSaveable(id) { mutableStateOf(existing?.group ?: ExerciseGroup.CHEST_SHOULDERS) }
     var error by rememberSaveable(id) { mutableStateOf<String?>(null) }
-    val initial by rememberSaveable(id) { mutableStateOf(listOf(name, kind, group.name).joinToString("\u0000")) }
-    var discard by rememberSaveable(id) { mutableStateOf(false) }
     val nameFocus = remember { FocusRequester() }
     LaunchedEffect(error) { if (error != null) nameFocus.requestFocus() }
-    fun requestClose() { if (!busy) { if (listOf(name, kind, group.name).joinToString("\u0000") != initial) discard = true else close() } }
+    fun requestClose() { if (!busy) close() }
     val resources = LocalContext.current.resources
     AlertDialog(onDismissRequest = { requestClose() },
         title = { Text(stringResource(if (existing == null) R.string.exercise_new_title else R.string.exercise_edit_title)) }, text = {
@@ -92,10 +90,7 @@ import androidx.compose.ui.unit.dp
         } catch (e: Exception) { error = (e as? Localized)?.text?.resolve(resources) ?: e.message ?: resources.getString(R.string.check_input) }
     }, enabled = !busy) { Text(stringResource(R.string.exercise_save)) } },
         dismissButton = { TextButton(onClick = { requestClose() }, enabled = !busy) { Text(stringResource(R.string.cancel)) } })
-    if (discard) AlertDialog(onDismissRequest = { discard = false }, title = { Text(stringResource(R.string.discard_title)) },
-        text = { Text(stringResource(R.string.discard_body)) },
-        confirmButton = { TextButton(onClick = close) { Text(stringResource(R.string.discard_confirm)) } },
-        dismissButton = { TextButton(onClick = { discard = false }) { Text(stringResource(R.string.back_to_input)) } })
+
 }
 // Wraps instead of scrolling sideways, so no choice is hidden off the edge of the dialog.
 @Composable private fun <T> ChipRow(options: List<Pair<T, String>>, selected: T, enabled: Boolean, onSelect: (T) -> Unit) {

@@ -26,8 +26,8 @@ class AppFlowTest {
         compose.onNodeWithText("重量（kg）").performTextInput("40")
         compose.onNodeWithText("保存する").performClick()
         shown("1 セット · 1 種目")
-        enabled("同じ内容で追加")
-        val repeat = compose.onNodeWithText("同じ内容で追加").performScrollTo()
+        enabled("コピー")
+        val repeat = compose.onNodeWithText("コピー").performScrollTo()
         val notice = compose.onNodeWithText("1セット記録しました").assertIsDisplayed()
         org.junit.Assert.assertFalse("保存通知が複製ボタンに重ならないこと",
             notice.fetchSemanticsNode().boundsInRoot.overlaps(repeat.fetchSemanticsNode().boundsInRoot))
@@ -46,7 +46,7 @@ class AppFlowTest {
         compose.onNodeWithText(dayLabel(day, compose.activity.resources)).performClick()
         compose.onNodeWithText("2 セット · 1 種目").assertExists()
         compose.onAllNodesWithContentDescription("1 セット目の操作").assertCountEquals(0)
-        compose.onAllNodesWithText("＋ セット").assertCountEquals(0)
+        compose.onAllNodesWithText("追加").assertCountEquals(0)
         compose.onNodeWithText("＋ 種目を追加").assertDoesNotExist()
 
         // Its edit mode is where the past is changed.
@@ -62,7 +62,6 @@ class AppFlowTest {
         compose.onNodeWithContentDescription("1 セット目の操作").performScrollTo().performClick()
         enabled("削除")
         compose.onAllNodesWithText("削除")[0].performClick()
-        compose.onNodeWithText("削除する").performClick()
         gone("削除する")
         compose.onNodeWithTag("records").performScrollToIndex(0)
         shown("1 セット · 1 種目")
@@ -96,8 +95,8 @@ class AppFlowTest {
         compose.onNodeWithText("0 セット · 0 種目").assertExists()
         compose.onNodeWithTag("records").performScrollToNode(hasText("前回 2020-01-06：45秒"))
         compose.onNodeWithText("前回 2020-01-06：45秒").assertIsDisplayed()
-        enabled("同じ内容で追加")
-        compose.onNodeWithText("同じ内容で追加").performScrollTo().performClick()
+        enabled("コピー")
+        compose.onNodeWithText("コピー").performScrollTo().performClick()
         compose.waitUntil(15000) { compose.onAllNodes(isRoot()).fetchSemanticsNodes(); vm.rows.size == 2 && !vm.busy }
         compose.onNodeWithTag("records").performScrollToIndex(0)
         compose.onNodeWithText("1 セット · 1 種目").assertExists()
@@ -108,6 +107,6 @@ class AppFlowTest {
         compose.onNodeWithTag("history").performScrollToNode(hasText("2020-01-06（月）"))
         compose.onNodeWithText("2020-01-06（月）").performClick()
         compose.onNodeWithText("編集").assertExists()
-        compose.onAllNodesWithText("＋ セット").assertCountEquals(0)
+        compose.onAllNodesWithText("追加").assertCountEquals(0)
     }
 }

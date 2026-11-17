@@ -87,7 +87,7 @@ class LocalizationTest {
         compose.waitUntil(15000) { compose.onAllNodesWithText("1 set · 1 exercise").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("40 kg × 10 reps").assertExists()
         compose.onNodeWithText("Set 1").assertExists()
-        compose.onNodeWithText("Repeat last set").assertExists()
+        compose.onNodeWithText("Copy").assertExists()
         compose.onNodeWithText("History").performClick()
         compose.onNodeWithText("By exercise").performClick()
         compose.onNodeWithText("Bench press").performClick()

@@ -7,7 +7,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
@@ -93,7 +92,6 @@ fun referenceSets(rows: List<SetRecord>, exerciseId: String, date: String): List
     item: DayExercise, rows: List<SetRecord>, date: String, editable: Boolean, enabled: Boolean,
     onAdd: (String) -> Unit, onDuplicate: (SetRecord) -> Unit, onEdit: (SetRecord) -> Unit, onDelete: (SetRecord) -> Unit, onProgress: (String) -> Unit,
 ) {
-    var expanded by rememberSaveable(date, item.exercise.id) { mutableStateOf(false) }
     val recorded = item.sets.isNotEmpty()
     Card(Modifier.fillMaxWidth(), colors = if (recorded) CardDefaults.cardColors() else CardDefaults.outlinedCardColors(),
         border = if (recorded) null else CardDefaults.outlinedCardBorder()) {
@@ -109,9 +107,8 @@ fun referenceSets(rows: List<SetRecord>, exerciseId: String, date: String): List
                 // Month/day is enough within the same year; an older record shows its year so it is not taken for a recent one.
                 val last = item.reference.first().date
                 Text(stringResource(R.string.reference_sets, if (last.take(4) == date.take(4)) last.substring(5).replace('-', '/') else last, summaries),
-                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = if (expanded) Int.MAX_VALUE else 2, overflow = TextOverflow.Ellipsis,
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.padding(end = 8.dp))
-                TextButton(onClick = { expanded = !expanded }) { Text(stringResource(if (expanded) R.string.hide_reference else R.string.show_reference)) }
             }
             if (editable && recorded) Text(stringResource(R.string.edit_hint), style = MaterialTheme.typography.bodySmall)
             item.sets.forEachIndexed { i, s ->
@@ -138,12 +135,6 @@ fun referenceSets(rows: List<SetRecord>, exerciseId: String, date: String): List
             if (editable) {
                 // Copies the last set of this exercise: today's if there is one, else the last of the previous day.
                 val source = lastSet(rows, item.exercise.id, date)
-                if (source != null) {
-                    val sourceSets = rows.filter { it.exerciseId == source.exerciseId && it.date == source.date }.sortedBy { it.position }
-                    Text(stringResource(R.string.duplicate_source, dayLabel(source.date), sourceSets.indexOfFirst { it.id == source.id } + 1,
-                        source.summary().str() + if (source.warmup) stringResource(R.string.warmup_suffix) else ""),
-                        style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 8.dp, end = 8.dp))
-                }
                 Row(Modifier.padding(top = 8.dp, end = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(onClick = { source?.let(onDuplicate) }, enabled = enabled && source != null, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text(stringResource(R.string.duplicate_set)) }
                     Button(onClick = { onAdd(item.exercise.id) }, enabled = enabled, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text(stringResource(R.string.add_set)) }

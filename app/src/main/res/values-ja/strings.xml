@@ -3,7 +3,7 @@
 <resources>
     <string name="app_name">ひとセット</string>
     <string name="tab_history">履歴</string>
-    <string name="add_set">＋ セット</string>
+    <string name="add_set">追加</string>
     <string name="loading_records">記録を読み込んでいます</string>
     <string name="delete_set_title">このセットを削除？</string>
     <string name="delete_set_body">%1$s\n%2$s\n削除は元に戻せません。</string>
@@ -34,7 +34,7 @@
     <string name="seconds_hint">1分 = 60秒。</string>
     <string name="seconds_hint_current">1分 = 60秒。現在 %1$d分 %2$d秒</string>
     <string name="weight_mode_kg">kg</string>
-    <string name="weight_mode_unknown">未入力</string>
+    <string name="weight_mode_unknown">重量なし</string>
     <string name="weight_label">重量（kg）</string>
     <string name="reps_label">回数</string>
     <string name="per_side">左右それぞれ（片側の回数）</string>
@@ -117,7 +117,7 @@
     <string name="history_back">← 履歴</string>
     <string name="backup_title">バックアップ</string>
     <string name="add_exercise">＋ 種目を追加</string>
-    <string name="duplicate_set">同じ内容で追加</string>
+    <string name="duplicate_set">コピー</string>
     <string name="progress">推移</string>
     <string name="recent_exercises">最近の種目</string>
     <string name="reference_sets">前回 %1$s：%2$s</string>

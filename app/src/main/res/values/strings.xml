@@ -3,7 +3,7 @@
 <resources>
     <string name="app_name">HitoSet</string>
     <string name="tab_history">History</string>
-    <string name="add_set">+ Set</string>
+    <string name="add_set">Add</string>
     <string name="loading_records">Loading records</string>
     <string name="delete_set_title">Delete this set?</string>
     <string name="delete_set_body">%1$s\n%2$s\nThis cannot be undone.</string>
@@ -34,7 +34,7 @@
     <string name="seconds_hint">1 min = 60 s.</string>
     <string name="seconds_hint_current">1 min = 60 s. Currently %1$d min %2$d s</string>
     <string name="weight_mode_kg">kg</string>
-    <string name="weight_mode_unknown">Not entered</string>
+    <string name="weight_mode_unknown">No weight</string>
     <string name="weight_label">Weight (kg)</string>
     <string name="reps_label">Reps</string>
     <string name="per_side">Each side (reps per side)</string>
@@ -122,7 +122,7 @@
     <string name="history_back">← History</string>
     <string name="backup_title">Backup</string>
     <string name="add_exercise">+ Add exercise</string>
-    <string name="duplicate_set">Repeat last set</string>
+    <string name="duplicate_set">Copy</string>
     <string name="progress">Progress</string>
     <string name="recent_exercises">Recent exercises</string>
     <string name="reference_sets">Last time %1$s: %2$s</string>

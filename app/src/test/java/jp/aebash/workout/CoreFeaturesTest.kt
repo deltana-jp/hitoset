@@ -265,10 +265,10 @@ class CoreFeaturesFlowTest {
         shown("1 セット · 1 種目")
         compose.onNodeWithText("懸垂").assertExists()
         // The next set opens with the previous values.
-        compose.waitUntil(15000) { compose.onAllNodes(hasText("＋ セット") and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithText("＋ セット").performScrollTo()
+        compose.waitUntil(15000) { compose.onAllNodes(hasText("追加") and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("追加").performScrollTo()
         compose.onNodeWithText("1セット記録しました").assertIsDisplayed()
-        compose.onNodeWithText("＋ セット").performClick()
+        compose.onNodeWithText("追加").performClick()
         compose.onNodeWithText("回数").assertTextContains("7")
         compose.onNodeWithText("キャンセル").performClick()
         compose.onNodeWithText("破棄する").assertDoesNotExist()

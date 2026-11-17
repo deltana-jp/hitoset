@@ -49,7 +49,6 @@ import java.util.UUID
     var editId by rememberSaveable { mutableStateOf<String?>(null) }
     var draftDate by rememberSaveable { mutableStateOf(today) }
     var draftExercise by rememberSaveable { mutableStateOf("bench-press") }
-    var deleting by remember { mutableStateOf<SetRecord?>(null) }
     val snack = remember { SnackbarHostState() }
     val resources = LocalContext.current.resources
     LaunchedEffect(vm.notice) { vm.notice?.let { snack.showSnackbar(it.resolve(resources)); vm.clearNotice() } }
@@ -94,7 +93,7 @@ import java.util.UUID
                 settings -> SettingsScreen(vm, onBack = { settings = false }, onExport = { vm.prepareExport { export.launch("hitoset-$today.json") } },
                     onRestore = { restore.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) })
                 tab == 0 -> DayContent(vm, today, editable = true, suggestRecent = true, empty = stringResource(R.string.empty_today),
-                    onAdd = { addSet(it, today) }, onDuplicate = { vm.duplicate(it, today) }, onEdit = ::openEditor, onDelete = { deleting = it },
+                    onAdd = { addSet(it, today) }, onDuplicate = { vm.duplicate(it, today) }, onEdit = ::openEditor, onDelete = { vm.delete(it) {} },
                     onProgress = { progressId = it }, modifier = Modifier.weight(1f)) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Text(stringResource(R.string.today_records), style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
@@ -103,7 +102,7 @@ import java.util.UUID
                 }
                 detail != null -> DayContent(vm, detail, editable = dayEditing, suggestRecent = false,
                     empty = stringResource(if (dayEditing) R.string.empty_day_editing else R.string.empty_day),
-                    onAdd = { addSet(it, detail) }, onDuplicate = { vm.duplicate(it, detail) }, onEdit = ::openEditor, onDelete = { deleting = it },
+                    onAdd = { addSet(it, detail) }, onDuplicate = { vm.duplicate(it, detail) }, onEdit = ::openEditor, onDelete = { vm.delete(it) {} },
                     onProgress = { progressId = it }, modifier = Modifier.weight(1f)) {
                     TextButton(onClick = { openDay = null; dayEditing = false }, contentPadding = PaddingValues(0.dp)) { Text(stringResource(R.string.history_back)) }
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -148,10 +147,6 @@ import java.util.UUID
             onSave = { vm.save(it, editId != null) { draftId = null } },
             template = if (editId == null) lastSet(vm.rows, draftExercise, draftDate) else null)
     }
-    deleting?.let { s -> AlertDialog(onDismissRequest = { if (!vm.busy) deleting = null }, title = { Text(stringResource(R.string.delete_set_title)) },
-        text = { Text(stringResource(R.string.delete_set_body, Exercises.get(s.exerciseId).label(), s.summary().str())) },
-        confirmButton = { TextButton(onClick = { vm.delete(s) { deleting = null } }, enabled = !vm.busy) { Text(stringResource(R.string.delete_confirm)) } },
-        dismissButton = { TextButton(onClick = { deleting = null }, enabled = !vm.busy) { Text(stringResource(R.string.cancel)) } }) }
     vm.pendingExport?.let { plan -> ExportReview(plan, vm.busy,
         onConfirm = { vm.confirmExport { export.launch("hitoset-$today.json") } }, onClose = vm::cancelExport) }
     vm.pendingImport?.let { data -> AlertDialog(onDismissRequest = vm::cancelImport, title = { Text(pluralStringResource(R.plurals.restore_title, data.sets.size, data.sets.size)) },
