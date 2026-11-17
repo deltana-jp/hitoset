@@ -15,9 +15,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.semantics.disabled
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlinx.coroutines.delay
 import java.time.Instant
@@ -64,13 +64,18 @@ import java.util.UUID
     BackHandler(settings) { settings = false }
     BackHandler(detail != null) { openDay = null; dayEditing = false }
     Scaffold(
+        floatingActionButton = {
+            // A FAB has no disabled state, so it ignores taps and says so to accessibility while records load or save.
+            val canAdd = vm.ready && !vm.busy
+            if (inputDay != null) ExtendedFloatingActionButton(onClick = { if (canAdd) pickerDate = inputDay },
+                modifier = Modifier.semantics { if (!canAdd) disabled() }) { Text(stringResource(R.string.add_exercise)) }
+        },
         bottomBar = {
             Column(Modifier.navigationBarsPadding().background(MaterialTheme.colorScheme.surface)) {
                 // Reserve space for notices so they cannot cover the scrollable record controls.
                 SnackbarHost(snack)
-                if (inputDay != null) Button(onClick = { pickerDate = inputDay }, enabled = vm.ready && !vm.busy,
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).heightIn(min = 56.dp)) { Text(stringResource(R.string.add_exercise)) }
-                NavigationBar {
+                // Settings is a page under the record tab with its own way back, so the tabs step aside.
+                if (!settings) NavigationBar {
                     listOf(R.string.tab_record, R.string.tab_history).forEachIndexed { i, label ->
                         NavigationBarItem(selected = tab == i && !settings, onClick = {
                             // Pressing history again leaves the open day, like any tab returning to its top.
@@ -82,11 +87,7 @@ import java.util.UUID
             }
         }
     ) { padding ->
-        Column(Modifier.fillMaxSize().padding(padding).widthIn(max = 640.dp).padding(horizontal = 20.dp)) {
-            Row(Modifier.padding(top = 12.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(stringResource(R.string.app_name), fontSize = 28.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                if (!settings) TextButton(onClick = { settings = true }) { Text(stringResource(R.string.settings)) }
-            }
+        Column(Modifier.fillMaxSize().padding(padding).widthIn(max = 640.dp).padding(horizontal = 20.dp).padding(top = 12.dp)) {
             if (!vm.ready) { LinearProgressIndicator(Modifier.fillMaxWidth()); Text(stringResource(R.string.loading_records)) }
             if (vm.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
             when {
@@ -98,6 +99,7 @@ import java.util.UUID
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Text(stringResource(R.string.today_records), style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
                         Text(today.substring(5).replace('-', '/'))
+                        TextButton(onClick = { settings = true }) { Text(stringResource(R.string.settings)) }
                     }
                 }
                 detail != null -> DayContent(vm, detail, editable = dayEditing, suggestRecent = false,

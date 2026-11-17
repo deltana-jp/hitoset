@@ -17,7 +17,7 @@ class RecordsTest {
     private lateinit var db: WorkoutDb
     private lateinit var records: Records
     private val context: Context get() = ApplicationProvider.getApplicationContext()
-    private fun sample(date: String = "2026-10-06", position: Long = 0) = SetRecord(UUID.randomUUID().toString(), date, "bench-press", position, "kg", 22500, 10, null, false, false)
+    private fun sample(date: String = "2026-10-06", position: Long = 0) = SetRecord(UUID.randomUUID().toString(), date, "bench-press", position, 22500, 10, null, false, false)
     @Before fun setup() { db = Room.inMemoryDatabaseBuilder(context, WorkoutDb::class.java).allowMainThreadQueries().build(); records = Records(db) }
     @After fun close() { db.close() }
     @Test fun decimalWeightExact() { assertEquals(22500L, Rules.grams("22.5")); assertEquals(1001L, Rules.grams("1.001")) }
@@ -25,11 +25,12 @@ class RecordsTest {
     @Test fun decimalRepsRejected() { assertThrows(IllegalArgumentException::class.java) { Rules.positiveInt("1.5", 10000, R.string.reps_label) } }
     @Test fun dateBoundaryAndLeap() { assertEquals("2024-02-29", Rules.date("2024-02-29")); assertThrows(Exception::class.java) { Rules.date("2026-02-29") } }
     @Test fun seedKindsAndIds() { assertEquals(26, Exercises.all.size); assertEquals(26, Exercises.all.map { it.id }.distinct().size) }
-    @Test fun bodyweightAndUnknownRemainDistinct() = runBlocking {
-        val a = sample().copy(weightMode = "bodyweight", weightGrams = null)
-        val b = sample().copy(weightMode = "unknown", weightGrams = null)
-        records.save(a, false); records.save(b, false)
-        assertEquals(setOf("bodyweight", "unknown"), records.all().map { it.weightMode }.toSet())
+    @Test fun theKindDecidesWhetherAWeightIsNeeded() = runBlocking {
+        assertThrows(Exception::class.java) { runBlocking { records.save(sample().copy(weightGrams = null), false) } }
+        val plain = sample().copy(exerciseId = "push-up", weightGrams = null)
+        val loaded = sample().copy(exerciseId = "push-up", weightGrams = 10000)
+        records.save(plain, false); records.save(loaded, false)
+        assertEquals(setOf(null, 10000L), records.all().map { it.weightGrams }.toSet())
     }
     @Test fun sameDraftRepeatedOnce() = runBlocking { val s = sample(); repeat(10) { records.save(s, false) }; assertEquals(1, records.all().size) }
     @Test fun changedReplayedDraftIsNotSilentlyDropped() = runBlocking {
@@ -60,7 +61,7 @@ class RecordsTest {
     @Test fun missingEditDoesNotInsert() { assertThrows(Exception::class.java) { runBlocking { records.save(sample(), true) } } }
     @Test fun backupRoundTrip() = runBlocking {
         records.save(sample(), false)
-        records.save(sample().copy(exerciseId = "plank", weightMode = "unknown", weightGrams = null, reps = null, seconds = 45), false)
+        records.save(sample().copy(exerciseId = "plank", weightGrams = null, reps = null, seconds = 45), false)
         val original = records.all(); val decoded = decodeSets(Backup.encode(original)); assertEquals(original, decoded)
     }
     @Test fun restoreTwiceNoDuplicates() = runBlocking {
@@ -87,7 +88,7 @@ class RecordsTest {
     @Test fun duplicateIdsRejected() { val a = sample(); assertThrows(Exception::class.java) { decodeSets(Backup.encode(listOf(a, a))) } }
     @Test fun oversizedImportRejected() { assertThrows(Exception::class.java) { Backup.read(ByteArray(Backup.MAX_BYTES + 1).inputStream()) } }
     @Test fun restoreIntoFreshDbKeepsMeaningAndOrder() = runBlocking {
-        val source = listOf(sample(position = 2), sample(position = 6).copy(weightMode = "bodyweight", weightGrams = null))
+        val source = listOf(sample(position = 2), sample(position = 6).copy(exerciseId = "push-up", weightGrams = null))
         val restored = decodeSets(Backup.encode(source))
         records.restore(restored)
         assertEquals(source.map { it.id }, records.all().map { it.id })

@@ -20,14 +20,14 @@ class AppFlowTest {
     @Test fun recordTodayThenReadAndEditItFromTheHistory() {
         gone("記録を読み込んでいます")
         // 記録: today's input, grouped under the exercise.
-        compose.onNodeWithText("今日の記録はまだありません。下の「＋ 種目を追加」から始めます。").assertExists()
+        compose.onNodeWithText("今日の記録はまだありません。右下の「＋ 種目を追加」から始めます。").assertExists()
         compose.startSet()
         compose.onNodeWithText("実施日", substring = true).assertHasNoClickAction()
         compose.onNodeWithText("重量（kg）").performTextInput("40")
         compose.onNodeWithText("保存する").performClick()
         shown("1 セット · 1 種目")
-        enabled("コピー")
-        val repeat = compose.onNodeWithText("コピー").performScrollTo()
+        enabled("前のセットをコピー")
+        val repeat = compose.onNodeWithText("前のセットをコピー").performScrollTo()
         val notice = compose.onNodeWithText("1セット記録しました").assertIsDisplayed()
         org.junit.Assert.assertFalse("保存通知が複製ボタンに重ならないこと",
             notice.fetchSemanticsNode().boundsInRoot.overlaps(repeat.fetchSemanticsNode().boundsInRoot))
@@ -59,7 +59,9 @@ class AppFlowTest {
         compose.onNodeWithText("回数").performTextReplacement("8")
         compose.onNodeWithText("保存する").performClick()
         shown("40 kg × 8 回")
-        compose.onNodeWithContentDescription("1 セット目の操作").performScrollTo().performClick()
+        // Bring the card to the top so its row menu is clear of the add-exercise FAB.
+        compose.onNodeWithTag("records").performScrollToIndex(1)
+        compose.onNodeWithContentDescription("1 セット目の操作").performClick()
         enabled("削除")
         compose.onAllNodesWithText("削除")[0].performClick()
         gone("削除する")
@@ -78,25 +80,27 @@ class AppFlowTest {
         compose.onNodeWithText("自己ベスト（最大重量）").assertExists()
         compose.onNodeWithText("閉じる").performClick()
 
-        // Settings sit behind the header, not on a tab.
+        // Settings sit on the record tab's heading row, not on a tab, and lead back to it.
+        compose.onNodeWithText("記録").performClick()
         compose.onNodeWithText("設定").performClick()
         compose.onNodeWithText("バックアップを保存").assertExists()
-        compose.onNodeWithText("← 戻る").performClick()
-        compose.onNodeWithTag("exercises").assertExists()
+        compose.onNodeWithText("履歴").assertDoesNotExist() // The tabs step aside on the settings page.
+        compose.onNodeWithText("← 記録").performClick()
+        compose.onNodeWithTag("records").assertExists()
     }
 
     @Test fun recentExerciseIsOfferedOnAnEmptyDayAndADayWithoutRecordsOpensForInput() {
         gone("記録を読み込んでいます")
         val vm = androidx.lifecycle.ViewModelProvider(compose.activity)[WorkoutViewModel::class.java]
-        val past = SetRecord("00000000-0000-0000-0000-000000000001", "2020-01-06", "plank", 0, "unknown", null, null, 45, false, false)
+        val past = SetRecord("00000000-0000-0000-0000-000000000001", "2020-01-06", "plank", 0, null, null, 45, false, false)
         compose.runOnIdle { vm.save(past, false) {} }
         // Nothing today, but the exercise used before is one tap away with what it was last time.
         shown("最近の種目")
         compose.onNodeWithText("0 セット · 0 種目").assertExists()
         compose.onNodeWithTag("records").performScrollToNode(hasText("前回 2020-01-06：45秒"))
         compose.onNodeWithText("前回 2020-01-06：45秒").assertIsDisplayed()
-        enabled("コピー")
-        compose.onNodeWithText("コピー").performScrollTo().performClick()
+        enabled("前のセットをコピー")
+        compose.onNodeWithText("前のセットをコピー").performScrollTo().performClick()
         compose.waitUntil(15000) { compose.onAllNodes(isRoot()).fetchSemanticsNodes(); vm.rows.size == 2 && !vm.busy }
         compose.onNodeWithTag("records").performScrollToIndex(0)
         compose.onNodeWithText("1 セット · 1 種目").assertExists()

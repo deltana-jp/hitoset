@@ -19,7 +19,7 @@ class EditorTest {
         compose.onNodeWithText("重量（kg）").assertTextContains("2.5")
         compose.onNodeWithContentDescription("回数を1減らす").performScrollTo().performClick()
         compose.onNodeWithText("回数").assertTextContains("9")
-        compose.onNodeWithText("左右それぞれ（片側の回数）").performScrollTo().assertIsOff().performClick().assertIsOn()
+        compose.onNodeWithText("左右それぞれ").performScrollTo().assertIsOff().performClick().assertIsOn()
         compose.onNodeWithText("ウォームアップ").performScrollTo().assertIsOff().performClick().assertIsOn()
         compose.onNodeWithText("保存する").performClick()
         compose.runOnIdle { assertTrue(saved!!.warmup); assertTrue(saved!!.perSide) }
@@ -41,6 +41,7 @@ class EditorTest {
     @Test fun invalidInputStaysOpen() {
         var saved = false
         compose.setContent { HitoTheme { SetEditor("00000000-0000-0000-0000-000000000001", "2026-10-06", "bench-press", null, false, false, {}, { saved = true }) } }
+        compose.onNodeWithText("重量（kg）").performTextInput("1.2345")
         compose.onNodeWithText("保存する").performClick()
         compose.onNodeWithText("重量は小数3桁までの数値で入力してください").assertExists()
         compose.runOnIdle { assertFalse(saved) }
@@ -71,11 +72,11 @@ class EditorTest {
         compose.setContent { HitoTheme { SetEditor("00000000-0000-0000-0000-000000000001", "2026-10-06", "plank", null, false, false, {}, { saved = it }) } }
         compose.onNodeWithText("時間（秒）").performTextReplacement("45")
         compose.onNodeWithText("保存する").performClick()
-        compose.runOnIdle { assertEquals(45, saved?.seconds); assertNull(saved?.reps); assertEquals("unknown", saved?.weightMode) }
+        compose.runOnIdle { assertEquals(45, saved?.seconds); assertNull(saved?.reps); assertNull(saved?.weightGrams) }
     }
     @Test fun editingKeepsIdentity() {
         var saved: SetRecord? = null
-        val old = SetRecord("00000000-0000-0000-0000-000000000001", "2026-10-06", "bench-press", 4, "kg", 40000, 8, null, false, false)
+        val old = SetRecord("00000000-0000-0000-0000-000000000001", "2026-10-06", "bench-press", 4, 40000, 8, null, false, false)
         compose.setContent { HitoTheme { SetEditor(old.id, old.date, old.exerciseId, old, false, true, {}, { saved = it }) } }
         compose.onNodeWithText("回数").performTextReplacement("6")
         compose.onNodeWithText("保存する").performClick()
@@ -92,5 +93,41 @@ class EditorTest {
         compose.onNodeWithText("重量（kg）").performTextInput("17.5")
         restoration.emulateSavedInstanceStateRestore()
         compose.onNodeWithText("重量（kg）").assertTextContains("17.5")
+    }
+
+    // The exercise's kind decides the inputs: no weight mode to pick, a weight exercise needs its load.
+    @Test fun weightExerciseNeedsItsWeightAndOffersNoWeightMode() {
+        var saved: SetRecord? = null
+        compose.setContent { HitoTheme { SetEditor("00000000-0000-0000-0000-000000000001", "2026-10-06", "bench-press", null, false, false, {}, { saved = it }) } }
+        compose.onNodeWithText("自重").assertDoesNotExist()
+        compose.onNodeWithText("保存する").performClick()
+        compose.onNodeWithText("重量を入力してください").assertExists()
+        compose.runOnIdle { assertNull(saved) }
+    }
+    @Test fun bodyweightExerciseTakesAnOptionalAddedWeight() {
+        var saved: SetRecord? = null
+        compose.setContent { HitoTheme { SetEditor("00000000-0000-0000-0000-000000000001", "2026-10-06", "push-up", null, false, false, {}, { saved = it }) } }
+        compose.onNodeWithText("保存する").performClick()
+        compose.runOnIdle { assertNull(saved!!.weightGrams); saved = null }
+        compose.onNodeWithContentDescription("加重（kg・任意）を2.5増やす").performScrollTo().performClick()
+        compose.onNodeWithText("保存する").performClick()
+        compose.runOnIdle { assertEquals(2500L, saved!!.weightGrams) }
+    }
+    @Test fun addedWeightCanBeTypedThroughALeadingZeroAndStepsDownToNone() {
+        var saved: SetRecord? = null
+        compose.setContent { HitoTheme { SetEditor("00000000-0000-0000-0000-000000000001", "2026-10-06", "push-up", null, false, false, {}, { saved = it }) } }
+        compose.onNodeWithText("加重（kg・任意）").performTextInput("0")
+        compose.onNodeWithText("加重（kg・任意）").performTextInput(".5")
+        compose.onNodeWithText("加重（kg・任意）").assertTextContains("0.5")
+        compose.onNodeWithText("保存する").performClick()
+        compose.runOnIdle { assertEquals(500L, saved!!.weightGrams); saved = null }
+        compose.onNodeWithContentDescription("加重（kg・任意）を2.5減らす").performScrollTo().performClick()
+        compose.onNodeWithText("加重（kg・任意）").assert(SemanticsMatcher.expectValue(androidx.compose.ui.semantics.SemanticsProperties.EditableText, androidx.compose.ui.text.AnnotatedString("")))
+        compose.onNodeWithText("保存する").performClick()
+        compose.runOnIdle { assertNull(saved!!.weightGrams) }
+    }
+    @Test fun cardioHasNoWarmUp() {
+        compose.setContent { HitoTheme { SetEditor("00000000-0000-0000-0000-000000000001", "2026-10-06", "treadmill", null, false, false, {}, {}) } }
+        compose.onNodeWithText("ウォームアップ").assertDoesNotExist()
     }
 }

@@ -99,8 +99,8 @@ data class SetRecord(
     val date: String,
     val exerciseId: String,
     val position: Long,
-    // kg: exact thousandths of kg; bodyweight and unknown have no weight value.
-    val weightMode: String,
+    // Exact thousandths of kg. The exercise's kind says what it means: the load for a weight exercise (required),
+    // the added load for a bodyweight one (null means bodyweight alone), and nothing for time or cardio.
     val weightGrams: Long?,
     val reps: Int?,
     val seconds: Int?,
@@ -116,6 +116,7 @@ object Rules {
         return parsed.toString()
     }
     fun grams(value: String): Long {
+        need(value.isNotBlank(), R.string.err_weight_required)
         need(Regex("[0-9]+(?:\\.[0-9]{1,3})?").matches(value.trim()), R.string.err_weight_format)
         val result = BigDecimal(value.trim()).movePointRight(3).longValueExact()
         need(result in 1..2_000_000, R.string.err_weight_range)
@@ -139,12 +140,17 @@ object Rules {
         date(s.date)
         val ex = find(s.exerciseId) ?: fail(R.string.err_unknown_exercise)
         need(s.position in 0..1_000_000_000, R.string.err_position)
-        need(s.weightMode in listOf("kg", "bodyweight", "unknown"), R.string.err_weight_mode)
-        if (s.weightMode == "kg") need(s.weightGrams != null && s.weightGrams in 1..2_000_000, R.string.err_weight)
-        else need(s.weightGrams == null, R.string.err_weight_mismatch)
+        if (s.weightGrams != null) need(s.weightGrams in 1..2_000_000, R.string.err_weight)
+        when (ex.kind) {
+            "weight" -> need(s.weightGrams != null, R.string.err_weight_required)
+            "bodyweight" -> {}
+            else -> need(s.weightGrams == null, R.string.err_weight_mismatch)
+        }
         if (ex.kind in listOf("time", "cardio")) {
             need(s.seconds != null && s.seconds in 1..86400 && s.reps == null, R.string.err_time)
-            need(!s.perSide && s.weightMode == "unknown", R.string.err_time_fields)
+            need(!s.perSide, R.string.err_time_fields)
+            // A warm-up walk is still walking: cardio counts every minute, so it has no warm-up sets.
+            if (ex.kind == "cardio") need(!s.warmup, R.string.err_time_fields)
         } else need(s.reps != null && s.reps in 1..10000 && s.seconds == null, R.string.err_reps)
         return s
     }
@@ -152,9 +158,13 @@ object Rules {
 fun kgText(grams: Long) = BigDecimal(grams).movePointLeft(3).stripTrailingZeros().toPlainString()
 fun durationText(seconds: Long): UiText =
     if (seconds >= 60) text(R.string.duration_min_sec, seconds / 60, seconds % 60) else text(R.string.duration_sec, seconds)
+// The kind tells a load from an added load, so the summary reads it from the exercise rather than the set.
 fun SetRecord.summary(): UiText = if (seconds != null) durationText(seconds.toLong()) else {
-    val weight = when (weightMode) {
-        "kg" -> text(R.string.weight_kg, kgText(weightGrams!!)); "bodyweight" -> text(R.string.weight_bodyweight); else -> text(R.string.weight_unknown)
+    val bodyweight = Exercises.get(exerciseId).kind == "bodyweight"
+    val weight = when {
+        weightGrams == null -> text(R.string.weight_bodyweight)
+        bodyweight -> text(R.string.weight_added, kgText(weightGrams))
+        else -> text(R.string.weight_kg, kgText(weightGrams))
     }
     text(if (perSide) R.string.set_summary_per_side else R.string.set_summary, weight, reps ?: 0)
 }

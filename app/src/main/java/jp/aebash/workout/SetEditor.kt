@@ -10,7 +10,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -45,7 +44,6 @@ import java.time.LocalDate
     // A new set starts from the previous set of the same exercise; warm-up is never carried over.
     val from = existing ?: template
     var date by rememberSaveable(id) { mutableStateOf(initialDate) }
-    var mode by rememberSaveable(id) { mutableStateOf(from?.weightMode ?: if (ex.kind == "bodyweight") "bodyweight" else if (timed) "unknown" else "kg") }
     var weight by rememberSaveable(id) { mutableStateOf(from?.weightGrams?.let(::kgText) ?: "") }
     var reps by rememberSaveable(id) { mutableStateOf(from?.reps?.toString() ?: "10") }
     var seconds by rememberSaveable(id) { mutableStateOf(from?.seconds?.toString() ?: if (ex.kind == "cardio") "600" else "30") }
@@ -74,17 +72,24 @@ import java.time.LocalDate
                         } else NumberInput(stringResource(R.string.seconds_label), seconds, { seconds = it }, 30, false, !busy, error.takeIf { errorField == "seconds" })
                         if (ex.kind != "cardio") Text(seconds.toIntOrNull()?.let { stringResource(R.string.seconds_hint_current, it / 60, it % 60) } ?: stringResource(R.string.seconds_hint), style = MaterialTheme.typography.bodySmall)
                     } else {
-                        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            listOf("kg" to stringResource(R.string.weight_mode_kg), "bodyweight" to stringResource(R.string.weight_bodyweight), "unknown" to stringResource(R.string.weight_mode_unknown)).forEach { (key, label) ->
-                                FilterChip(selected = mode == key, onClick = { mode = key }, enabled = !busy, label = { Text(label) })
-                            }
+                        // The kind says what the weight is: the load, which a weight exercise needs, or an optional
+                        // added load on a bodyweight one, which comes after the reps it qualifies.
+                        val repsInput = @Composable { NumberInput(stringResource(if (side) R.string.reps_per_side_label else R.string.reps_label), reps, { reps = it }, 1, false, !busy, error.takeIf { errorField == "reps" }) }
+                        if (ex.kind == "weight") {
+                            NumberInput(stringResource(R.string.weight_label), weight, { weight = it }, 2, true, !busy, error.takeIf { errorField == "weight" })
+                            repsInput()
+                        } else {
+                            repsInput()
+                            // Stepping down to nothing added is plain bodyweight, not a zero load. Typed text is left as
+                            // typed, so "0.5" can be entered through its leading zero.
+                            NumberInput(stringResource(R.string.added_weight_label), weight, { weight = it }, 2, true, !busy, error.takeIf { errorField == "weight" }, zeroIsEmpty = true)
                         }
-                        if (mode == "kg") NumberInput(stringResource(R.string.weight_label), weight, { weight = it }, 2, true, !busy, error.takeIf { errorField == "weight" })
-                        NumberInput(stringResource(R.string.reps_label), reps, { reps = it }, 1, false, !busy, error.takeIf { errorField == "reps" })
-                        LabeledCheckbox(stringResource(R.string.per_side), side, !busy) { side = it }
-                        Text(stringResource(R.string.dumbbell_note), style = MaterialTheme.typography.bodySmall)
                     }
-                    LabeledCheckbox(stringResource(R.string.warmup), warmup, !busy) { warmup = it }
+                    // Both flags sit on one line so neither scrolls out of sight below the inputs.
+                    if (ex.kind != "cardio") FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                        if (!timed) LabeledCheckbox(stringResource(R.string.per_side), side, !busy) { side = it }
+                        LabeledCheckbox(stringResource(R.string.warmup), warmup, !busy) { warmup = it }
+                    }
 
                 }
                 if (errorField == "other") error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
@@ -94,7 +99,7 @@ import java.time.LocalDate
                         errorField = "other"
                         val validDate = Rules.date(date)
                         errorField = "weight"
-                        val grams = if (mode == "kg") Rules.grams(weight) else null
+                        val grams = when (ex.kind) { "weight" -> Rules.grams(weight); "bodyweight" -> weight.takeIf { it.isNotBlank() && it.trim().toBigDecimalOrNull()?.signum() != 0 }?.let(Rules::grams); else -> null }
                         errorField = "reps"
                         val count = if (timed) null else Rules.positiveInt(reps, 10000, R.string.reps_label)
                         errorField = "seconds"
@@ -111,7 +116,7 @@ import java.time.LocalDate
                             total.toInt()
                         } else if (timed) Rules.positiveInt(seconds, 86400, R.string.seconds_name) else null
                         errorField = "other"
-                        val record = SetRecord(id, validDate, ex.id, existing?.position ?: 0, mode, grams, count, duration, side, warmup)
+                        val record = SetRecord(id, validDate, ex.id, existing?.position ?: 0, grams, count, duration, side && !timed, warmup && ex.kind != "cardio")
                         Rules.validate(record, Exercises::find); error = null; onSave(record)
                     } catch (e: Exception) { error = (e as? Localized)?.text?.resolve(resources) ?: e.message ?: resources.getString(R.string.check_input) }
                 }, enabled = !busy, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) { Text(stringResource(if (busy) R.string.saving else R.string.save)) }
@@ -121,7 +126,8 @@ import java.time.LocalDate
     }
 
 }
-@Composable fun NumberInput(label: String, value: String, update: (String) -> Unit, step: Int, decimal: Boolean, enabled: Boolean, error: String? = null) {
+// zeroIsEmpty: a step down to zero leaves the field empty, for an optional value where nothing differs from zero.
+@Composable fun NumberInput(label: String, value: String, update: (String) -> Unit, step: Int, decimal: Boolean, enabled: Boolean, error: String? = null, zeroIsEmpty: Boolean = false) {
     val focus = remember { FocusRequester() }
     val bring = remember { BringIntoViewRequester() }
     LaunchedEffect(error) { if (error != null) { focus.requestFocus(); bring.bringIntoView() } }
@@ -130,13 +136,14 @@ import java.time.LocalDate
             keyboardOptions = KeyboardOptions(keyboardType = if (decimal) KeyboardType.Decimal else KeyboardType.Number),
             isError = error != null, supportingText = error?.let { { Text(it) } },
             modifier = Modifier.fillMaxWidth().focusRequester(focus), textStyle = MaterialTheme.typography.headlineMedium)
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             val amount = if (decimal) java.math.BigDecimal("2.5") else step.toBigDecimal()
             listOf(-1, 1).forEach { sign ->
                 val description = stringResource(if (sign < 0) R.string.decrease_value else R.string.increase_value, label, amount.toPlainString())
                 OutlinedButton(onClick = {
                     val current = value.toBigDecimalOrNull() ?: java.math.BigDecimal.ZERO
-                    update(current.add(amount.multiply(sign.toBigDecimal())).max(java.math.BigDecimal.ZERO).stripTrailingZeros().toPlainString())
+                    val next = current.add(amount.multiply(sign.toBigDecimal())).max(java.math.BigDecimal.ZERO)
+                    update(if (zeroIsEmpty && next.signum() == 0) "" else next.stripTrailingZeros().toPlainString())
                 }, enabled = enabled, modifier = Modifier.weight(1f).heightIn(min = 52.dp).semantics { contentDescription = description }) { Text("${if (sign < 0) "−" else "+"} $amount") }
             }
         }
@@ -144,9 +151,9 @@ import java.time.LocalDate
 }
 
 @Composable private fun LabeledCheckbox(label: String, checked: Boolean, enabled: Boolean, update: (Boolean) -> Unit) {
-    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(value = checked, enabled = enabled, role = Role.Checkbox, onValueChange = update),
+    Row(Modifier.heightIn(min = 48.dp).toggleable(value = checked, enabled = enabled, role = Role.Checkbox, onValueChange = update),
         verticalAlignment = Alignment.CenterVertically) {
         Checkbox(checked, onCheckedChange = null, enabled = enabled, modifier = Modifier.clearAndSetSemantics { })
-        Text(label)
+        Text(label, Modifier.padding(start = 8.dp))
     }
 }

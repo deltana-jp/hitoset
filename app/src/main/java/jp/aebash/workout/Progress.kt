@@ -49,11 +49,10 @@ class Progress(val metric: Metric, val days: List<DayStat>) {
 fun progress(rows: List<SetRecord>, ex: Exercise): Progress {
     val sets = rows.filter { it.exerciseId == ex.id }
     // The exercise's kind decides, not single sets: one weighted set must not hide every bodyweight day.
-    // A weight exercise falls back to reps only while no weight has been entered at all.
-    val metric = when {
-        ex.kind == "time" -> Metric.LONGEST
-        ex.kind == "cardio" -> Metric.TOTAL
-        ex.kind == "weight" && sets.any { it.weightMode == "kg" && !it.warmup } -> Metric.WEIGHT
+    val metric = when (ex.kind) {
+        "time" -> Metric.LONGEST
+        "cardio" -> Metric.TOTAL
+        "weight" -> Metric.WEIGHT
         else -> Metric.REPS
     }
     return Progress(metric, sets.groupBy { it.date }.toSortedMap().map { (date, list) ->

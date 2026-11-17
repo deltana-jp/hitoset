@@ -2,11 +2,11 @@
   "formatVersion": 1,
   "database": {
     "version": 1,
-    "identityHash": "0ab082a64546eb85e0dc5c006f31761c",
+    "identityHash": "62f99d1195274cbf512120945e7aee22",
     "entities": [
       {
         "tableName": "sets",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `date` TEXT NOT NULL, `exerciseId` TEXT NOT NULL, `position` INTEGER NOT NULL, `weightMode` TEXT NOT NULL, `weightGrams` INTEGER, `reps` INTEGER, `seconds` INTEGER, `perSide` INTEGER NOT NULL, `warmup` INTEGER NOT NULL, PRIMARY KEY(`id`))",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `date` TEXT NOT NULL, `exerciseId` TEXT NOT NULL, `position` INTEGER NOT NULL, `weightGrams` INTEGER, `reps` INTEGER, `seconds` INTEGER, `perSide` INTEGER NOT NULL, `warmup` INTEGER NOT NULL, PRIMARY KEY(`id`))",
         "fields": [
           {
             "fieldPath": "id",
@@ -30,12 +30,6 @@
             "fieldPath": "position",
             "columnName": "position",
             "affinity": "INTEGER",
-            "notNull": true
-          },
-          {
-            "fieldPath": "weightMode",
-            "columnName": "weightMode",
-            "affinity": "TEXT",
             "notNull": true
           },
           {
@@ -112,7 +106,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '0ab082a64546eb85e0dc5c006f31761c')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '62f99d1195274cbf512120945e7aee22')"
     ]
   }
 }

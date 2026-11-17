@@ -27,13 +27,13 @@ class LocalizationTest {
         return context.createConfigurationContext(config).resources
     }
     private val row = SetRecord("00000000-0000-0000-0000-000000000001", "2025-01-02", "bench-press", 0,
-        "kg", 22500, 8, null, true, false)
+        22500, 8, null, true, false)
 
     @Test fun summariesAndPluralsInBothLanguages() {
         val en = resources(Locale.ENGLISH); val ja = resources(Locale.JAPANESE)
         assertEquals("22.5 kg × 8 reps / per side", row.summary().resolve(en))
         assertEquals("22.5 kg × 8 回 / 片側", row.summary().resolve(ja))
-        val timed = row.copy(exerciseId = "plank", weightMode = "unknown", weightGrams = null, reps = null, seconds = 75, perSide = false)
+        val timed = row.copy(exerciseId = "plank", weightGrams = null, reps = null, seconds = 75, perSide = false)
         assertEquals("1 min 15 s", timed.summary().resolve(en))
         assertEquals("1分 15秒", timed.summary().resolve(ja))
         assertEquals("1 set", plural(R.plurals.count_sets, 1).resolve(en))
@@ -78,7 +78,7 @@ class LocalizationTest {
 
     @Test fun englishAppFlow() {
         compose.waitUntil(15000) { compose.onAllNodesWithText("Loading records").fetchSemanticsNodes().isEmpty() }
-        compose.onNodeWithText("HitoSet").assertExists()
+        compose.onNodeWithText("Today's sets").assertExists()
         compose.onNodeWithText("0 sets · 0 exercises").assertExists()
         compose.onNodeWithText("+ Add exercise").performClick()
         compose.onAllNodes(hasText("Bench press") and hasAnyAncestor(isDialog())).onFirst().performClick()
@@ -87,12 +87,13 @@ class LocalizationTest {
         compose.waitUntil(15000) { compose.onAllNodesWithText("1 set · 1 exercise").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("40 kg × 10 reps").assertExists()
         compose.onNodeWithText("Set 1").assertExists()
-        compose.onNodeWithText("Copy").assertExists()
+        compose.onNodeWithText("Copy last set").assertExists()
         compose.onNodeWithText("History").performClick()
         compose.onNodeWithText("By exercise").performClick()
         compose.onNodeWithText("Bench press").performClick()
         compose.onNodeWithText("Personal best (Max weight)").assertExists()
         compose.onNodeWithText("Close").performClick()
+        compose.onNodeWithText("Log").performClick()
         compose.onNodeWithText("Settings").performClick()
         compose.onNodeWithText("Save backup").assertExists()
     }

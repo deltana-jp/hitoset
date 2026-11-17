@@ -116,7 +116,7 @@ class WorkoutDeviceTest {
     }
 
     @Test fun recoveryReviewCancelAndSaveLeaveExcludedRecordsOnDevice() {
-        val good = SetRecord(id(), date, "bench-press", 0, "kg", 40000, 10, null, false, false)
+        val good = SetRecord(id(), date, "bench-press", 0, 40000, 10, null, false, false)
         val orphan = good.copy(id = id(), exerciseId = "missing-exercise", position = 1)
         launch(listOf(good, orphan))
         compose.onNodeWithText(label(R.string.close)).performClick() // One-time damaged-data warning.

@@ -1,5 +1,5 @@
 <resources>
-    <color name="window_background">#11150F</color>
-    <color name="system_accent">#ABD09F</color>
+    <color name="window_background">#101418</color>
+    <color name="system_accent">#9CCBFB</color>
     <bool name="light_system_bars">false</bool>
 </resources>

@@ -28,7 +28,7 @@ class AppearanceTest {
         lateinit var colors: ColorScheme
         compose.setContent { HitoTheme { colors = MaterialTheme.colorScheme; Text("夜") } }
         compose.runOnIdle {
-            assertEquals(Color(0xFF11150F), colors.surface)
+            assertEquals(Color(0xFF101418), colors.surface)
             assertTrue(ColorUtils.calculateContrast(colors.onSurface.toArgb(), colors.surface.toArgb()) >= 4.5)
             assertTrue(ColorUtils.calculateContrast(colors.onPrimary.toArgb(), colors.primary.toArgb()) >= 4.5)
             assertTrue(ColorUtils.calculateContrast(colors.onSurfaceVariant.toArgb(), colors.surfaceContainerHighest.toArgb()) >= 4.5)
@@ -39,9 +39,9 @@ class AppearanceTest {
         val dark = mutableStateOf(false)
         lateinit var colors: ColorScheme
         compose.setContent { HitoTheme(darkTheme = dark.value) { colors = MaterialTheme.colorScheme; Text("テーマ") } }
-        compose.runOnIdle { assertEquals(Color(0xFFF7F8F2), colors.surface); dark.value = true }
-        compose.runOnIdle { assertEquals(Color(0xFF11150F), colors.surface); dark.value = false }
-        compose.runOnIdle { assertEquals(Color(0xFFF7F8F2), colors.surface) }
+        compose.runOnIdle { assertEquals(Color(0xFFF7F9FF), colors.surface); dark.value = true }
+        compose.runOnIdle { assertEquals(Color(0xFF101418), colors.surface); dark.value = false }
+        compose.runOnIdle { assertEquals(Color(0xFFF7F9FF), colors.surface) }
     }
 }
 

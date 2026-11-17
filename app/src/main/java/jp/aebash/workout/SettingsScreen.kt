@@ -23,7 +23,6 @@ import androidx.compose.ui.unit.dp
         Button(onClick = onExport, enabled = vm.ready && !vm.busy, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) { Text(stringResource(R.string.export_json)) }
         OutlinedButton(onClick = onRestore, enabled = vm.ready && !vm.busy, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) { Text(stringResource(R.string.restore_json)) }
         Text(stringResource(R.string.restore_note))
-        Text(stringResource(R.string.units_note), style = MaterialTheme.typography.bodySmall)
     }
 }
 

@@ -11,6 +11,8 @@ data class ExportPlan(val json: String, val exportedCount: Int, val excluded: Li
 object Backup {
     const val MAX_BYTES = 5 * 1024 * 1024
     const val MAX_RECORDS = 20000
+    // The only format read or written; earlier ones held a weight mode the exercise's kind now decides.
+    const val VERSION = 3
     // The file carries its own exercises, so it is checked against those and never against this device's list.
     private fun dictionary(exercises: List<Exercise>): (String) -> Exercise? = (Exercises.builtIn + exercises).associateBy { it.id }::get
     fun encode(records: List<SetRecord>, exercises: List<Exercise>): String {
@@ -21,13 +23,11 @@ object Backup {
         records.forEach { s ->
             Rules.validate(s, find)
             rows.put(JSONObject().put("id", s.id).put("date", s.date).put("exerciseId", s.exerciseId)
-                .put("position", s.position).put("weightMode", s.weightMode)
+                .put("position", s.position)
                 .put("weightGrams", s.weightGrams ?: JSONObject.NULL).put("reps", s.reps ?: JSONObject.NULL)
                 .put("seconds", s.seconds ?: JSONObject.NULL).put("perSide", s.perSide).put("warmup", s.warmup))
         }
-        // Without added exercises the file stays v1, which every earlier release can still restore.
-        val root = JSONObject().put("format", "hitoset").put("version", if (exercises.isEmpty()) 1 else 2)
-        if (exercises.isNotEmpty()) root.put("exercises", JSONArray().also { list ->
+        val root = JSONObject().put("format", "hitoset").put("version", VERSION).put("exercises", JSONArray().also { list ->
             exercises.forEach { e -> list.put(JSONObject().put("id", Rules.exercise(e).id).put("name", e.ja).put("kind", e.kind).put("group", e.group.name)) }
         })
         val result = root.put("sets", rows).toString(2)
@@ -73,8 +73,8 @@ object Backup {
         need(text.toByteArray(Charsets.UTF_8).size <= MAX_BYTES, R.string.err_file_too_large)
         validateJson(text)
         val root = JSONObject(text)
-        need(root.get("format") == "hitoset" && integer(root, "version") in 1L..2L, R.string.err_backup_format)
-        val exercises = if (integer(root, "version") == 1L) emptyList() else root.getJSONArray("exercises").let { list ->
+        need(root.get("format") == "hitoset" && integer(root, "version") == VERSION.toLong(), R.string.err_backup_format)
+        val exercises = root.getJSONArray("exercises").let { list ->
             need(list.length() <= Exercises.MAX_CUSTOM, R.string.err_too_many_exercises, Exercises.MAX_CUSTOM)
             (0 until list.length()).map { i ->
                 val o = list.getJSONObject(i)
@@ -99,7 +99,7 @@ object Backup {
             fun string(key: String) = (o.get(key) as? String) ?: fail(R.string.err_bad_string, key)
             fun bool(key: String) = (o.get(key) as? Boolean) ?: fail(R.string.err_bad_bool, key)
             Rules.validate(SetRecord(string("id"), string("date"), string("exerciseId"), integer(o, "position"),
-                string("weightMode"), optional("weightGrams"), optionalInt("reps"), optionalInt("seconds"), bool("perSide"), bool("warmup")), find)
+                optional("weightGrams"), optionalInt("reps"), optionalInt("seconds"), bool("perSide"), bool("warmup")), find)
         }
         need(result.map { it.id }.distinct().size == result.size, R.string.err_duplicate_id)
         need(result.map { it.date to it.position }.distinct().size == result.size, R.string.err_duplicate_position)

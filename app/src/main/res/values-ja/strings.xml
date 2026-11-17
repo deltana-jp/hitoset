@@ -23,7 +23,6 @@
     <string name="duration_sec">%1$d秒</string>
     <string name="weight_kg">%1$s kg</string>
     <string name="weight_bodyweight">自重</string>
-    <string name="weight_unknown">重量未入力</string>
     <string name="set_summary">%1$s × %2$d 回</string>
     <string name="set_summary_per_side">%1$s × %2$d 回 / 片側</string>
     <string name="editor_edit">セットを編集</string>
@@ -33,12 +32,12 @@
     <string name="seconds_name">秒数</string>
     <string name="seconds_hint">1分 = 60秒。</string>
     <string name="seconds_hint_current">1分 = 60秒。現在 %1$d分 %2$d秒</string>
-    <string name="weight_mode_kg">kg</string>
-    <string name="weight_mode_unknown">重量なし</string>
     <string name="weight_label">重量（kg）</string>
+    <string name="added_weight_label">加重（kg・任意）</string>
+    <string name="weight_added">自重＋%1$s kg</string>
     <string name="reps_label">回数</string>
-    <string name="per_side">左右それぞれ（片側の回数）</string>
-    <string name="dumbbell_note">ダンベルは片手分の重量です。</string>
+    <string name="per_side">左右それぞれ</string>
+    <string name="reps_per_side_label">回数（片側）</string>
     <string name="warmup">ウォームアップ</string>
     <string name="check_input">入力を確認してください</string>
     <string name="saving">保存中…</string>
@@ -54,16 +53,15 @@
     <string name="export_json">バックアップを保存</string>
     <string name="restore_json">バックアップから復元</string>
     <string name="restore_note">バックアップにある記録を追加します。同じ記録は追加しません。同じ記録の内容が食い違う場合は、復元を中止します。今の記録は上書きしません。</string>
-    <string name="units_note">ダンベルは片手分のkg、左右は片側の回数として記録します。有酸素の時間は分・秒で入力できます。</string>
     <string name="err_unknown_exercise">対応していない種目です</string>
     <string name="err_date_required">日付を選んでください</string>
     <string name="err_date_range">日付は1900〜2100年にしてください</string>
     <string name="err_weight_format">重量は小数3桁までの数値で入力してください</string>
     <string name="err_weight_range">重量は0より大きく2000kg以下にしてください</string>
+    <string name="err_weight_required">重量を入力してください</string>
     <string name="err_int_range">%1$s は1〜%2$d の整数で入力してください</string>
     <string name="err_record_id">記録IDが不正です</string>
     <string name="err_position">セット順が不正です</string>
-    <string name="err_weight_mode">重量区分が不正です</string>
     <string name="err_weight">重量が不正です</string>
     <string name="err_weight_mismatch">重量区分と数値が一致しません</string>
     <string name="err_time">時間が不正です</string>
@@ -111,23 +109,22 @@
         <item quantity="other">%d 件を復元しました（同じ記録は重複しません）</item>
     </plurals>
     <string name="tab_record">記録</string>
-    <string name="tab_exercises">種目</string>
     <string name="settings">設定</string>
-    <string name="settings_back">← 戻る</string>
+    <string name="settings_back">← 記録</string>
     <string name="history_back">← 履歴</string>
     <string name="backup_title">バックアップ</string>
     <string name="add_exercise">＋ 種目を追加</string>
-    <string name="duplicate_set">コピー</string>
+    <string name="duplicate_set">前のセットをコピー</string>
     <string name="progress">推移</string>
     <string name="recent_exercises">最近の種目</string>
     <string name="reference_sets">前回 %1$s：%2$s</string>
     <string name="list_separator">、</string>
     <string name="summary_separator">" ・ "</string>
     <string name="exercise_count">%1$s %2$d</string>
-    <string name="empty_today">今日の記録はまだありません。下の「＋ 種目を追加」から始めます。</string>
-    <string name="empty_day_editing">この日の記録はまだありません。下の「＋ 種目を追加」から入力します。</string>
+    <string name="empty_today">今日の記録はまだありません。右下の「＋ 種目を追加」から始めます。</string>
+    <string name="empty_day_editing">この日の記録はまだありません。右下の「＋ 種目を追加」から入力します。</string>
     <string name="empty_day">この日の記録はありません。</string>
-    <string name="pick_date">日付を選んで記録</string>
+    <string name="pick_date">過去の日に記録</string>
     <string name="history_empty">記録した日がここに並びます。</string>
     <string name="day_label">%1$s（%2$s）</string>
     <string name="edit_day">編集</string>

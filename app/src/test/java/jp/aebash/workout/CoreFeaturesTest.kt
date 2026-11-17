@@ -20,7 +20,7 @@ private fun Exercise.named(name: String) = copy(ja = name, en = name)
 private val pullUp = custom(900, "懸垂", "bodyweight", ExerciseGroup.BACK)
 private fun set(n: Int, date: String, position: Long, exerciseId: String = "bench-press", grams: Long? = 40000, reps: Int? = 8,
     seconds: Int? = null, warmup: Boolean = false) =
-    SetRecord(id(n), date, exerciseId, position, if (grams != null) "kg" else if (seconds != null) "unknown" else "bodyweight", grams, reps, seconds, false, warmup)
+    SetRecord(id(n), date, exerciseId, position, grams, reps, seconds, false, warmup)
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [26, 35], qualifiers = "ja")
@@ -67,17 +67,17 @@ class CustomExerciseTest {
         records.delete(row.id)
         assertTrue(records.deleteExercise(pullUp.id).isEmpty())
     }
-    @Test fun backupWithoutAddedExercisesStaysVersion1() = runBlocking<Unit> {
+    @Test fun backupWithoutAddedExercisesHasAnEmptyList() = runBlocking<Unit> {
         records.save(set(1, "2026-11-01", 0), false)
         val text = Backup.encode(records.all(), records.allExercises())
-        assertTrue(text.contains("\"version\": 1")); assertFalse(text.contains("exercises"))
+        assertTrue(text.contains("\"version\": 3")); assertTrue(org.json.JSONObject(text).getJSONArray("exercises").length() == 0)
     }
     @Test fun backupCarriesAddedExercisesToAnotherDevice() = runBlocking<Unit> {
         records.saveExercise(pullUp)
         records.save(set(1, "2026-11-01", 0, pullUp.id, grams = null), false)
         records.save(set(2, "2026-11-01", 0), false)
         val text = Backup.encode(records.all(), records.allExercises())
-        assertTrue(text.contains("\"version\": 2"))
+        assertTrue(text.contains("\"version\": 3"))
         val other = Room.inMemoryDatabaseBuilder(context, WorkoutDb::class.java).allowMainThreadQueries().build()
         try {
             val data = Backup.decode(text)
@@ -98,8 +98,8 @@ class CustomExerciseTest {
     }
     @Test fun fileIsCheckedAgainstItsOwnExercisesNotThisDevice() = runBlocking<Unit> {
         records.saveExercise(pullUp); Exercises.custom = listOf(pullUp)
-        val v1 = """{"format":"hitoset","version":1,"sets":[{"id":"${id(1)}","date":"2026-11-01","exerciseId":"${pullUp.id}","position":0,"weightMode":"bodyweight","weightGrams":null,"reps":8,"seconds":null,"perSide":false,"warmup":false}]}"""
-        assertThrows(Exception::class.java) { decodeSets(v1) }
+        val bare = """{"format":"hitoset","version":3,"exercises":[],"sets":[{"id":"${id(1)}","date":"2026-11-01","exerciseId":"${pullUp.id}","position":0,"weightGrams":null,"reps":8,"seconds":null,"perSide":false,"warmup":false}]}"""
+        assertThrows(Exception::class.java) { decodeSets(bare) }
         // A failed restore leaves neither the sets nor the exercises of the file behind.
         val unknown = set(2, "2026-11-01", 0, "custom-" + id(999), grams = null)
         val extra = custom(902, "ディップス", "bodyweight", ExerciseGroup.CHEST_SHOULDERS)
@@ -121,7 +121,7 @@ class CustomExerciseTest {
         assertEquals(names, records.allExercises().associate { it.id to it.ja })
     }
     @Test fun setWithAMissingExerciseIsStillReadAndShown() = runBlocking<Unit> {
-        db.openHelper.writableDatabase.execSQL("INSERT INTO sets (id,date,exerciseId,position,weightMode,weightGrams,reps,seconds,perSide,warmup) VALUES ('${id(1)}','2026-11-01','custom-${id(999)}',0,'bodyweight',NULL,8,NULL,0,0)")
+        db.openHelper.writableDatabase.execSQL("INSERT INTO sets (id,date,exerciseId,position,weightGrams,reps,seconds,perSide,warmup) VALUES ('${id(1)}','2026-11-01','custom-${id(999)}',0,NULL,8,NULL,0,0)")
         val (sets, custom) = records.snapshots.first()
         assertEquals(1, sets.size); assertTrue(custom.isEmpty())
         assertEquals("不明な種目", Exercises.get(sets.single().exerciseId).ja)
@@ -129,15 +129,15 @@ class CustomExerciseTest {
         records.delete(sets.single().id)
         assertTrue(records.all().isEmpty())
     }
-    @Test fun malformedVersion2FilesAreRejected() {
+    @Test fun malformedFilesAndEarlierVersionsAreRejected() {
         val e = """{"id":"${pullUp.id}","name":"懸垂","kind":"bodyweight","group":"BACK"}"""
-        assertTrue(Backup.decode("""{"format":"hitoset","version":2,"exercises":[$e],"sets":[]}""").exercises == listOf(pullUp))
-        listOf("""{"format":"hitoset","version":2,"sets":[]}""",
-            """{"format":"hitoset","version":2,"exercises":[$e,$e],"sets":[]}""",
-            """{"format":"hitoset","version":2,"exercises":[${e.replace("bodyweight", "x")}],"sets":[]}""",
-            """{"format":"hitoset","version":2,"exercises":[${e.replace("BACK", "Back")}],"sets":[]}""",
-            """{"format":"hitoset","version":2,"exercises":[${e.replace("\"懸垂\"", "1")}],"sets":[]}""",
-            """{"format":"hitoset","version":3,"exercises":[],"sets":[]}""").forEach {
+        assertTrue(Backup.decode("""{"format":"hitoset","version":3,"exercises":[$e],"sets":[]}""").exercises == listOf(pullUp))
+        listOf("""{"format":"hitoset","version":3,"sets":[]}""",
+            """{"format":"hitoset","version":3,"exercises":[$e,$e],"sets":[]}""",
+            """{"format":"hitoset","version":3,"exercises":[${e.replace("bodyweight", "x")}],"sets":[]}""",
+            """{"format":"hitoset","version":3,"exercises":[${e.replace("BACK", "Back")}],"sets":[]}""",
+            """{"format":"hitoset","version":3,"exercises":[${e.replace("\"懸垂\"", "1")}],"sets":[]}""",
+            """{"format":"hitoset","version":2,"exercises":[],"sets":[]}""").forEach {
             assertThrows(Exception::class.java) { Backup.decode(it) }
         }
     }
@@ -187,9 +187,10 @@ class ProgressTest {
         compose.onNodeWithText("自己ベスト（最大回数）").assertExists()
         compose.onAllNodes(hasText("推定1RM", substring = true)).assertCountEquals(0)
     }
-    @Test fun weightExerciseWithoutAnyWeightFallsBackToReps() {
-        val rows = listOf(set(1, "2026-11-01", 0, grams = null, reps = 8), set(2, "2026-11-02", 0, grams = null, reps = 9))
-        assertEquals(Metric.REPS to 9L, progress(rows, bench).let { it.metric to it.best?.value })
+    @Test fun theKindAloneDecidesTheMetric() {
+        assertEquals(Metric.WEIGHT, progress(emptyList(), bench).metric)
+        val loaded = listOf(set(1, "2026-11-01", 0, "push-up", grams = 10000, reps = 8), set(2, "2026-11-02", 0, "push-up", grams = null, reps = 12))
+        assertEquals(Metric.REPS to 12L, progress(loaded, Exercises.get("push-up")).let { it.metric to it.best?.value })
     }
     @Test fun bestIsTheFirstDayTheValueWasReached() {
         val p = progress(listOf(set(1, "2026-11-01", 0), set(2, "2026-11-02", 0)), bench)
@@ -236,7 +237,7 @@ class ProgressTest {
         val previous = set(9, "2026-11-01", 3, grams = 42500, reps = 6, warmup = true)
         compose.setContent { HitoTheme { SetEditor(id(1), "2026-11-02", "bench-press", null, false, false, {}, { saved = it }, template = previous) } }
         compose.onNodeWithText("保存する").performClick()
-        assertEquals(SetRecord(id(1), "2026-11-02", "bench-press", 0, "kg", 42500, 6, null, false, false), saved)
+        assertEquals(SetRecord(id(1), "2026-11-02", "bench-press", 0, 42500, 6, null, false, false), saved)
     }
 }
 

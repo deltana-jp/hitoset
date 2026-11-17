@@ -21,7 +21,7 @@ class ReviewRegressionTest {
     private val day = "2026-10-06"
     private fun id(n: Int) = "00000000-0000-0000-0000-${n.toString().padStart(12, '0')}"
     private fun weight(n: Int, position: Long = 0, date: String = day) =
-        SetRecord(id(n), date, "bench-press", position, "kg", 22500, 8, null, true, true)
+        SetRecord(id(n), date, "bench-press", position, 22500, 8, null, true, true)
 
     @Before fun setup() {
         val context = ApplicationProvider.getApplicationContext<Context>()
@@ -32,21 +32,21 @@ class ReviewRegressionTest {
 
     // Deliberately handwritten public interchange format, independent of Backup.encode.
     private val fixture = """
-        {"format":"hitoset","version":1,"sets":[
-          {"id":"00000000-0000-0000-0000-000000000001","date":"2026-10-06","exerciseId":"bench-press","position":0,"weightMode":"kg","weightGrams":22500,"reps":8,"seconds":null,"perSide":true,"warmup":true},
-          {"id":"00000000-0000-0000-0000-000000000002","date":"2026-10-06","exerciseId":"bodyweight-squat","position":2,"weightMode":"bodyweight","weightGrams":null,"reps":12,"seconds":null,"perSide":false,"warmup":false},
-          {"id":"00000000-0000-0000-0000-000000000003","date":"2026-10-06","exerciseId":"plank","position":4,"weightMode":"unknown","weightGrams":null,"reps":null,"seconds":45,"perSide":false,"warmup":true},
-          {"id":"00000000-0000-0000-0000-000000000004","date":"2026-10-06","exerciseId":"treadmill","position":6,"weightMode":"unknown","weightGrams":null,"reps":null,"seconds":600,"perSide":false,"warmup":false},
-          {"id":"00000000-0000-0000-0000-000000000005","date":"2026-10-06","exerciseId":"bench-press","position":8,"weightMode":"unknown","weightGrams":null,"reps":10,"seconds":null,"perSide":false,"warmup":false}
+        {"format":"hitoset","version":3,"exercises":[],"sets":[
+          {"id":"00000000-0000-0000-0000-000000000001","date":"2026-10-06","exerciseId":"bench-press","position":0,"weightGrams":22500,"reps":8,"seconds":null,"perSide":true,"warmup":true},
+          {"id":"00000000-0000-0000-0000-000000000002","date":"2026-10-06","exerciseId":"bodyweight-squat","position":2,"weightGrams":null,"reps":12,"seconds":null,"perSide":false,"warmup":false},
+          {"id":"00000000-0000-0000-0000-000000000003","date":"2026-10-06","exerciseId":"plank","position":4,"weightGrams":null,"reps":null,"seconds":45,"perSide":false,"warmup":true},
+          {"id":"00000000-0000-0000-0000-000000000004","date":"2026-10-06","exerciseId":"treadmill","position":6,"weightGrams":null,"reps":null,"seconds":600,"perSide":false,"warmup":false},
+          {"id":"00000000-0000-0000-0000-000000000005","date":"2026-10-06","exerciseId":"push-up","position":8,"weightGrams":10000,"reps":10,"seconds":null,"perSide":false,"warmup":false}
         ]}
     """.trimIndent()
 
     private fun expected() = listOf(
         weight(1),
-        SetRecord(id(2), day, "bodyweight-squat", 2, "bodyweight", null, 12, null, false, false),
-        SetRecord(id(3), day, "plank", 4, "unknown", null, null, 45, false, true),
-        SetRecord(id(4), day, "treadmill", 6, "unknown", null, null, 600, false, false),
-        SetRecord(id(5), day, "bench-press", 8, "unknown", null, 10, null, false, false)
+        SetRecord(id(2), day, "bodyweight-squat", 2, null, 12, null, false, false),
+        SetRecord(id(3), day, "plank", 4, null, null, 45, false, true),
+        SetRecord(id(4), day, "treadmill", 6, null, null, 600, false, false),
+        SetRecord(id(5), day, "push-up", 8, 10000, 10, null, false, false)
     )
 
     @Test fun handwrittenFixtureRestoresEveryFieldForAllFourKinds() = runBlocking {
@@ -114,7 +114,7 @@ class ReviewRegressionTest {
 
     @Test fun duplicateObjectKeysRejectedEvenWhenValuesAgree() = runBlocking {
         records.save(weight(90), false)
-        rejectsWithoutChangingRows(fixture.replace("\"version\":1", "\"version\":1,\"version\":1"))
+        rejectsWithoutChangingRows(fixture.replace("\"version\":3", "\"version\":3,\"version\":3"))
         rejectsWithoutChangingRows(fixture.replace("\"reps\":8", "\"reps\":99,\"reps\":8"))
     }
 
@@ -128,7 +128,11 @@ class ReviewRegressionTest {
             fixture.replace("\"weightGrams\":22500", "\"weightGrams\":2000001"),
             fixture.replace("\"date\":\"2026-10-06\"", "\"date\":\"2026-02-29\""),
             fixture.replace("\"reps\":null,\"seconds\":45", "\"reps\":8,\"seconds\":45"),
-            fixture.replace("\"weightMode\":\"bodyweight\",\"weightGrams\":null", "\"weightMode\":\"bodyweight\",\"weightGrams\":1000")
+            // The kind decides what a weight means: a weight exercise needs one, time and cardio take none,
+            // and a cardio minute is never a warm-up.
+            fixture.replace("\"weightGrams\":22500", "\"weightGrams\":null"),
+            fixture.replace("\"position\":4,\"weightGrams\":null", "\"position\":4,\"weightGrams\":1000"),
+            fixture.replace("\"seconds\":600,\"perSide\":false,\"warmup\":false", "\"seconds\":600,\"perSide\":false,\"warmup\":true")
         ).forEach { rejectsWithoutChangingRows(it) }
     }
 

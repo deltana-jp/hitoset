@@ -34,7 +34,7 @@ class DuplicateBoundaryTest {
     private val day = "2026-10-06"
     private val source = SetRecord(
         "00000000-0000-0000-0000-000000000001", day, "bench-press", 0,
-        "kg", 22500, 8, null, true, true
+        22500, 8, null, true, true
     )
 
     @Before fun setup() {

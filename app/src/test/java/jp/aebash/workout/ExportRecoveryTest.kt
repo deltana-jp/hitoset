@@ -11,7 +11,7 @@ import org.robolectric.annotation.Config
 @Config(sdk = [26, 35], qualifiers = "ja")
 class ExportRecoveryTest {
     private val good = SetRecord("00000000-0000-0000-0000-000000000001", "2026-10-06", "bench-press", 0,
-        "kg", 22500, 8, null, false, false)
+        22500, 8, null, false, false)
     private fun row(n: Int) = good.copy(id = "00000000-0000-0000-0000-${n.toString().padStart(12, '0')}", position = n.toLong())
 
     @Test fun validBackupNeedsNoExclusionsAndRoundTrips() {
@@ -40,7 +40,7 @@ class ExportRecoveryTest {
     }
     @Test fun customExercisesRemainInTheRecoveryBackup() {
         val custom = Exercise("custom-00000000-0000-0000-0000-000000000009", "懸垂", "懸垂", "bodyweight", ExerciseGroup.BACK)
-        val set = good.copy(exerciseId = custom.id, weightMode = "bodyweight", weightGrams = null)
+        val set = good.copy(exerciseId = custom.id, weightGrams = null)
         val plan = Backup.exportPlan(listOf(set, row(2).copy(exerciseId = "missing")), listOf(custom))
         val restored = Backup.decode(plan.json)
         assertEquals(listOf(set), restored.sets)
@@ -54,7 +54,7 @@ class ExportReviewTest {
     @get:org.junit.Rule val compose = androidx.compose.ui.test.junit4.createComposeRule()
     @Test fun cannotSaveWhenAllRecordsAreInvalid() {
         val orphan = SetRecord("00000000-0000-0000-0000-000000000001", "2026-10-06", "missing", 0,
-            "kg", 22500, 8, null, false, false)
+            22500, 8, null, false, false)
         val plan = Backup.exportPlan(listOf(orphan), emptyList())
         var closed = false
         var confirmed = false

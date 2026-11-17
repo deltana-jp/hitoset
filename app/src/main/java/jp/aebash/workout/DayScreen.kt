@@ -14,7 +14,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.platform.LocalConfiguration
@@ -74,7 +73,8 @@ fun referenceSets(rows: List<SetRecord>, exerciseId: String, date: String): List
         else recentExercises(vm.rows).filter { e -> day.none { it.exercise.id == e.id } }.map { DayExercise(it, emptyList(), referenceSets(vm.rows, it.id, date)) }
     }
     val enabled = vm.ready && !vm.busy
-    LazyColumn(modifier.testTag("records"), verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(bottom = 12.dp)) {
+    // The bottom space lets the last card scroll clear of the add-exercise FAB.
+    LazyColumn(modifier.testTag("records"), verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(bottom = 88.dp)) {
         item {
             header()
             Text(dayCounts(day.sumOf { it.sets.size }, day.size), modifier = Modifier.padding(vertical = 8.dp), style = MaterialTheme.typography.labelLarge)
@@ -136,7 +136,8 @@ fun referenceSets(rows: List<SetRecord>, exerciseId: String, date: String): List
                 // Copies the last set of this exercise: today's if there is one, else the last of the previous day.
                 val source = lastSet(rows, item.exercise.id, date)
                 Row(Modifier.padding(top = 8.dp, end = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onClick = { source?.let(onDuplicate) }, enabled = enabled && source != null, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text(stringResource(R.string.duplicate_set)) }
+                    OutlinedButton(onClick = { source?.let(onDuplicate) }, enabled = enabled && source != null, modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                        contentPadding = PaddingValues(horizontal = 12.dp)) { Text(stringResource(R.string.duplicate_set), maxLines = 1, overflow = TextOverflow.Ellipsis) }
                     Button(onClick = { onAdd(item.exercise.id) }, enabled = enabled, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text(stringResource(R.string.add_set)) }
                 }
             }
@@ -152,10 +153,7 @@ fun referenceSets(rows: List<SetRecord>, exerciseId: String, date: String): List
         }
     }
     LazyColumn(modifier.testTag("history"), state = state, verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(bottom = 12.dp)) {
-        item {
-            Text(stringResource(R.string.tab_history), style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
-            OutlinedButton(onClick = onPickDate, enabled = vm.ready, modifier = Modifier.fillMaxWidth().padding(top = 8.dp).heightIn(min = 48.dp)) { Text(stringResource(R.string.pick_date)) }
-        }
+        item { TextButton(onClick = onPickDate, enabled = vm.ready, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.pick_date)) } }
         if (days.isEmpty()) item { Text(stringResource(R.string.history_empty), modifier = Modifier.padding(vertical = 16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant) }
         items(days, key = { it.first }) { (date, exercises) ->
             Card(onClick = { onOpen(date) }, modifier = Modifier.fillMaxWidth()) {
@@ -177,7 +175,6 @@ fun referenceSets(rows: List<SetRecord>, exerciseId: String, date: String): List
         recentExercises(vm.rows, Int.MAX_VALUE).map { e -> e to dates.getValue(e.id).distinct() }
     }
     LazyColumn(modifier.testTag("exercises"), state = state, verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(bottom = 12.dp)) {
-        item { Text(stringResource(R.string.tab_exercises), style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() }) }
         if (list.isEmpty()) item { Text(stringResource(R.string.exercises_empty), modifier = Modifier.padding(vertical = 16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant) }
         items(list, key = { it.first.id }) { (e, dates) ->
             Card(onClick = { onOpen(e.id) }, modifier = Modifier.fillMaxWidth()) {

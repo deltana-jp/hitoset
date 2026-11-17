@@ -23,7 +23,6 @@
     <string name="duration_sec">%1$d s</string>
     <string name="weight_kg">%1$s kg</string>
     <string name="weight_bodyweight">Bodyweight</string>
-    <string name="weight_unknown">No weight</string>
     <string name="set_summary">%1$s × %2$d reps</string>
     <string name="set_summary_per_side">%1$s × %2$d reps / per side</string>
     <string name="editor_edit">Edit set</string>
@@ -33,12 +32,12 @@
     <string name="seconds_name">Seconds</string>
     <string name="seconds_hint">1 min = 60 s.</string>
     <string name="seconds_hint_current">1 min = 60 s. Currently %1$d min %2$d s</string>
-    <string name="weight_mode_kg">kg</string>
-    <string name="weight_mode_unknown">No weight</string>
     <string name="weight_label">Weight (kg)</string>
+    <string name="added_weight_label">Added weight (kg, optional)</string>
+    <string name="weight_added">Bodyweight + %1$s kg</string>
     <string name="reps_label">Reps</string>
-    <string name="per_side">Each side (reps per side)</string>
-    <string name="dumbbell_note">Dumbbell weight is per hand.</string>
+    <string name="per_side">Each side</string>
+    <string name="reps_per_side_label">Reps per side</string>
     <string name="warmup">Warm-up</string>
     <string name="check_input">Please check your input</string>
     <string name="saving">Saving…</string>
@@ -54,16 +53,15 @@
     <string name="export_json">Save backup</string>
     <string name="restore_json">Restore backup</string>
     <string name="restore_note">Adds records from your backup without overwriting current records. Existing records are skipped. If a record conflicts with its backup copy, nothing is restored.</string>
-    <string name="units_note">Dumbbells are recorded as kg per hand, sides as reps per side. Cardio duration can be entered in minutes and seconds.</string>
     <string name="err_unknown_exercise">Unsupported exercise</string>
     <string name="err_date_required">Please choose a date</string>
     <string name="err_date_range">The date must be between 1900 and 2100</string>
     <string name="err_weight_format">Enter the weight as a number with up to 3 decimal places</string>
     <string name="err_weight_range">The weight must be greater than 0 and at most 2000 kg</string>
+    <string name="err_weight_required">Enter a weight</string>
     <string name="err_int_range">%1$s must be a whole number from 1 to %2$d</string>
     <string name="err_record_id">Invalid record ID</string>
     <string name="err_position">Invalid set order</string>
-    <string name="err_weight_mode">Invalid weight type</string>
     <string name="err_weight">Invalid weight</string>
     <string name="err_weight_mismatch">The weight type and value do not match</string>
     <string name="err_time">Invalid duration</string>
@@ -116,23 +114,22 @@
         <item quantity="other">Restored %d sets (identical records are not duplicated)</item>
     </plurals>
     <string name="tab_record">Log</string>
-    <string name="tab_exercises">Exercises</string>
     <string name="settings">Settings</string>
-    <string name="settings_back">← Back</string>
+    <string name="settings_back">← Log</string>
     <string name="history_back">← History</string>
     <string name="backup_title">Backup</string>
     <string name="add_exercise">+ Add exercise</string>
-    <string name="duplicate_set">Copy</string>
+    <string name="duplicate_set">Copy last set</string>
     <string name="progress">Progress</string>
     <string name="recent_exercises">Recent exercises</string>
     <string name="reference_sets">Last time %1$s: %2$s</string>
     <string name="list_separator">", "</string>
     <string name="summary_separator">" · "</string>
     <string name="exercise_count">%1$s %2$d</string>
-    <string name="empty_today">Nothing logged today yet. Start with “+ Add exercise” below.</string>
-    <string name="empty_day_editing">Nothing logged on this day yet. Use “+ Add exercise” below.</string>
+    <string name="empty_today">Nothing logged today yet. Start with “+ Add exercise” at the bottom right.</string>
+    <string name="empty_day_editing">Nothing logged on this day yet. Use “+ Add exercise” at the bottom right.</string>
     <string name="empty_day">Nothing logged on this day.</string>
-    <string name="pick_date">Log on another date</string>
+    <string name="pick_date">Log a past day</string>
     <string name="history_empty">Days you log will appear here.</string>
     <string name="day_label">%1$s (%2$s)</string>
     <string name="edit_day">Edit day</string>
