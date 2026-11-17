@@ -15,7 +15,6 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 
@@ -53,9 +52,8 @@ import androidx.compose.ui.unit.dp
         modifier = Modifier.clickable { onPick(e.id) })
 }
 
-// sent is how many of this exercise's sets Health Connect holds under the current name.
 @Composable fun ExerciseEditor(id: String, existing: Exercise?, initialName: String, used: Boolean, busy: Boolean,
-    onSave: (Exercise) -> Unit, onDelete: () -> Unit, close: () -> Unit, sent: Int = 0) {
+    onSave: (Exercise) -> Unit, onDelete: () -> Unit, close: () -> Unit) {
     var name by rememberSaveable(id) { mutableStateOf(existing?.ja ?: initialName) }
     var kind by rememberSaveable(id) { mutableStateOf(existing?.kind ?: "weight") }
     var group by rememberSaveable(id) { mutableStateOf(existing?.group ?: ExerciseGroup.CHEST_SHOULDERS) }
@@ -65,9 +63,6 @@ import androidx.compose.ui.unit.dp
         title = { Text(stringResource(if (existing == null) R.string.exercise_new_title else R.string.exercise_edit_title)) }, text = {
         Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedTextField(name, { if (it.length <= 40) name = it }, label = { Text(stringResource(R.string.exercise_name)) }, singleLine = true, enabled = !busy)
-            // The name is part of what was sent, so a rename leaves every sent set waiting to be sent again.
-            if (existing != null && sent > 0 && name.trim() != existing.ja)
-                Text(pluralStringResource(R.plurals.hc_rename_note, sent, sent), style = MaterialTheme.typography.bodySmall)
             Text(stringResource(if (existing == null) R.string.exercise_kind_new else R.string.exercise_kind_fixed), style = MaterialTheme.typography.labelLarge)
             ChipRow(Exercises.kinds.map { (key, label) -> key to stringResource(label) }, kind, !busy && existing == null) { kind = it }
             Text(stringResource(R.string.exercise_group), style = MaterialTheme.typography.labelLarge)

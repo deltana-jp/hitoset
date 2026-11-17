@@ -39,7 +39,6 @@ jobs:
           cp app/build/outputs/apk/debug/app-debug.apk "apk-artifact/hitoset-debug-${BUILD_SHA}.apk"
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs app/build/outputs/apk/debug/app-debug.apk > apk-artifact/signature.txt
           printf '%s\n' "$BUILD_SHA" > apk-artifact/COMMIT.txt
-          cp HEALTH_CONNECT.md apk-artifact/
           cd apk-artifact
           sha256sum *.apk > SHA256SUMS.txt
       - name: Debug APK (7 days)

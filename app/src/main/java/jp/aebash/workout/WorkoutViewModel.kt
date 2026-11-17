@@ -11,36 +11,6 @@ import java.util.UUID
 class WorkoutViewModel(app: Application) : AndroidViewModel(app) {
     private val db = WorkoutDb.open(app)
     private val records = Records(db)
-    private val healthWriter = AndroidHealthWriter(app)
-    private val healthSync = HealthSync(db, healthWriter) { Lang.of(getApplication<Application>().resources) }
-    var healthLinks by mutableStateOf<List<HealthLink>>(emptyList()); private set
-    var healthAvailable by mutableStateOf(false); private set
-    var healthGranted by mutableStateOf(false); private set
-    var healthAvailability by mutableStateOf<UiText>(text(R.string.hc_unchecked)); private set
-    fun refreshHealth() { viewModelScope.launch {
-        try {
-            val status = healthWriter.availability()
-            healthAvailable = status == androidx.health.connect.client.HealthConnectClient.SDK_AVAILABLE
-            healthAvailability = when(status) {
-                androidx.health.connect.client.HealthConnectClient.SDK_AVAILABLE -> text(R.string.hc_available)
-                androidx.health.connect.client.HealthConnectClient.SDK_UNAVAILABLE_PROVIDER_UPDATE_REQUIRED -> text(R.string.hc_update_required)
-                else -> text(R.string.hc_unsupported)
-            }
-            healthGranted = healthAvailable && healthWriter.permitted()
-        } catch (e: Exception) { if (e is CancellationException) throw e; healthGranted = false; healthAvailability = text(R.string.hc_connect_failed) }
-    } }
-    fun sendHealth(id: String, start: String, end: String, done: () -> Unit) = run(healthOperation = true) {
-        healthSync.setTimes(id,start,end)
-        healthSync.send(id)
-        notice = text(R.string.notice_hc_sent)
-        done()
-    }
-    fun forgetDeletedHealth(id: String, done: () -> Unit) = run(healthOperation = true) {
-        healthSync.forgetDeleted(id); notice = text(R.string.notice_hc_forgotten); done()
-    }
-    fun deleteHealth(id: String, done: () -> Unit) = run(healthOperation = true) {
-        healthSync.remove(id); notice = text(R.string.notice_hc_deleted); done()
-    }
     var rows by mutableStateOf<List<SetRecord>>(emptyList()); private set
     var ready by mutableStateOf(false); private set
     var busy by mutableStateOf(false); private set
@@ -50,10 +20,6 @@ class WorkoutViewModel(app: Application) : AndroidViewModel(app) {
     private var lastDuplicate: Long? = null
     private var orphansReported = false
     init {
-        viewModelScope.launch {
-            try { healthSync.changes.collect { healthLinks = it } }
-            catch (e: Exception) { if (e is CancellationException) throw e; error = text(R.string.err_hc_links_load) }
-        }
         viewModelScope.launch {
             try { records.snapshots.collect { (sets, custom) ->
                 Exercises.custom = custom; rows = sets; ready = true
@@ -66,14 +32,14 @@ class WorkoutViewModel(app: Application) : AndroidViewModel(app) {
     }
     fun clearError() { error = null }
     fun clearNotice() { notice = null }
-    private fun run(healthOperation: Boolean = false, action: suspend () -> Unit) {
+    private fun run(action: suspend () -> Unit) {
         if (busy) return
         busy = true
         viewModelScope.launch {
             try { action() }
             catch (e: Exception) {
                 if (e is CancellationException) throw e
-                error = text(if (healthOperation) R.string.err_hc_failed else R.string.err_failed, e.uiText())
+                error = text(R.string.err_failed, e.uiText())
             } finally { busy = false }
         }
     }

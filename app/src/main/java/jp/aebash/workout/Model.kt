@@ -17,8 +17,7 @@ enum class ExerciseGroup(val ja: String, val en: String) {
     LEGS("脚", "Legs"), CORE("体幹", "Core"), CARDIO("有酸素", "Cardio"), OTHER("その他", "Other");
     fun label(lang: Lang) = if (lang == Lang.JA) ja else en
 }
-// Names are dictionary data in every supported language (not UI resources), so that Health Connect
-// titles can be compared across languages without a Context.
+// 種目名は表示言語にかかわらず検索できるよう、両言語を辞書に保持する。
 data class Exercise(val id: String, val ja: String, val en: String, val kind: String, val group: ExerciseGroup) {
     fun name(lang: Lang) = if (lang == Lang.JA) ja else en
     fun matches(query: String) = listOf(ja, en, group.ja, group.en).any { it.contains(query.trim(), ignoreCase = true) }

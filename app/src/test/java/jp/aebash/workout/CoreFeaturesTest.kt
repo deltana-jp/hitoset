@@ -141,12 +141,7 @@ class CustomExerciseTest {
             assertThrows(Exception::class.java) { Backup.decode(it) }
         }
     }
-    @Test fun addedCardioIsNotSentAsStrengthTraining() {
-        val run = custom(903, "ランニング", "cardio", ExerciseGroup.CARDIO); Exercises.custom = listOf(run, pullUp)
-        val strength = androidx.health.connect.client.records.ExerciseSessionRecord.EXERCISE_TYPE_STRENGTH_TRAINING
-        assertNotEquals(strength, HealthMapping.sessionType(set(1, "2026-11-01", 0, run.id, grams = null, reps = null, seconds = 600)))
-        assertEquals(strength, HealthMapping.sessionType(set(2, "2026-11-01", 0, pullUp.id, grams = null)))
-    }
+
 }
 
 @RunWith(RobolectricTestRunner::class)
@@ -225,15 +220,7 @@ class ProgressTest {
         compose.onNodeWithText("2日分の記録がたまると、ここに推移のグラフが出ます。").assertExists()
         compose.onNodeWithTag("chart").assertDoesNotExist()
     }
-    @Test fun renameWarnsOnlyWhenSetsWereSentToHealthConnect() {
-        val note = hasText("Health Connectに送信済みの3セット", substring = true)
-        compose.setContent { HitoTheme { ExerciseEditor(pullUp.id, pullUp, "", true, false, {}, {}, {}, sent = 3) } }
-        compose.onAllNodes(note).assertCountEquals(0)
-        compose.onNodeWithText("種目名").performTextReplacement("チンニング")
-        compose.onAllNodes(note).assertCountEquals(1)
-        compose.onNodeWithText("種目名").performTextReplacement("懸垂")
-        compose.onAllNodes(note).assertCountEquals(0)
-    }
+
     @Test fun lookupFollowsTheCurrentListOfAddedExercises() {
         try {
             assertNull(Exercises.find(pullUp.id)); assertEquals(26, Exercises.all.size)

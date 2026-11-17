@@ -2,8 +2,6 @@ package jp.aebash.workout
 
 import android.content.Context
 import androidx.room.*
-import androidx.room.migration.Migration
-import androidx.sqlite.db.SupportSQLiteDatabase
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
@@ -29,19 +27,12 @@ interface ExerciseDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun put(e: CustomExercise)
     @Query("DELETE FROM exercises WHERE id = :id") suspend fun delete(id: String)
 }
-val MIGRATION_2_3 = object : Migration(2, 3) {
-    override fun migrate(db: SupportSQLiteDatabase) {
-        db.execSQL("CREATE TABLE IF NOT EXISTS exercises (id TEXT NOT NULL, name TEXT NOT NULL, kind TEXT NOT NULL, `group` TEXT NOT NULL, PRIMARY KEY(id))")
-    }
-}
-
-@Database(entities = [SetRecord::class, HealthLink::class, CustomExercise::class], version = 3, exportSchema = true)
+@Database(entities = [SetRecord::class, CustomExercise::class], version = 1, exportSchema = true)
 abstract class WorkoutDb : RoomDatabase() {
     abstract fun sets(): SetDao
-    abstract fun health(): HealthDao
     abstract fun exercises(): ExerciseDao
     companion object {
-        fun open(context: Context) = Room.databaseBuilder(context, WorkoutDb::class.java, "hitoset.db").addMigrations(MIGRATION_1_2, MIGRATION_2_3).build()
+        fun open(context: Context) = Room.databaseBuilder(context, WorkoutDb::class.java, "hitoset.db").build()
     }
 }
 
@@ -69,9 +60,6 @@ class Records(private val db: WorkoutDb) {
         }
     }
     suspend fun delete(id: String) = db.withTransaction {
-        db.health().find(id)?.let { link ->
-            if (link.attempted) db.health().put(link.copy(deleted = true)) else db.health().remove(id)
-        }
         db.sets().delete(id)
     }
     // A name is taken if any exercise shows it in either language.

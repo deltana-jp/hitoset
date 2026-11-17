@@ -56,14 +56,6 @@ fun need(value: Boolean, @StringRes id: Int, vararg args: Any) {
     contract { returns() implies value }
     if (!value) throw InvalidInputException(text(id, *args))
 }
-/** Like [requireNotNull], but with a localized message. */
-fun <T : Any> needNotNull(value: T?, @StringRes id: Int, vararg args: Any): T = value ?: throw InvalidInputException(text(id, *args))
-/** Like [check], but with a localized message. */
-@OptIn(ExperimentalContracts::class)
-fun ensure(value: Boolean, @StringRes id: Int, vararg args: Any) {
-    contract { returns() implies value }
-    if (!value) throw InvalidStateException(text(id, *args))
-}
 /** Like [error], but with a localized message. */
 fun fail(@StringRes id: Int, vararg args: Any): Nothing = throw InvalidStateException(text(id, *args))
 

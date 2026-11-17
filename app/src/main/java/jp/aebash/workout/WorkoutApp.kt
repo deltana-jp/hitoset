@@ -35,7 +35,6 @@ import java.util.UUID
     var settings by rememberSaveable { mutableStateOf(false) }
     var openDay by rememberSaveable { mutableStateOf<String?>(null) }
     var dayEditing by rememberSaveable { mutableStateOf(false) }
-    var healthPanel by rememberSaveable { mutableStateOf(false) }
     // The day the exercise being picked will be recorded on; null while the picker is closed.
     var pickerDate by rememberSaveable { mutableStateOf<String?>(null) }
     var progressId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -87,8 +86,7 @@ import java.util.UUID
             if (vm.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
             when {
                 settings -> SettingsScreen(vm, onBack = { settings = false }, onExport = { export.launch("hitoset-$today.json") },
-                    onRestore = { restore.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) },
-                    onHealthPanel = { healthPanel = true })
+                    onRestore = { restore.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) })
                 tab == 0 -> DayContent(vm, today, editable = true, suggestRecent = true, empty = stringResource(R.string.empty_today),
                     onAdd = { addSet(it, today) }, onDuplicate = { vm.duplicate(it, today) }, onEdit = ::openEditor, onDelete = { deleting = it },
                     onProgress = { progressId = it }, modifier = Modifier.weight(1f)) {
@@ -112,7 +110,6 @@ import java.util.UUID
             }
         }
     }
-    if (healthPanel) HealthPanel(vm) { healthPanel = false }
     pickerDate?.let { date ->
         ExercisePicker(recentExercises(vm.rows), { pickerDate = null; addSet(it, date) }, { pickerDate = null },
             onAdd = { exerciseDraftName = it; exerciseDraft = "custom-" + UUID.randomUUID() },
@@ -127,8 +124,7 @@ import java.util.UUID
                 if (existing == null) pickerDate?.let { date -> pickerDate = null; addSet(e.id, date) }
             } },
             onDelete = { vm.deleteExercise(id) { exerciseDraft = null } },
-            close = { exerciseDraft = null },
-            sent = vm.healthLinks.count { link -> link.attempted && !link.deleted && vm.rows.any { it.id == link.setId && it.exerciseId == id } })
+            close = { exerciseDraft = null })
     }
     progressId?.let { id -> ProgressScreen(Exercises.get(id), vm.rows) { progressId = null } }
     draftId?.let { id ->

@@ -1,13 +1,13 @@
 # ひとセット — Android筋トレ記録
 
 Kotlin / Jetpack Compose / Room の端末内アプリ。Android 8.0 (API 26) 以上。
-AI、ログイン、クラウド同期、INTERNET権限はありません。1.1.0で明示操作による端末内Health Connect書込みを、1.2.0で種目の追加・前回値からの入力・種目別の推移を追加しました。操作・対応表・制約は[HEALTH_CONNECT.md](HEALTH_CONNECT.md)を参照。
+AI、ログイン、クラウド同期、INTERNET権限はありません。種目の追加・前回値からの入力・種目別の推移に対応しています。
 
 ## 使い方
 
 1. debug APKをAndroid端末へ移し、ファイルアプリから開く。取得方法は[APK配布と検証](#apk配布と検証)参照。
 2. 端末から求められた場合、そのファイルアプリに「不明なアプリのインストール」を許可する。
-3. 画面は3つのタブに分かれる。**記録**は今日の入力、**履歴**は過去の日の閲覧、**種目**は種目ごとの推移。バックアップとHealth Connectは右上の「設定」にある。
+3. 画面は3つのタブに分かれる。**記録**は今日の入力、**履歴**は過去の日の閲覧、**種目**は種目ごとの推移。バックアップは右上の「設定」にある。
 4. 記録タブの「＋ 種目を追加」で種目を選ぶと、その種目の最初のセットの入力が開く。記録したことのある種目は「最近つかった種目」として最大6件、最後に記録した順で先頭に並ぶ。検索するとすべての種目から絞り込む。
    - 一覧にない種目は「＋ 新しい種目を作る」で名前・記録方法・部位を決めて追加する（500件まで）。追加した種目は「編集」で名前と部位を変えられる。記録方法は作成後に変えられない。削除できるのは記録が1件もない種目だけ。
 5. 今日の記録は種目ごとのカードにまとまる。カードには前回の日の全セットが出る。「＋ セット」は同じ種目の前回のセットの値で入力を開く（ウォームアップのチェックは引き継がない）。「同じ内容で追加」は直前のセットを1タップで複製する。700ms以内に続けて押した分は追加しない。今日まだ記録していない最近の種目も「最近の種目」として下に並び、同じボタンで始められる。
@@ -27,7 +27,7 @@ AI、ログイン、クラウド同期、INTERNET権限はありません。1.1.
 - 重量はkgを1000倍した整数（グラム相当）で保存する。小数は3桁まで。浮動小数点の丸めを避ける。
 - `kg` / `bodyweight` / `unknown` を別区分にし、自重と未入力を混同しない。
 - ダンベルの重量は片手分。左右チェック時の回数は片側分。
-- 時間・有酸素は秒数。開始／終了の実時刻を捏造しない。
+- 時間・有酸素は秒数で記録する。
 - 回数1〜10000、秒数1〜86400、重量0より大きく2000kg以下。これは誤入力・破損防止のアプリ上限であり、運動推奨値ではない。
 - 推移の指標は種目ごとに1つ。記録方法が重量×回数の種目は日ごとの最大重量（重量を一度も入力していなければ最大回数）、自重×回数の種目は加重したセットがあっても最大回数、時間（キープ）は最長、有酸素は合計時間。ウォームアップは数えない。
 - 推定1RMはEpley式（重量×(1+回数/30)）。指標が最大重量の種目だけに表示する。ウォームアップを除く1〜12回のセットから求め、1回のセットは重量そのものとする。0.1kg未満は切り捨てて表示する。
@@ -35,14 +35,14 @@ AI、ログイン、クラウド同期、INTERNET権限はありません。1.1.
 
 ## バックアップ／復元
 
-`format: hitoset`, `sets` のJSON。5MiB・20000セットまで。追加した種目がなければ従来どおり `version: 1`。あれば `version: 2` になり、`exercises`（id・name・kind・group）を含む。1.1.0以前のアプリはv2を読めない。
+`format: hitoset`, `sets` のJSON。5MiB・20000セットまで。追加した種目がなければ `version: 1`。あれば `version: 2` になり、`exercises`（id・name・kind・group）を含む。
 ファイルは内蔵の種目とファイル自身の `exercises` だけで検証する。復元先の端末に同じIDの種目がすでにあれば、その端末の名前・部位を残す（古いバックアップで改名は戻らない）。同じIDで記録方法が異なれば全体を中止する。IDが新しく名前だけが既存の種目と重なる場合（別々の端末で同じ種目を追加したときなど）は統合せず、「懸垂 (2)」のように番号を付けて追加する。
 全件を検証した後、単一トランザクションで追加する。破損・不正な値・未知種目・重複ID・同日順序の重複を拒否する。
 既存IDと内容が同じならスキップ（position差は無視）。同じIDで内容が異なれば、途中で追加した分も含め全体をロールバックする。
 元のpositionが空いていれば維持する。別IDでそのpositionが使用済みの場合は、その日の末尾へ追加する。
 既存記録を削除・全置換しない。異なる内容のバックアップで古い編集へ戻す機能ではない。
 ファイル書込みに失敗した場合、保存先に不完全なJSONが残る可能性がある。再度書き出し、不要ファイルは削除する。DBは変わらない。
-Androidの自動クラウドバックアップ・端末転送は無効化。Health Connectへの書き込みは個別の確認操作で行う。
+Androidの自動クラウドバックアップ・端末転送は無効化。
 全件出力が5MiBまたは20000セットを超える場合の分割バックアップは未対応。
 
 ## 表示言語
@@ -64,14 +64,12 @@ JDK 17以上、Android SDK platform 36 / build-tools 35.0.0を用意する。
 - AGP 8.13.2 / Gradle 8.13 / Kotlin・Compose compiler plugin 2.2.21
 - Compose BOM 2025.10.01 / Activity 1.11.0 / Lifecycle 2.9.4 / Room 2.8.3
 - target/compile SDK 36、min SDK 26
-- バージョンを固定し、Room schema v1〜v3を `app/schemas` に出力。v3は追加した種目の `exercises` テーブルを足すだけで、既存の表は変更しない。破壊的migrationは使用しない。
+- Room schema v1を `app/schemas` に出力。DBはセットと追加種目の2テーブル。
 - 初回ビルドとRobolectricテストはGoogle Maven/Maven Central等から依存を取得する。
 
 debugビルドはGit管理された、このアプリ専用の `signing/debug.keystore` を使います。Actions・Android Studio・ローカルCLIのすべてで同じapplicationId `jp.aebash.hitoset` と鍵を使うため、環境をまたいで上書きインストールできます。鍵の個別配置やSecrets設定は不要です。この鍵とパスワードは公開前提の開発用であり、誰でも同じ署名のAPKを作れます。信頼するソース・Actions runから取得したAPKだけをインストールしてください。本番署名や他アプリには絶対に流用せず、release用の秘密鍵は別途Git管理外で保管してください。releaseビルドにこの鍵は設定していません。
 
 実機へUSB接続してローカル版をインストールする場合は `./gradlew installDebug`（Windowsは `.\gradlew.bat installDebug`）を実行します。`versionCode` はリポジトリで共通管理し、配布更新時に増やしてください。端末に入っている版より低い値のAPKは通常インストールできません。
-
-以前の配布APK・環境別debug鍵でインストールしたAPKは、今回の共通鍵と異なるため上書きできない場合があります。初回の入れ替え前にJSONを書き出し、必要ならアンインストールしてから新APKを入れて復元してください。アンインストールすると端末内の記録が消えます。旧 `jp.aebash.hitoset.review` は別アプリなので、必要な記録をJSONで移してください。Health Connectに送信済みの記録がある場合は、旧アプリを削除する前に整理してください。
 
 成果物: `app/build/outputs/apk/debug/app-debug.apk`
 テスト: `app/build/reports/tests/testDebugUnitTest/index.html`
@@ -88,17 +86,12 @@ lint: `app/build/reports/lint-results-debug.html`
 - `WorkoutApp.kt`: タブと画面遷移、各ダイアログの組み立て。
 - `DayScreen.kt`: 1日分の記録（種目ごとのカード）、履歴の日付一覧、種目一覧。
 - `SetEditor.kt` / `ExercisePicker.kt` / `SettingsScreen.kt`: セット入力、種目の選択と作成、設定。
-- `HealthSync.kt` / `HealthUi.kt`: Health Connectの対応状態・変換・書き込みと確認画面。
 - `app/src/test`: JVM/Robolectric・Composeテスト。
-
-## Health Connect
-
-1.1.0では1セットに実時刻を入力・確認した場合に限り書き込む。Roomの記録を元データとし、変更/削除の反映待ちを保持し、再送は固定client IDでupsertする。重量など対応しない項目は送らない。詳細は[HEALTH_CONNECT.md](HEALTH_CONNECT.md)。
 
 ## APK配布と検証
 
-mainへのpush、main宛てPR、手動実行で「Android debug APK」が動きます。成功したActions runから、Artifactsの `hitoset-debug-<SHA>` をダウンロードしてください。保持期間は7日。APK、SHA256SUMS.txt、COMMIT.txt、署名証明書情報、Health Connectの操作説明を含みます。テスト・lintレポートは同じrunの `reports-<SHA>` にあります。継続利用するAPKはmainの成功runから取得することを推奨します。
+mainへのpush、main宛てPR、手動実行で「Android debug APK」が動きます。成功したActions runから、Artifactsの `hitoset-debug-<SHA>` をダウンロードしてください。保持期間は7日。APK、SHA256SUMS.txt、COMMIT.txt、署名証明書情報を含みます。テスト・lintレポートは同じrunの `reports-<SHA>` にあります。継続利用するAPKはmainの成功runから取得することを推奨します。
 
 Actionsもローカルも同じdebugアプリであり、上書きすると同じ端末内DBを使います。PR版も普段の記録へ影響するため、インストール前にJSONバックアップを取ってください。APKを配布するだけで、端末への自動インストールは行いません。
 
-テストはJVM/Robolectric・Compose UI test。実機のHealth Connect、OSのファイル選択・戻るジェスチャー・プロセス終了からの復帰は別途実機で確認する。
+テストはJVM/Robolectric・Compose UI test。OSのファイル選択・戻るジェスチャー・プロセス終了からの復帰は別途実機で確認する。
