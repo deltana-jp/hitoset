@@ -22,9 +22,9 @@ private fun <T> SetField.check(block: () -> T): T = try { block() } catch (e: Ru
 fun SetForm.toRecord(id: String, ex: Exercise): SetRecord {
     val grams = SetField.WEIGHT.check {
         when (ex.kind) {
-            Kind.WEIGHT -> Rules.grams(weight)
+            Kind.WEIGHT -> Rules.gramsFromKg(weight)
             // An empty or zero added weight is bodyweight alone.
-            Kind.BODYWEIGHT -> weight.takeIf { it.isNotBlank() && it.trim().toBigDecimalOrNull()?.signum() != 0 }?.let(Rules::grams)
+            Kind.BODYWEIGHT -> weight.takeIf { it.isNotBlank() && it.trim().toBigDecimalOrNull()?.signum() != 0 }?.let(Rules::gramsFromKg)
             Kind.TIME, Kind.CARDIO -> null
         }
     }

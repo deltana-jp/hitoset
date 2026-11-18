@@ -147,10 +147,10 @@
     <string name="progress_title">Exercise progress</string>
     <string name="no_records_yet">No records yet.</string>
     <string name="best_title">Personal best (%1$s)</string>
-    <string name="metric_weight">Max weight</string>
-    <string name="metric_reps">Max reps</string>
-    <string name="metric_longest">Longest time</string>
-    <string name="metric_total">Total time</string>
+    <string name="metric_max_weight">Max weight</string>
+    <string name="metric_max_reps">Max reps</string>
+    <string name="metric_longest_duration">Longest time</string>
+    <string name="metric_total_duration">Total time</string>
     <string name="reps_count">%1$d reps</string>
     <string name="estimated_max">Estimated 1RM about %1$s kg (from %3$s kg × %4$d reps on %2$s)</string>
     <string name="chart_needs_two_days">A chart appears here once you have records on two days.</string>

@@ -12,6 +12,8 @@ interface SetDao {
     // Newest day first, each day in the order its sets were added. The rest of the app keeps to this order.
     @Query("SELECT * FROM sets ORDER BY date DESC, rowid ASC")
     suspend fun all(): List<SetRecord>
+    // Every set in the order it was added, whatever its date, so a restore that inserts them in turn keeps that order.
+    @Query("SELECT * FROM sets ORDER BY rowid") suspend fun inOrderAdded(): List<SetRecord>
     @Query("SELECT * FROM sets WHERE id = :id")
     suspend fun find(id: String): SetRecord?
     @Insert(onConflict = OnConflictStrategy.ABORT) suspend fun insert(s: SetRecord)
@@ -62,7 +64,7 @@ class Records(private val db: WorkoutDb) {
     suspend fun all() = db.sets().all()
     suspend fun allExercises() = db.exercises().all()
     // The built-in exercises come with the app, so a backup carries only the added ones.
-    suspend fun backup() = db.withTransaction { BackupData(db.sets().all(), db.exercises().all().filter { it.custom }) }
+    suspend fun backup() = db.withTransaction { BackupData(db.sets().inOrderAdded(), db.exercises().all().filter { it.custom }) }
     suspend fun save(record: SetRecord, editing: Boolean) = db.withTransaction {
         val exercises = db.exercises().all().associateBy { it.id }
         Rules.validate(record, exercises::get)
@@ -78,26 +80,24 @@ class Records(private val db: WorkoutDb) {
     }
     suspend fun delete(id: String) = db.sets().delete(id)
     // Adds or renames. The kind decides which fields a set holds, so it is fixed once created.
-    suspend fun saveExercise(e: Exercise): List<Exercise> = db.withTransaction {
-        Rules.exercise(e)
+    suspend fun saveExercise(e: Exercise) = db.withTransaction {
+        Rules.customExercise(e)
         val all = db.exercises().all()
         val old = all.find { it.id == e.id }
         need(old == null || old.kind == e.kind, R.string.err_kind_fixed)
         need(!all.nameTaken(e.name, e.id), R.string.err_exercise_name_taken)
         db.exercises().put(e)
-        db.exercises().all()
     }
-    suspend fun deleteExercise(id: String): List<Exercise> = db.withTransaction {
+    suspend fun deleteExercise(id: String) = db.withTransaction {
         need(db.sets().countFor(id) == 0, R.string.err_exercise_in_use)
         db.exercises().delete(id)
-        db.exercises().all()
     }
-    // Replaces every set and added exercise with those of a backup, which Backup.decode has checked as a whole.
-    // The sets go in as listed, so each day keeps its order.
+    // Replaces every set and added exercise with those of a backup, which BackupData has checked as a whole.
+    // The sets go in as listed, which a backup lists in the order they were added.
     suspend fun restore(data: BackupData): Int = db.withTransaction {
         db.sets().deleteAll()
         db.exercises().deleteCustom()
-        data.exercises.forEach { db.exercises().insert(it) }
+        data.customExercises.forEach { db.exercises().insert(it) }
         data.sets.forEach { db.sets().insert(it) }
         data.sets.size
     }

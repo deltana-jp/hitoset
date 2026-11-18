@@ -20,8 +20,7 @@ import java.util.Locale
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], qualifiers = "en")
 class LocalizationTest {
-    @get:Rule(order = 0) val applicationFactory = ApplicationFactoryIsolationRule()
-    @get:Rule(order = 1) val compose = createAndroidComposeRule<MainActivity>()
+    @get:Rule val compose = createAndroidComposeRule<MainActivity>()
 
     private fun resources(locale: Locale): Resources {
         val context: Context = ApplicationProvider.getApplicationContext()
@@ -66,8 +65,8 @@ class LocalizationTest {
         assertEquals("Other", ExerciseGroup.OTHER.label(Lang.EN)); assertEquals("その他", ExerciseGroup.OTHER.label(Lang.JA))
         assertEquals("2026-10-31 (Sat)", dayLabel(ymd("2026-10-31"), resources(Locale.ENGLISH)))
         assertEquals("2026-10-31（土）", dayLabel(ymd("2026-10-31"), resources(Locale.JAPANESE)))
-        assertEquals("8 reps", Metric.REPS.text(8).resolve(resources(Locale.ENGLISH)))
-        assertEquals("1 min 15 s", Metric.TOTAL.text(75).resolve(resources(Locale.ENGLISH)))
+        assertEquals("8 reps", Metric.MAX_REPS.text(8).resolve(resources(Locale.ENGLISH)))
+        assertEquals("1 min 15 s", Metric.TOTAL_DURATION.text(75).resolve(resources(Locale.ENGLISH)))
     }
 
     @Test fun englishAppFlow() {

@@ -2,9 +2,13 @@ package jp.aebash.workout
 
 import androidx.sqlite.db.SupportSQLiteDatabase
 import androidx.compose.ui.test.*
-import androidx.compose.ui.test.junit4.createAndroidComposeRule
-import androidx.lifecycle.ViewModelProvider
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.lifecycle.viewModelScope
+import androidx.test.core.app.ApplicationProvider
+import android.app.Application
+import kotlinx.coroutines.cancel
 import org.junit.Assert.*
+import org.junit.After
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -12,32 +16,30 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
-/** Exercises the real Activity, ViewModel and Room connection. */
+/** Exercises the real ViewModel and Room connection behind the app's screens. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], qualifiers = "ja")
 class UiRecoveryTest {
-    @get:Rule(order = 0) val applicationFactory = ApplicationFactoryIsolationRule()
-    @get:Rule(order = 1) val compose = createAndroidComposeRule<MainActivity>()
+    @get:Rule val compose = createComposeRule()
+    private lateinit var db: WorkoutDb
     private lateinit var vm: WorkoutViewModel
 
-    @Before fun awaitDatabase() {
-        compose.waitUntil(15000) {
-            compose.onAllNodesWithText("記録を読み込んでいます").fetchSemanticsNodes().isEmpty()
-        }
-        compose.runOnIdle {
-            vm = ViewModelProvider(compose.activity)[WorkoutViewModel::class.java]
-            assertTrue(vm.ready)
-            assertSame(compose.activity.application, vm.getApplication<android.app.Application>())
-        }
+    @Before fun launch() {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        db = WorkoutDb.open(app, null)
+        vm = WorkoutViewModel(app, db)
+        compose.setContent { HitoTheme { WorkoutApp(vm) } }
+        // Reading the semantics lets Robolectric run the main looper, where the first load arrives.
+        compose.waitUntil(15000) { compose.onAllNodes(isRoot()).fetchSemanticsNodes(); vm.ready }
         assertEquals(0, countRows())
     }
-
-    // Use the Activity VM's actual Room connection, without opening a guessed path or
-    // a second database. Reflection is limited to this failure-injection test.
-    private fun database(): SupportSQLiteDatabase {
-        val field = WorkoutViewModel::class.java.getDeclaredField("db").apply { isAccessible = true }
-        return (field.get(vm) as WorkoutDb).openHelper.writableDatabase
+    @After fun close() {
+        compose.runOnIdle { vm.viewModelScope.cancel() }
+        db.close()
     }
+
+    // The ViewModel's own connection, so an injected failure reaches the save it makes.
+    private fun database(): SupportSQLiteDatabase = db.openHelper.writableDatabase
 
     private fun countRows(): Int = database().query("SELECT COUNT(*) FROM sets").use { cursor ->
         assertTrue(cursor.moveToFirst())
@@ -54,7 +56,6 @@ class UiRecoveryTest {
         compose.waitUntil(15000) {
             compose.onAllNodesWithText("$count セット · ${if (count == 0) 0 else 1} 種目").fetchSemanticsNodes().isNotEmpty()
         }
-        compose.runOnIdle { assertFalse(vm.busy) }
         assertEquals(count, countRows())
     }
 
@@ -74,7 +75,6 @@ class UiRecoveryTest {
             }
             compose.onNodeWithText("injected save failure", substring = true).assertExists()
             compose.runOnIdle {
-                assertFalse(vm.busy)
                 assertNotNull(vm.error)
                 assertTrue(vm.rows.isEmpty())
             }
@@ -113,7 +113,7 @@ class UiRecoveryTest {
         compose.onNodeWithText("破棄する").assertDoesNotExist()
         compose.onNodeWithText("セットを追加").assertDoesNotExist()
         assertEquals(0, countRows())
-        compose.runOnIdle { assertTrue(vm.rows.isEmpty()); assertFalse(vm.busy) }
+        compose.runOnIdle { assertTrue(vm.rows.isEmpty()) }
     }
 
     @Test fun deleteRemovesPersistedSetWithoutConfirmation() {
@@ -125,7 +125,7 @@ class UiRecoveryTest {
         compose.onNodeWithText("削除").performClick()
         awaitSavedCount(0)
         compose.onNodeWithText("このセットを削除？").assertDoesNotExist()
-        compose.runOnIdle { assertTrue(vm.rows.isEmpty()); assertFalse(vm.busy) }
+        compose.runOnIdle { assertTrue(vm.rows.isEmpty()) }
         assertEquals(0, countRows())
     }
 }

@@ -71,13 +71,13 @@ class WorkoutDeviceTest {
         compose.onNode(hasText(exercise.name) and !hasSetTextAction()).performClick()
         compose.onNodeWithText(label(R.string.weight_label)).performTextInput("40")
         compose.onNodeWithText(label(R.string.save)).performClick()
-        compose.waitUntil(15000) { vm!!.rows.size == 1 && !vm!!.busy }
+        compose.waitUntil(15000) { vm!!.rows.size == 1 }
         val repeat = compose.onNodeWithText(label(R.string.duplicate_set)).performScrollTo()
         val notice = compose.onNodeWithText(label(R.string.notice_saved)).assertIsDisplayed()
         assertFalse(notice.fetchSemanticsNode().boundsInRoot.overlaps(repeat.fetchSemanticsNode().boundsInRoot))
         capture("notice-visible")
         repeat.performClick()
-        compose.waitUntil(15000) { vm!!.rows.size == 2 && !vm!!.busy }
+        compose.waitUntil(15000) { vm!!.rows.size == 2 }
         compose.onNodeWithText(label(R.string.add_set)).performScrollTo()
         compose.onNodeWithText(label(R.string.notice_saved)).assertIsDisplayed()
         compose.onNodeWithText(label(R.string.add_set)).performClick()
@@ -89,12 +89,12 @@ class WorkoutDeviceTest {
         compose.onNodeWithText(app.getString(R.string.set_number, 1)).performClick()
         compose.onNodeWithText(label(R.string.reps_label)).performTextReplacement("8")
         compose.onNodeWithText(label(R.string.save)).performClick()
-        compose.waitUntil(15000) { !vm!!.busy && vm!!.rows.any { it.reps == 8 } }
+        compose.waitUntil(15000) { vm!!.rows.any { it.reps == 8 } }
         compose.onNodeWithContentDescription(app.getString(R.string.set_actions, 1)).performScrollTo()
         compose.onNodeWithText(label(R.string.notice_edited)).assertIsDisplayed()
         compose.onNodeWithContentDescription(app.getString(R.string.set_actions, 1)).performClick()
         compose.onNodeWithText(label(R.string.delete)).performClick()
-        compose.waitUntil(15000) { !vm!!.busy && vm!!.rows.size == 1 }
+        compose.waitUntil(15000) { vm!!.rows.size == 1 }
         compose.runOnIdle { assertEquals(10, vm!!.rows.single().reps) }
     }
 
@@ -125,7 +125,7 @@ class WorkoutDeviceTest {
             Intents.intending(hasAction(Intent.ACTION_CREATE_DOCUMENT)).respondWith(
                 Instrumentation.ActivityResult(Activity.RESULT_OK, Intent().setData(Uri.fromFile(file))))
             compose.onNodeWithText(label(R.string.export_json)).performScrollTo().performClick()
-            compose.waitUntil(15000) { !vm!!.busy && file.exists() && file.length() > 0 }
+            compose.waitUntil(15000) { !vm!!.isBackupRunning && file.exists() && file.length() > 0 }
             Intents.intended(hasAction(Intent.ACTION_CREATE_DOCUMENT))
             assertEquals(listOf(good), Backup.decode(file.readText()).sets)
         } finally { Intents.release(); file.delete() }

@@ -13,8 +13,7 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], qualifiers = "ja")
 class AppFlowTest {
-    @get:Rule(order = 0) val applicationFactory = ApplicationFactoryIsolationRule()
-    @get:Rule(order = 1) val compose = createAndroidComposeRule<MainActivity>()
+    @get:Rule val compose = createAndroidComposeRule<MainActivity>()
     private fun shown(text: String) = compose.waitUntil(15000) { compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() }
     private fun gone(text: String) = compose.waitUntil(15000) { compose.onAllNodesWithText(text).fetchSemanticsNodes().isEmpty() }
     private fun enabled(text: String) = compose.waitUntil(15000) { compose.onAllNodes(hasText(text) and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
@@ -95,6 +94,21 @@ class AppFlowTest {
         compose.onNodeWithTag("records").assertExists()
     }
 
+    // The new exercise reaches the screen only through the database, and its first set opens once it has.
+    @Test fun aNewExerciseOpensItsFirstSet() {
+        gone("記録を読み込んでいます")
+        compose.onNodeWithText("＋ 種目を追加").performClick()
+        compose.onNodeWithText("＋ 新しい種目を作る").performClick()
+        compose.onNodeWithText("種目名").performTextInput("懸垂")
+        compose.onNodeWithText("自重×回数").performClick()
+        compose.onNodeWithText("種目を保存").performClick()
+        shown("保存する")
+        compose.onNodeWithText("回数").performTextReplacement("5")
+        compose.onNodeWithText("保存する").performClick()
+        shown("1 セット · 1 種目")
+        compose.onNodeWithText("懸垂", substring = true).assertExists()
+    }
+
     @Test fun recentExerciseIsOfferedOnAnEmptyDayAndADayWithoutRecordsOpensForInput() {
         gone("記録を読み込んでいます")
         val vm = androidx.lifecycle.ViewModelProvider(compose.activity)[WorkoutViewModel::class.java]
@@ -107,7 +121,7 @@ class AppFlowTest {
         compose.onNodeWithText("前回 2020-01-06：45秒").assertIsDisplayed()
         enabled("前のセットをコピー")
         compose.onNodeWithText("前のセットをコピー").performScrollTo().performClick()
-        compose.waitUntil(15000) { compose.onAllNodes(isRoot()).fetchSemanticsNodes(); vm.rows.size == 2 && !vm.busy }
+        compose.waitUntil(15000) { compose.onAllNodes(isRoot()).fetchSemanticsNodes(); vm.rows.size == 2 }
         compose.onNodeWithTag("records").performScrollToIndex(0)
         compose.onNodeWithText("1 セット · 1 種目").assertExists()
         compose.onNodeWithText("最近の種目").assertDoesNotExist()

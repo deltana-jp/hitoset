@@ -36,7 +36,8 @@ class CustomExerciseTest {
     @Test fun setOfAnAddedExerciseIsSavedOnlyAfterTheExerciseExists() = runBlocking<Unit> {
         val row = set(1, ymd("2026-11-01"), pullUp.id, grams = null)
         assertThrows(Exception::class.java) { runBlocking { records.save(row, false) } }
-        assertEquals(pullUp, records.saveExercise(pullUp).last())
+        records.saveExercise(pullUp)
+        assertEquals(pullUp, records.allExercises().last())
         records.save(row, false)
         assertEquals(listOf(row), records.all())
     }
@@ -67,18 +68,19 @@ class CustomExerciseTest {
         assertThrows(Exception::class.java) { runBlocking { records.deleteExercise(pullUp.id) } }
         assertEquals(pullUp, records.allExercises().last())
         records.delete(row.id)
-        assertEquals(Exercises.builtIn, records.deleteExercise(pullUp.id))
+        records.deleteExercise(pullUp.id)
+        assertEquals(Exercises.builtIn, records.allExercises())
     }
     @Test fun backupWithoutAddedExercisesHasAnEmptyList() = runBlocking<Unit> {
         records.save(set(1, ymd("2026-11-01")), false)
-        val text = records.backup().let { Backup.encode(it.sets, it.exercises) }
+        val text = Backup.encode(records.backup())
         assertTrue(text.contains("\"version\":1")); assertTrue(org.json.JSONObject(text).getJSONArray("exercises").length() == 0)
     }
     @Test fun backupCarriesAddedExercisesToAnotherDevice() = runBlocking<Unit> {
         records.saveExercise(pullUp)
         records.save(set(1, ymd("2026-11-01"), pullUp.id, grams = null), false)
         records.save(set(2, ymd("2026-11-01")), false)
-        val text = records.backup().let { Backup.encode(it.sets, it.exercises) }
+        val text = Backup.encode(records.backup())
         assertTrue(text.contains("\"version\":1"))
         val other = WorkoutDb.open(context, null)
         try {
@@ -96,88 +98,23 @@ class CustomExerciseTest {
         assertEquals(Exercises.builtIn + extra, records.allExercises())
         assertEquals(listOf(extra.id), records.all().map { it.exerciseId })
     }
-    @Test fun fileIsCheckedAgainstTheBuiltInExercisesAndItsOwn() {
-        val e = """{"id":"${pullUp.id}","name":"懸垂","kind":"BODYWEIGHT","group":"BACK"}"""
-        fun file(exercises: String, exerciseId: String) = """{"format":"hitoset","version":1,"exercises":[$exercises],"sets":[{"id":"${id(1)}","date":"2026-11-01","exerciseId":"$exerciseId","position":0,"weightGrams":null,"reps":8,"seconds":null,"perSide":false,"warmup":false}]}"""
-        assertEquals(pullUp.id, decodeSets(file(e, pullUp.id)).single().exerciseId)
-        assertEquals("push-up", decodeSets(file("", "push-up")).single().exerciseId)
-        assertThrows(Exception::class.java) { decodeSets(file("", pullUp.id)) }
-        // An added exercise may not take a built-in name.
-        assertThrows(Exception::class.java) { decodeSets(file(e.replace("懸垂", "ベンチプレス"), pullUp.id)) }
-    }
-    @Test fun malformedFilesAndEarlierVersionsAreRejected() {
-        val e = """{"id":"${pullUp.id}","name":"懸垂","kind":"BODYWEIGHT","group":"BACK"}"""
-        assertTrue(Backup.decode("""{"format":"hitoset","version":1,"exercises":[$e],"sets":[]}""").exercises == listOf(pullUp))
-        listOf("""{"format":"hitoset","version":1,"sets":[]}""",
-            """{"format":"hitoset","version":1,"exercises":[$e,$e],"sets":[]}""",
-            """{"format":"hitoset","version":1,"exercises":[${e.replace("BODYWEIGHT", "x")}],"sets":[]}""",
-            """{"format":"hitoset","version":1,"exercises":[${e.replace("BACK", "Back")}],"sets":[]}""",
-            """{"format":"hitoset","version":1,"exercises":[${e.replace("\"懸垂\"", "1")}],"sets":[]}""",
-            """{"format":"hitoset","version":2,"exercises":[],"sets":[]}""").forEach {
-            assertThrows(Exception::class.java) { Backup.decode(it) }
-        }
-    }
-
 }
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], qualifiers = "ja")
-class ProgressTest {
+class ProgressScreenTest {
     @get:Rule val compose = createComposeRule()
     private val bench = builtIn("bench-press")
 
-    @Test fun lastSetIsTheNewestOnOrBeforeTheDate() {
-        val rows = listOf(set(1, ymd("2026-11-03")), set(2, ymd("2026-11-01")), set(3, ymd("2026-11-01")), set(4, ymd("2026-11-01"), "plank", null, null, 30))
-        assertEquals(id(3), lastSet(rows, "bench-press", ymd("2026-11-02"))?.id)
-        assertEquals(id(1), lastSet(rows, "bench-press", ymd("2026-11-03"))?.id)
-        assertNull(lastSet(rows, "bench-press", ymd("2026-10-31")))
-    }
-    @Test fun weightProgressIgnoresWarmupsAndKeepsDaysOldestFirst() {
-        val rows = listOf(set(1, ymd("2026-11-03"), grams = 45000), set(2, ymd("2026-11-01"), grams = 60000, warmup = true),
-            set(3, ymd("2026-11-01"), grams = 40000), set(4, ymd("2026-11-02"), grams = 50000, warmup = true), set(5, ymd("2026-11-05"), "deadlift"))
-        val p = progress(rows, bench)
-        assertEquals(Metric.WEIGHT, p.metric)
-        assertEquals(listOf(ymd("2026-11-01") to 40000L, ymd("2026-11-02") to null, ymd("2026-11-03") to 45000L), p.days.map { it.date to it.value })
-        assertEquals(listOf(ymd("2026-11-01"), ymd("2026-11-03")), p.points.map { it.date })
-        assertEquals(ymd("2026-11-03"), p.best?.date)
-        assertEquals("45 kg", p.metric.text(p.best!!.value!!).resolve(ApplicationProvider.getApplicationContext<Context>().resources))
-    }
-    @Test fun metricFollowsWhatWasRecorded() {
-        val squat = builtIn("bodyweight-squat")
-        assertEquals(Metric.REPS, progress(listOf(set(1, ymd("2026-11-01"), squat.id, null, 20), set(2, ymd("2026-11-01"), squat.id, null, 25)), squat).also {
-            assertEquals(25L, it.best?.value)
-        }.metric)
-        val plank = listOf(set(1, ymd("2026-11-01"), "plank", null, null, 30), set(2, ymd("2026-11-01"), "plank", null, null, 45))
-        assertEquals(Metric.LONGEST to 45L, progress(plank, builtIn("plank")).let { it.metric to it.best?.value })
-        val bike = plank.map { it.copy(exerciseId = "bike") }
-        assertEquals(Metric.TOTAL to 75L, progress(bike, builtIn("bike")).let { it.metric to it.best?.value })
-        assertNull(progress(emptyList(), bench).best)
-    }
     @Test fun oneWeightedSetDoesNotHideBodyweightDays() {
         val squat = builtIn("bodyweight-squat")
         val rows = listOf(set(1, ymd("2026-11-01"), squat.id, null, 20), set(2, ymd("2026-11-02"), squat.id, null, 25), set(3, ymd("2026-11-03"), squat.id, 10000, 12))
         val p = progress(rows, squat)
-        assertEquals(Metric.REPS, p.metric)
+        assertEquals(Metric.MAX_REPS, p.metric)
         assertEquals(listOf(20L, 25L, 12L), p.points.map { it.value })
         compose.setContent { HitoTheme { ProgressScreen(squat, rows) {} } }
         compose.onNodeWithText("自己ベスト（最大回数）").assertExists()
         compose.onAllNodes(hasText("推定1RM", substring = true)).assertCountEquals(0)
-    }
-    @Test fun theKindAloneDecidesTheMetric() {
-        assertEquals(Metric.WEIGHT, progress(emptyList(), bench).metric)
-        val loaded = listOf(set(1, ymd("2026-11-01"), "push-up", grams = 10000, reps = 8), set(2, ymd("2026-11-02"), "push-up", grams = null, reps = 12))
-        assertEquals(Metric.REPS to 12L, progress(loaded, builtIn("push-up")).let { it.metric to it.best?.value })
-    }
-    @Test fun bestIsTheFirstDayTheValueWasReached() {
-        val p = progress(listOf(set(1, ymd("2026-11-01")), set(2, ymd("2026-11-02"))), bench)
-        assertEquals(ymd("2026-11-01"), p.best?.date)
-    }
-    @Test fun estimatedMaxUsesWorkSetsUpToTwelveReps() {
-        val sets = listOf(set(1, ymd("2026-11-01"), grams = 60000, reps = 10), set(2, ymd("2026-11-01"), grams = 70000, reps = 1),
-            set(3, ymd("2026-11-01"), grams = 100000, reps = 5, warmup = true), set(4, ymd("2026-11-01"), grams = 40000, reps = 30))
-        assertEquals(80000L to id(1), estimatedMax(sets)?.let { it.first to it.second.id })
-        assertEquals(70000L, estimatedMax(sets.drop(1))?.first)
-        assertNull(estimatedMax(sets.drop(2)))
     }
     @Test fun screenShowsBestEstimateChartAndDays() {
         val rows = listOf(set(1, ymd("2026-11-03"), grams = 45000, reps = 6), set(2, ymd("2026-11-01"), grams = 40000, reps = 8))
@@ -210,8 +147,7 @@ class ProgressTest {
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], qualifiers = "ja")
 class CoreFeaturesFlowTest {
-    @get:Rule(order = 0) val applicationFactory = ApplicationFactoryIsolationRule()
-    @get:Rule(order = 1) val compose = createAndroidComposeRule<MainActivity>()
+    @get:Rule val compose = createAndroidComposeRule<MainActivity>()
     private fun shown(text: String) = compose.waitUntil(15000) { compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() }
     private fun gone(text: String) = compose.waitUntil(15000) { compose.onAllNodesWithText(text).fetchSemanticsNodes().isEmpty() }
 

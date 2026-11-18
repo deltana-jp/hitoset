@@ -83,7 +83,7 @@ import androidx.compose.ui.unit.dp
         }
     }, confirmButton = { TextButton(onClick = {
         try {
-            val e = Rules.exercise(Exercise(id, name.trim(), kind, group))
+            val e = Rules.customExercise(Exercise(id, name.trim(), kind, group))
             need(!catalog.values.nameTaken(e.name, id), R.string.err_exercise_name_taken)
             error = null; onSave(e)
         } catch (e: RuntimeException) { error = e.inputText().resolve(resources) }

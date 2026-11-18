@@ -31,11 +31,11 @@ import kotlin.math.abs
 
 // What one day of an exercise is measured by. Warm-up sets never count toward it.
 enum class Metric(@param:StringRes val label: Int) {
-    WEIGHT(R.string.metric_weight), REPS(R.string.metric_reps), LONGEST(R.string.metric_longest), TOTAL(R.string.metric_total)
+    MAX_WEIGHT(R.string.metric_max_weight), MAX_REPS(R.string.metric_max_reps), LONGEST_DURATION(R.string.metric_longest_duration), TOTAL_DURATION(R.string.metric_total_duration)
 }
 fun Metric.text(value: Long): UiText = when (this) {
-    Metric.WEIGHT -> text(R.string.weight_kg, kgText(value))
-    Metric.REPS -> text(R.string.reps_count, value.toInt())
+    Metric.MAX_WEIGHT -> text(R.string.weight_kg, kgText(value))
+    Metric.MAX_REPS -> text(R.string.reps_count, value.toInt())
     else -> durationText(value)
 }
 // value is null on a day with nothing to measure, e.g. only warm-ups or no weight entered.
@@ -50,25 +50,25 @@ fun progress(rows: List<SetRecord>, ex: Exercise): Progress {
     val sets = rows.filter { it.exerciseId == ex.id }
     // The exercise's kind decides, not single sets: one weighted set must not hide every bodyweight day.
     val metric = when (ex.kind) {
-        Kind.TIME -> Metric.LONGEST
-        Kind.CARDIO -> Metric.TOTAL
-        Kind.WEIGHT -> Metric.WEIGHT
-        Kind.BODYWEIGHT -> Metric.REPS
+        Kind.TIME -> Metric.LONGEST_DURATION
+        Kind.CARDIO -> Metric.TOTAL_DURATION
+        Kind.WEIGHT -> Metric.MAX_WEIGHT
+        Kind.BODYWEIGHT -> Metric.MAX_REPS
     }
     return Progress(metric, sets.groupBy { it.date }.toSortedMap().map { (date, list) ->
         val work = list.filter { !it.warmup }
         DayStat(date, list, when (metric) {
-            Metric.WEIGHT -> work.mapNotNull { it.weightGrams }.maxOrNull()
-            Metric.REPS -> work.mapNotNull { it.reps?.toLong() }.maxOrNull()
-            Metric.LONGEST -> work.mapNotNull { it.seconds?.toLong() }.maxOrNull()
-            Metric.TOTAL -> work.mapNotNull { it.seconds?.toLong() }.takeIf { it.isNotEmpty() }?.sum()
+            Metric.MAX_WEIGHT -> work.mapNotNull { it.weightGrams }.maxOrNull()
+            Metric.MAX_REPS -> work.mapNotNull { it.reps?.toLong() }.maxOrNull()
+            Metric.LONGEST_DURATION -> work.mapNotNull { it.seconds?.toLong() }.maxOrNull()
+            Metric.TOTAL_DURATION -> work.mapNotNull { it.seconds?.toLong() }.takeIf { it.isNotEmpty() }?.sum()
         })
     })
 }
 // Epley estimate in grams, with the set it comes from. Limited to 12 reps, beyond which the formula overstates;
-// a single is the lift itself. Only meaningful where the entered weight is the whole load, i.e. Metric.WEIGHT:
+// a single is the lift itself. Only meaningful where the entered weight is the whole load, i.e. Metric.MAX_WEIGHT:
 // added weight on a bodyweight exercise leaves out the body.
-fun estimatedMax(sets: List<SetRecord>): Pair<Long, SetRecord>? =
+fun estimateOneRepMax(sets: List<SetRecord>): Pair<Long, SetRecord>? =
     sets.filter { !it.warmup && it.weightGrams != null && (it.reps ?: 0) in 1..12 }
         .map { (if (it.reps == 1) it.weightGrams!! else it.weightGrams!! * (30 + it.reps!!) / 30) to it }
         .maxByOrNull { it.first }
@@ -87,7 +87,7 @@ fun estimatedMax(sets: List<SetRecord>): Pair<Long, SetRecord>? =
                             Text(stringResource(R.string.best_title, stringResource(p.metric.label)), style = MaterialTheme.typography.labelLarge)
                             Text(p.metric.text(best.value!!).str(), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
                             Text(best.date.toString(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            if (p.metric == Metric.WEIGHT) estimatedMax(p.days.flatMap { it.sets })?.let { (grams, set) ->
+                            if (p.metric == Metric.MAX_WEIGHT) estimateOneRepMax(p.days.flatMap { it.sets })?.let { (grams, set) ->
                                 // Rounded down to 0.1 kg: an estimate should not look exact.
                                 Text(stringResource(R.string.estimated_max, kgText(grams / 100 * 100), set.date.toString(), kgText(set.weightGrams!!), set.reps ?: 0),
                                     style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 4.dp))

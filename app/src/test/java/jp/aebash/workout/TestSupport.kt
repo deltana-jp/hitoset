@@ -12,7 +12,7 @@ import androidx.compose.ui.test.performClick
 
 // Shorthand for the many tests that concern sets only; production code always handles exercises too.
 fun decodeSets(text: String): List<SetRecord> = Backup.decode(text).sets
-fun Backup.encode(sets: List<SetRecord>): String = encode(sets, emptyList())
+fun Backup.encode(sets: List<SetRecord>): String = encode(BackupData(sets, emptyList()))
 suspend fun Records.restore(sets: List<SetRecord>): Int = restore(BackupData(sets, emptyList()))
 // A date written the ISO way.
 fun ymd(text: String): LocalDate = LocalDate.parse(text)

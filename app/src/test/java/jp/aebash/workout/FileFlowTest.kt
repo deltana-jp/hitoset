@@ -16,39 +16,38 @@ import java.io.File
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class FileFlowTest {
-    @get:Rule(order = 0) val applicationFactory = ApplicationFactoryIsolationRule()
-    @get:Rule(order = 1) val compose = createAndroidComposeRule<MainActivity>()
+    @get:Rule val compose = createAndroidComposeRule<MainActivity>()
     @Test fun resolverExportPreviewCancelRestoreAndInvalidFile() {
         lateinit var vm: WorkoutViewModel
         compose.runOnIdle { vm = ViewModelProvider(compose.activity)[WorkoutViewModel::class.java] }
         compose.waitUntil(15000) { compose.onAllNodes(isRoot()).fetchSemanticsNodes(); vm.ready }
         val row = SetRecord("00000000-0000-0000-0000-000000000001", ymd("2026-10-06"), "bench-press", 22500, 8, null, true, true)
         compose.runOnIdle { vm.save(row, false) {} }
-        compose.waitUntil(15000) { compose.onAllNodes(isRoot()).fetchSemanticsNodes(); !vm.busy }
+        compose.waitUntil(15000) { compose.onAllNodes(isRoot()).fetchSemanticsNodes(); !vm.isBackupRunning }
         assertNull(vm.error)
         compose.waitUntil(15000) { compose.onAllNodes(isRoot()).fetchSemanticsNodes(); vm.rows.size == 1 }
         val file = File(compose.activity.cacheDir, "review-backup.json")
         val uri = Uri.fromFile(file)
         compose.runOnIdle { vm.export(uri) }
-        compose.waitUntil(15000) { compose.onAllNodes(isRoot()).fetchSemanticsNodes(); !vm.busy }
+        compose.waitUntil(15000) { compose.onAllNodes(isRoot()).fetchSemanticsNodes(); !vm.isBackupRunning }
         assertNull(vm.error)
         assertEquals(listOf(row), decodeSets(file.readText()))
         compose.runOnIdle { vm.delete(row) {} }
-        compose.waitUntil(15000) { compose.onAllNodes(isRoot()).fetchSemanticsNodes(); !vm.busy && vm.rows.isEmpty() }
+        compose.waitUntil(15000) { compose.onAllNodes(isRoot()).fetchSemanticsNodes(); !vm.isBackupRunning && vm.rows.isEmpty() }
         compose.runOnIdle { vm.previewImport(uri) }
-        compose.waitUntil(15000) { compose.onAllNodes(isRoot()).fetchSemanticsNodes(); !vm.busy && vm.pendingImport != null }
+        compose.waitUntil(15000) { compose.onAllNodes(isRoot()).fetchSemanticsNodes(); !vm.isBackupRunning && vm.pendingImport != null }
         compose.runOnIdle { vm.cancelImport() }
         assertNull(vm.pendingImport); assertTrue(vm.rows.isEmpty())
         compose.runOnIdle { vm.previewImport(uri) }
-        compose.waitUntil(15000) { compose.onAllNodes(isRoot()).fetchSemanticsNodes(); !vm.busy && vm.pendingImport != null }
+        compose.waitUntil(15000) { compose.onAllNodes(isRoot()).fetchSemanticsNodes(); !vm.isBackupRunning && vm.pendingImport != null }
         compose.runOnIdle { vm.restore() }
-        compose.waitUntil(15000) { compose.onAllNodes(isRoot()).fetchSemanticsNodes(); !vm.busy }
+        compose.waitUntil(15000) { compose.onAllNodes(isRoot()).fetchSemanticsNodes(); !vm.isBackupRunning }
         assertNull(vm.error)
         compose.waitUntil(15000) { compose.onAllNodes(isRoot()).fetchSemanticsNodes(); vm.rows.size == 1 }
         assertEquals(listOf(row), vm.rows)
         file.writeText("{broken")
         compose.runOnIdle { vm.previewImport(uri) }
-        compose.waitUntil(15000) { compose.onAllNodes(isRoot()).fetchSemanticsNodes(); !vm.busy && vm.error != null }
+        compose.waitUntil(15000) { compose.onAllNodes(isRoot()).fetchSemanticsNodes(); !vm.isBackupRunning && vm.error != null }
         assertNull(vm.pendingImport); assertEquals(listOf(row), vm.rows)
         file.delete()
     }

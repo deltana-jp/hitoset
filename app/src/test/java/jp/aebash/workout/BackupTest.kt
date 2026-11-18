@@ -1,0 +1,109 @@
+package jp.aebash.workout
+
+import org.junit.Assert.*
+import org.junit.Test
+
+/** The backup file and what it may hold. Expected values are written by hand, not produced by the encoder. */
+class BackupTest {
+    private val day = ymd("2026-10-06")
+    private fun id(n: Int) = "00000000-0000-0000-0000-${n.toString().padStart(12, '0')}"
+    private val pullUp = Exercise("custom-" + id(900), "懸垂", Kind.BODYWEIGHT, ExerciseGroup.BACK)
+    private val pullUpJson = """{"id":"${pullUp.id}","name":"懸垂","kind":"BODYWEIGHT","group":"BACK"}"""
+    private fun rejects(text: String) { assertThrows(Exception::class.java) { Backup.decode(text) } }
+
+    private val fixture = """
+        {"format":"hitoset","version":1,"exercises":[],"sets":[
+          {"id":"00000000-0000-0000-0000-000000000001","date":"2026-10-06","exerciseId":"bench-press","weightGrams":22500,"reps":8,"seconds":null,"perSide":true,"warmup":true},
+          {"id":"00000000-0000-0000-0000-000000000002","date":"2026-10-06","exerciseId":"bodyweight-squat","weightGrams":null,"reps":12,"seconds":null,"perSide":false,"warmup":false},
+          {"id":"00000000-0000-0000-0000-000000000003","date":"2026-10-06","exerciseId":"plank","weightGrams":null,"reps":null,"seconds":45,"perSide":false,"warmup":true},
+          {"id":"00000000-0000-0000-0000-000000000004","date":"2026-10-06","exerciseId":"treadmill","weightGrams":null,"reps":null,"seconds":600,"perSide":false,"warmup":false},
+          {"id":"00000000-0000-0000-0000-000000000005","date":"2026-10-06","exerciseId":"push-up","weightGrams":10000,"reps":10,"seconds":null,"perSide":false,"warmup":false}
+        ]}
+    """.trimIndent()
+
+    private fun expected() = listOf(
+        SetRecord(id(1), day, "bench-press", 22500, 8, null, true, true),
+        SetRecord(id(2), day, "bodyweight-squat", null, 12, null, false, false),
+        SetRecord(id(3), day, "plank", null, null, 45, false, true),
+        SetRecord(id(4), day, "treadmill", null, null, 600, false, false),
+        SetRecord(id(5), day, "push-up", 10000, 10, null, false, false)
+    )
+
+    @Test fun theFileReadsEveryFieldForAllFourKinds() {
+        assertEquals(expected(), decodeSets(fixture))
+        assertEquals(expected(), decodeSets(Backup.encode(expected())))
+        // Whitespace after the document is not content.
+        assertEquals(expected(), decodeSets(fixture + " \n\t"))
+    }
+    @Test fun addedExercisesTravelWithTheFile() {
+        val data = BackupData(listOf(SetRecord(id(1), day, pullUp.id, null, 8, null, false, false)), listOf(pullUp))
+        val decoded = Backup.decode(Backup.encode(data))
+        assertEquals(data.sets, decoded.sets)
+        assertEquals(data.customExercises, decoded.customExercises)
+        assertEquals(listOf(pullUp), Backup.decode("""{"format":"hitoset","version":1,"exercises":[$pullUpJson],"sets":[]}""").customExercises)
+    }
+    @Test fun malformedFilesAreRejected() {
+        listOf(
+            "{bad json",
+            fixture + " garbage",
+            fixture + " {}",
+            """{"format":"hitoset","version":1,"sets":[]}""",
+            """{"format":"other","version":1,"exercises":[],"sets":[]}""",
+            // Missing fields.
+            fixture.replace("\"weightGrams\":22500,", ""),
+            fixture.replace("\"seconds\":null,", ""),
+            fixture.replace(",\"warmup\":true", ""),
+            fixture.replace("\"date\":\"2026-10-06\",", ""),
+            // A key the format does not have.
+            fixture.replace("\"reps\":8,", "\"reps\":8,\"position\":0,"),
+            // Wrong types.
+            fixture.replace("\"warmup\":true", "\"warmup\":1"),
+            fixture.replace("\"weightGrams\":22500", "\"weightGrams\":22500.5"),
+            fixture.replace("\"exerciseId\":\"treadmill\"", "\"exerciseId\":42"),
+            """{"format":"hitoset","version":1,"exercises":[${pullUpJson.replace("BODYWEIGHT", "x")}],"sets":[]}""",
+            """{"format":"hitoset","version":1,"exercises":[${pullUpJson.replace("BACK", "Back")}],"sets":[]}""",
+            """{"format":"hitoset","version":1,"exercises":[${pullUpJson.replace("\"懸垂\"", "1")}],"sets":[]}"""
+        ).forEach(::rejects)
+    }
+    @Test fun unsupportedVersionsAreRejected() {
+        rejects("""{"format":"hitoset","version":2,"exercises":[],"sets":[]}""")
+        rejects("""{"format":"hitoset","version":0,"exercises":[],"sets":[]}""")
+    }
+    @Test fun valuesOutsideWhatTheKindAllowsAreRejected() {
+        listOf(
+            fixture.replace("\"seconds\":45", "\"seconds\":0"),
+            fixture.replace("\"seconds\":600", "\"seconds\":86401"),
+            fixture.replace("\"reps\":8", "\"reps\":10001"),
+            fixture.replace("\"weightGrams\":22500", "\"weightGrams\":0"),
+            fixture.replace("\"weightGrams\":22500", "\"weightGrams\":2000001"),
+            fixture.replace("\"date\":\"2026-10-06\"", "\"date\":\"2026-02-29\""),
+            fixture.replace("\"reps\":null,\"seconds\":45", "\"reps\":8,\"seconds\":45"),
+            // The kind decides what a weight means: a weight exercise needs one, time and cardio take none,
+            // and a cardio minute is never a warm-up.
+            fixture.replace("\"weightGrams\":22500", "\"weightGrams\":null"),
+            fixture.replace("\"plank\",\"weightGrams\":null", "\"plank\",\"weightGrams\":1000"),
+            fixture.replace("\"seconds\":600,\"perSide\":false,\"warmup\":false", "\"seconds\":600,\"perSide\":false,\"warmup\":true")
+        ).forEach(::rejects)
+    }
+    @Test fun setsAndExercisesAreCheckedAgainstEachOther() {
+        fun file(exercises: String, exerciseId: String) = """{"format":"hitoset","version":1,"exercises":[$exercises],"sets":[{"id":"${id(1)}","date":"2026-11-01","exerciseId":"$exerciseId","weightGrams":null,"reps":8,"seconds":null,"perSide":false,"warmup":false}]}"""
+        assertEquals(pullUp.id, decodeSets(file(pullUpJson, pullUp.id)).single().exerciseId)
+        assertEquals("push-up", decodeSets(file("", "push-up")).single().exerciseId)
+        rejects(file("", pullUp.id))
+        rejects(fixture.replace("treadmill", "not-a-known-exercise"))
+        // An added exercise may not take a built-in name, nor appear twice.
+        rejects(file(pullUpJson.replace("懸垂", "ベンチプレス"), pullUp.id))
+        rejects(file("$pullUpJson,$pullUpJson", pullUp.id))
+        // Nor may two sets share an id.
+        rejects(fixture.replace(id(2), id(1)))
+    }
+    // A backup made in code is checked as one read from a file is, so restore never needs to check again.
+    @Test fun backupDataIsCheckedWhereverItIsMade() {
+        assertThrows(Exception::class.java) { BackupData(listOf(expected()[0].copy(reps = 0)), emptyList()) }
+        assertThrows(Exception::class.java) { BackupData(listOf(expected()[0], expected()[0]), emptyList()) }
+        assertThrows(Exception::class.java) { BackupData(emptyList(), listOf(pullUp.copy(id = "bench-press"))) }
+    }
+    @Test fun oversizedFileIsRefusedBeforeItIsRead() {
+        assertThrows(Exception::class.java) { Backup.read(ByteArray(Backup.MAX_BYTES + 1).inputStream()) }
+    }
+}

@@ -16,6 +16,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
 import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlinx.coroutines.delay
 import java.time.Instant
@@ -26,7 +27,7 @@ import java.util.UUID
 // A past day opened from the history; editing is its edit mode.
 data class OpenDay(val date: LocalDate, val editing: Boolean) : java.io.Serializable
 // The set being entered: a new one, or an existing one being corrected when editing (then id is that set's).
-data class SetDraft(val id: String, val date: LocalDate, val exerciseId: String, val editing: Boolean) : java.io.Serializable
+data class SetEditorTarget(val id: String, val date: LocalDate, val exerciseId: String, val editing: Boolean) : java.io.Serializable
 // The exercise being added or renamed; name is what the name field starts from.
 data class ExerciseDraft(val id: String, val name: String) : java.io.Serializable
 
@@ -34,7 +35,8 @@ data class ExerciseDraft(val id: String, val name: String) : java.io.Serializabl
  * Record today or browse history by date and exercise. Past days change only in edit mode.
  * Settings sit behind the header.
  */
-@Composable fun WorkoutApp(vm: WorkoutViewModel = viewModel(), now: () -> Instant = { Instant.now() }) {
+// The view model takes the Application of the activity it serves, not one a shared default factory keeps.
+@Composable fun WorkoutApp(vm: WorkoutViewModel = viewModel { WorkoutViewModel(this[APPLICATION_KEY]!!) }, now: () -> Instant = { Instant.now() }) {
     // Resolve the current device zone on each poll; an open draft keeps the date it was started on.
     fun localToday() = now().atZone(ZoneId.systemDefault()).toLocalDate()
     var tab by rememberSaveable { mutableIntStateOf(0) }
@@ -49,7 +51,7 @@ data class ExerciseDraft(val id: String, val name: String) : java.io.Serializabl
     var pickerDate by rememberSaveable { mutableStateOf<LocalDate?>(null) }
     var progressId by rememberSaveable { mutableStateOf<String?>(null) }
     var exerciseDraft by rememberSaveable { mutableStateOf<ExerciseDraft?>(null) }
-    var setDraft by rememberSaveable { mutableStateOf<SetDraft?>(null) }
+    var setTarget by rememberSaveable { mutableStateOf<SetEditorTarget?>(null) }
     val snack = remember { SnackbarHostState() }
     val resources = LocalContext.current.resources
     LaunchedEffect(vm.notice) { vm.notice?.let { snack.showSnackbar(it.resolve(resources)); vm.clearNotice() } }
@@ -57,8 +59,8 @@ data class ExerciseDraft(val id: String, val name: String) : java.io.Serializabl
     val restore = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { it?.let(vm::previewImport) }
     // A day without records opens ready for input; one with records opens for reading like any other.
     val pickDay = rememberDatePicker(today) { picked -> openDay = OpenDay(picked, editing = vm.rows.none { it.date == picked }) }
-    fun addSet(exerciseId: String, date: LocalDate) { setDraft = SetDraft(UUID.randomUUID().toString(), date, exerciseId, editing = false) }
-    fun openEditor(s: SetRecord) { setDraft = SetDraft(s.id, s.date, s.exerciseId, editing = true) }
+    fun addSet(exerciseId: String, date: LocalDate) { setTarget = SetEditorTarget(UUID.randomUUID().toString(), date, exerciseId, editing = false) }
+    fun openEditor(s: SetRecord) { setTarget = SetEditorTarget(s.id, s.date, s.exerciseId, editing = true) }
     val detail = openDay.takeIf { tab == 1 && !settings }
     // The day new exercises go to from the bottom button: today, or the past day being edited.
     val inputDay = when { settings -> null; tab == 0 -> today; detail?.editing == true -> detail.date; else -> null }
@@ -87,9 +89,9 @@ data class ExerciseDraft(val id: String, val name: String) : java.io.Serializabl
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding).widthIn(max = 640.dp).padding(horizontal = 20.dp).padding(top = 12.dp)) {
             if (!vm.ready) { LinearProgressIndicator(Modifier.fillMaxWidth()); Text(stringResource(R.string.loading_records)) }
-            if (vm.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+            if (vm.isBackupRunning) LinearProgressIndicator(Modifier.fillMaxWidth())
             when {
-                settings -> SettingsScreen(vm.rows.size, vm.ready && !vm.busy, onBack = { settings = false }, onExport = { export.launch("hitoset-$today.json") },
+                settings -> SettingsScreen(vm.rows.size, vm.ready && !vm.isBackupRunning, onBack = { settings = false }, onExport = { export.launch("hitoset-$today.json") },
                     onRestore = { restore.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) })
                 tab == 0 -> DayContent(vm.rows, vm.catalog, today, editable = true, suggestRecent = true, empty = stringResource(R.string.empty_today),
                     onAdd = { addSet(it, today) }, onDuplicate = { vm.duplicate(it, today) }, onEdit = ::openEditor, onDelete = { vm.delete(it) {} },
@@ -140,17 +142,17 @@ data class ExerciseDraft(val id: String, val name: String) : java.io.Serializabl
     }
     // A draft or an open screen restored with the activity waits for the exercises to load.
     progressId?.let(vm.catalog::get)?.let { ProgressScreen(it, vm.rows) { progressId = null } }
-    setDraft?.let { draft ->
+    setTarget?.let { draft ->
         val existing = if (draft.editing) vm.rows.find { it.id == draft.id } else null
         // Editing waits for Room after recreation; never turn a missing edit into a new record.
         if (vm.ready) vm.catalog[draft.exerciseId]?.let { ex -> SetEditor(draft.id, draft.date, ex, existing, draft.editing,
-            onClose = { setDraft = null },
-            onSave = { vm.save(it, draft.editing) { setDraft = null } },
+            onClose = { setTarget = null },
+            onSave = { vm.save(it, draft.editing) { setTarget = null } },
             template = if (draft.editing) null else lastSet(vm.rows, draft.exerciseId, draft.date)) }
     }
     vm.pendingImport?.let { data -> AlertDialog(onDismissRequest = vm::cancelImport, title = { Text(pluralStringResource(R.plurals.restore_title, data.sets.size, data.sets.size)) },
-        text = { Text((if (data.exercises.isEmpty()) "" else pluralStringResource(R.plurals.restore_includes_exercises, data.exercises.size, data.exercises.size)) + stringResource(R.string.restore_body)) },
-        confirmButton = { TextButton(onClick = vm::restore, enabled = !vm.busy) { Text(stringResource(R.string.restore_confirm)) } },
-        dismissButton = { TextButton(onClick = vm::cancelImport, enabled = !vm.busy) { Text(stringResource(R.string.cancel)) } }) }
+        text = { Text((if (data.customExercises.isEmpty()) "" else pluralStringResource(R.plurals.restore_includes_exercises, data.customExercises.size, data.customExercises.size)) + stringResource(R.string.restore_body)) },
+        confirmButton = { TextButton(onClick = vm::restore, enabled = !vm.isBackupRunning) { Text(stringResource(R.string.restore_confirm)) } },
+        dismissButton = { TextButton(onClick = vm::cancelImport, enabled = !vm.isBackupRunning) { Text(stringResource(R.string.cancel)) } }) }
     vm.error?.let { message -> AlertDialog(onDismissRequest = vm::clearError, title = { Text(stringResource(R.string.error_title)) }, text = { Text(message.str()) }, confirmButton = { TextButton(onClick = vm::clearError) { Text(stringResource(R.string.close)) } }) }
 }

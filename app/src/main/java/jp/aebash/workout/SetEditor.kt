@@ -1,5 +1,6 @@
 package jp.aebash.workout
 
+import java.math.BigDecimal
 import android.app.DatePickerDialog
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
@@ -63,28 +64,28 @@ import java.time.LocalDate
                     else Text(stringResource(R.string.editor_date_fixed, date.toString()), color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 12.dp))
                     // The kind says what the weight is: the load, which a weight exercise needs, or an optional
                     // added load on a bodyweight one, which comes after the reps it qualifies.
-                    val repsInput = @Composable { NumberInput(stringResource(if (side) R.string.reps_per_side_label else R.string.reps_label), reps, { reps = it }, 1, false, error.takeIf { errorField == SetField.REPS }) }
+                    val repsInput = @Composable { NumberInput(stringResource(if (side) R.string.reps_per_side_label else R.string.reps_label), reps, { reps = it }, BigDecimal.ONE, false, error.takeIf { errorField == SetField.REPS }) }
                     when (ex.kind) {
                         Kind.WEIGHT -> {
-                            NumberInput(stringResource(R.string.weight_label), weight, { weight = it }, 2, true, error.takeIf { errorField == SetField.WEIGHT })
+                            NumberInput(stringResource(R.string.weight_label), weight, { weight = it }, BigDecimal("2.5"), true, error.takeIf { errorField == SetField.WEIGHT })
                             repsInput()
                         }
                         Kind.BODYWEIGHT -> {
                             repsInput()
                             // Stepping down to nothing added is plain bodyweight, not a zero load. Typed text is left as
                             // typed, so "0.5" can be entered through its leading zero.
-                            NumberInput(stringResource(R.string.added_weight_label), weight, { weight = it }, 2, true, error.takeIf { errorField == SetField.WEIGHT }, zeroIsEmpty = true)
+                            NumberInput(stringResource(R.string.added_weight_label), weight, { weight = it }, BigDecimal("2.5"), true, error.takeIf { errorField == SetField.WEIGHT }, zeroIsEmpty = true)
                         }
                         Kind.TIME -> {
-                            NumberInput(stringResource(R.string.seconds_label), seconds, { seconds = it }, 30, false, error.takeIf { errorField == SetField.SECONDS })
+                            NumberInput(stringResource(R.string.seconds_label), seconds, { seconds = it }, BigDecimal(30), false, error.takeIf { errorField == SetField.SECONDS })
                             Text(seconds.toIntOrNull()?.let { stringResource(R.string.seconds_hint_current, it / 60, it % 60) } ?: stringResource(R.string.seconds_hint), style = MaterialTheme.typography.bodySmall)
                         }
                         Kind.CARDIO -> {
-                            NumberInput(stringResource(R.string.minutes_label), minutes, { minutes = it }, 1, false, error.takeIf { errorField == SetField.MINUTES })
-                            NumberInput(stringResource(R.string.seconds_label), cardioSeconds, { cardioSeconds = it }, 1, false, error.takeIf { errorField == SetField.CARDIO_SECONDS })
+                            NumberInput(stringResource(R.string.minutes_label), minutes, { minutes = it }, BigDecimal.ONE, false, error.takeIf { errorField == SetField.MINUTES })
+                            NumberInput(stringResource(R.string.seconds_label), cardioSeconds, { cardioSeconds = it }, BigDecimal.ONE, false, error.takeIf { errorField == SetField.CARDIO_SECONDS })
                         }
                     }
-                    // Both flags sit on one line so neither scrolls out of sight below the inputs.
+                    // The flags follow the inputs, side by side when the line is wide enough.
                     if (ex.kind.allowsPerSide || ex.kind.allowsWarmup) FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                         if (ex.kind.allowsPerSide) LabeledCheckbox(stringResource(R.string.per_side), side) { side = it }
                         if (ex.kind.allowsWarmup) LabeledCheckbox(stringResource(R.string.warmup), warmup) { warmup = it }
@@ -104,8 +105,9 @@ import java.time.LocalDate
     }
 
 }
+// increment is what each button adds or takes away; decimal offers a keyboard with a decimal point.
 // zeroIsEmpty: a step down to zero leaves the field empty, for an optional value where nothing differs from zero.
-@Composable fun NumberInput(label: String, value: String, update: (String) -> Unit, step: Int, decimal: Boolean, error: String? = null, zeroIsEmpty: Boolean = false) {
+@Composable fun NumberInput(label: String, value: String, update: (String) -> Unit, increment: BigDecimal, decimal: Boolean, error: String? = null, zeroIsEmpty: Boolean = false) {
     val focus = remember { FocusRequester() }
     val bring = remember { BringIntoViewRequester() }
     LaunchedEffect(error) { if (error != null) { focus.requestFocus(); bring.bringIntoView() } }
@@ -115,14 +117,13 @@ import java.time.LocalDate
             isError = error != null, supportingText = error?.let { { Text(it) } },
             modifier = Modifier.fillMaxWidth().focusRequester(focus), textStyle = MaterialTheme.typography.headlineMedium)
         Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            val amount = if (decimal) java.math.BigDecimal("2.5") else step.toBigDecimal()
             listOf(-1, 1).forEach { sign ->
-                val description = stringResource(if (sign < 0) R.string.decrease_value else R.string.increase_value, label, amount.toPlainString())
+                val description = stringResource(if (sign < 0) R.string.decrease_value else R.string.increase_value, label, increment.toPlainString())
                 OutlinedButton(onClick = {
-                    val current = value.toBigDecimalOrNull() ?: java.math.BigDecimal.ZERO
-                    val next = current.add(amount.multiply(sign.toBigDecimal())).max(java.math.BigDecimal.ZERO)
+                    val current = value.toBigDecimalOrNull() ?: BigDecimal.ZERO
+                    val next = current.add(increment.multiply(sign.toBigDecimal())).max(BigDecimal.ZERO)
                     update(if (zeroIsEmpty && next.signum() == 0) "" else next.stripTrailingZeros().toPlainString())
-                }, modifier = Modifier.weight(1f).heightIn(min = 52.dp).semantics { contentDescription = description }) { Text("${if (sign < 0) "−" else "+"} $amount") }
+                }, modifier = Modifier.weight(1f).heightIn(min = 52.dp).semantics { contentDescription = description }) { Text("${if (sign < 0) "−" else "+"} ${increment.toPlainString()}") }
             }
         }
     }

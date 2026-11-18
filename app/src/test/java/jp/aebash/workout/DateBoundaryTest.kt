@@ -17,8 +17,7 @@ import java.util.TimeZone
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], qualifiers = "ja")
 class DateBoundaryTest {
-    @get:Rule(order = 0) val applicationFactory = ApplicationFactoryIsolationRule()
-    @get:Rule(order = 1) val compose = createAndroidComposeRule<MainActivity>()
+    @get:Rule val compose = createAndroidComposeRule<MainActivity>()
     private lateinit var originalZone: TimeZone
     private lateinit var vm: WorkoutViewModel
     private var instant = Instant.parse("2026-10-06T23:59:59Z")
@@ -45,7 +44,7 @@ class DateBoundaryTest {
     }
     private fun save() {
         compose.onNodeWithText("保存する").performClick()
-        await { !vm.busy && vm.error == null && compose.onAllNodesWithText("保存する").fetchSemanticsNodes().isEmpty() }
+        await { vm.error == null && compose.onAllNodesWithText("保存する").fetchSemanticsNodes().isEmpty() }
     }
 
     @Test fun midnightUpdatesTodayButOpenDraftKeepsOriginalDate() {

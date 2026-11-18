@@ -117,7 +117,8 @@ object DateSerializer : KSerializer<LocalDate> {
 
 object Rules {
     fun date(value: String): LocalDate = runCatching { LocalDate.parse(value) }.getOrNull() ?: fail(R.string.err_date_required)
-    fun grams(value: String): Long {
+    // Kilograms as typed, to exact grams.
+    fun gramsFromKg(value: String): Long {
         need(value.isNotBlank(), R.string.err_weight_required)
         need(Regex("[0-9]+(?:\\.[0-9]{1,3})?").matches(value.trim()), R.string.err_weight_format)
         val result = BigDecimal(value.trim()).movePointRight(3).longValueExact()
@@ -129,7 +130,8 @@ object Rules {
         need(number != null && number in 1..max, R.string.err_int_range, text(label), max)
         return number
     }
-    fun exercise(e: Exercise): Exercise {
+    // Only an added exercise is ever checked: the built-in ones come with the app.
+    fun customExercise(e: Exercise): Exercise {
         need(e.custom, R.string.err_exercise_id)
         need(e.en == null && e.name == e.name.trim() && e.name.length in 1..40 && e.name.none { it.isISOControl() }, R.string.err_exercise_name)
         return e

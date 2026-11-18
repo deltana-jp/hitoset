@@ -142,10 +142,10 @@
     <string name="progress_title">種目の推移</string>
     <string name="no_records_yet">まだ記録がありません。</string>
     <string name="best_title">自己ベスト（%1$s）</string>
-    <string name="metric_weight">最大重量</string>
-    <string name="metric_reps">最大回数</string>
-    <string name="metric_longest">最長時間</string>
-    <string name="metric_total">合計時間</string>
+    <string name="metric_max_weight">最大重量</string>
+    <string name="metric_max_reps">最大回数</string>
+    <string name="metric_longest_duration">最長時間</string>
+    <string name="metric_total_duration">合計時間</string>
     <string name="reps_count">%1$d 回</string>
     <string name="estimated_max">推定1RM 約 %1$s kg（%2$s の %3$s kg × %4$d 回から）</string>
     <string name="chart_needs_two_days">2日分の記録がたまると、ここに推移のグラフが出ます。</string>

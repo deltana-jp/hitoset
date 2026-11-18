@@ -6,10 +6,11 @@ import android.app.Application
 import android.os.SystemClock
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.test.core.app.ApplicationProvider
 import org.junit.After
 import org.junit.Before
-import org.junit.Rule
 import org.junit.Test
 import org.junit.Assert.*
 import org.junit.runner.RunWith
@@ -29,7 +30,6 @@ import java.util.TimeZone
 @Config(sdk = [26, 35])
 @LooperMode(LooperMode.Mode.PAUSED)
 class DuplicateBoundaryTest {
-    @get:Rule val applicationFactory = ApplicationFactoryIsolationRule()
     private lateinit var store: ViewModelStore
     private lateinit var vm: WorkoutViewModel
     private lateinit var originalZone: TimeZone
@@ -43,7 +43,7 @@ class DuplicateBoundaryTest {
         originalZone = TimeZone.getDefault()
         val app = ApplicationProvider.getApplicationContext<Application>()
         store = ViewModelStore()
-        vm = ViewModelProvider(store, ViewModelProvider.AndroidViewModelFactory.getInstance(app))[WorkoutViewModel::class.java]
+        vm = ViewModelProvider(store, viewModelFactory { initializer { WorkoutViewModel(app) } })[WorkoutViewModel::class.java]
         awaitSettled { vm.ready }
         assertTrue("Each test must start with its own empty Room database", vm.rows.isEmpty())
         vm.save(source, false) {}
@@ -63,11 +63,11 @@ class DuplicateBoundaryTest {
             if (condition()) return
             Thread.sleep(5) // Host wait, not Android SystemClock.sleep.
         }
-        fail("Room/ViewModel did not settle: ready=${vm.ready}, busy=${vm.busy}, rows=${vm.rows.size}, error=${vm.error}")
+        fail("Room/ViewModel did not settle: ready=${vm.ready}, rows=${vm.rows.size}, error=${vm.error}")
     }
 
     private fun awaitRows(count: Int) {
-        awaitSettled { !vm.busy && vm.rows.size == count }
+        awaitSettled { vm.rows.size == count }
         assertNull(vm.error)
         assertEquals(count, vm.rows.map { it.id }.distinct().size)
         vm.rows.forEach { row ->

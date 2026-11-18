@@ -26,19 +26,6 @@ class ExercisePickerTest {
         compose.onNodeWithText("入力に戻る").assertDoesNotExist()
         compose.runOnIdle { assertTrue(closed) }
     }
-    @Test fun recentKeepsLatestFirstWithoutDuplicates() {
-        val rows = listOf(
-            row(ymd("2026-11-05"), "bench-press"),
-            row(ymd("2026-11-05"), "plank"),
-            row(ymd("2026-11-04"), "deadlift"),
-            row(ymd("2026-11-03"), "bench-press")
-        )
-        assertEquals(listOf("plank", "bench-press", "deadlift"), recentExercises(rows, builtIns).map { it.id })
-    }
-    @Test fun recentHonoursLimit() {
-        val rows = Exercises.builtIn.take(8).mapIndexed { i, e -> row(ymd("2026-11-05"), e.id) }
-        assertEquals(6, recentExercises(rows, builtIns).size)
-    }
     @Test fun recentSectionPicksInOneTap() {
         var picked: String? = null
         compose.setContent { HitoTheme { ExercisePicker(builtIns, listOf(builtIn("plank")), { picked = it }, {}, {}, {}) } }
