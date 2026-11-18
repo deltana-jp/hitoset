@@ -39,7 +39,7 @@ class LocalizationTest {
         assertEquals("1 set", plural(R.plurals.count_sets, 1).resolve(en))
         assertEquals("2 sets", plural(R.plurals.count_sets, 2).resolve(en))
         assertEquals("2 セット", plural(R.plurals.count_sets, 2).resolve(ja))
-        assertEquals(Lang.JA, Lang.of(ja)); assertEquals(Lang.EN, Lang.of(en)); assertEquals(Lang.EN, Lang.of(Locale.FRENCH))
+        assertEquals(Lang.JA, Lang.of(ja.configuration.locales[0])); assertEquals(Lang.EN, Lang.of(en.configuration.locales[0])); assertEquals(Lang.EN, Lang.of(Locale.FRENCH))
     }
 
     @Test fun validationErrorsAreLocalizedWithNestedArguments() {
@@ -51,16 +51,16 @@ class LocalizationTest {
 
     @Test fun exerciseNamesAndSearchCoverBothLanguages() {
         val bench = Exercises.get("bench-press")
-        assertEquals("Bench press", bench.name(Lang.EN))
-        assertEquals("ベンチプレス", bench.name(Lang.JA))
-        assertTrue(Exercises.all.all { it.ja.isNotBlank() && it.en.isNotBlank() })
-        assertEquals(Exercises.all.size, Exercises.all.map { it.en }.distinct().size)
+        assertEquals("Bench press", bench.nameIn(Lang.EN))
+        assertEquals("ベンチプレス", bench.nameIn(Lang.JA))
+        assertTrue(Exercises.builtIn.all { it.name.isNotBlank() && !it.en.isNullOrBlank() })
+        assertEquals(Exercises.builtIn.size, Exercises.builtIn.map { it.en }.distinct().size)
         assertTrue(bench.matches("bench") && bench.matches("ベンチ") && bench.matches("Chest") && bench.matches("胸"))
     }
 
     @Test fun addedExerciseKeepsItsOneNameInEveryLanguage() {
-        val own = Exercise("custom-00000000-0000-0000-0000-000000000900", "懸垂", "懸垂", "bodyweight", ExerciseGroup.OTHER)
-        assertEquals(own.name(Lang.JA), own.name(Lang.EN))
+        val own = Exercise("custom-00000000-0000-0000-0000-000000000900", "懸垂", Kind.BODYWEIGHT, ExerciseGroup.OTHER)
+        assertEquals(own.nameIn(Lang.JA), own.nameIn(Lang.EN))
         assertEquals("Other", ExerciseGroup.OTHER.label(Lang.EN)); assertEquals("その他", ExerciseGroup.OTHER.label(Lang.JA))
         assertEquals("2026-10-31 (Sat)", dayLabel("2026-10-31", resources(Locale.ENGLISH)))
         assertEquals("2026-10-31（土）", dayLabel("2026-10-31", resources(Locale.JAPANESE)))

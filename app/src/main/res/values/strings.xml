@@ -135,6 +135,7 @@
     <string name="edit_day">Edit day</string>
     <string name="done">Done</string>
     <string name="exercises_empty">Exercises you log will appear here. Tap one to see its progress.</string>
+    <string name="exercise_unknown">Unknown exercise</string>
     <string name="exercise_last">Last %1$s · %2$s</string>
     <string name="editor_date_fixed">"Date  %1$s"</string>
     <string name="picker_new_exercise">+ Create exercise</string>

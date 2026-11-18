@@ -60,8 +60,8 @@ import androidx.compose.ui.unit.dp
 
 @Composable fun ExerciseEditor(id: String, existing: Exercise?, initialName: String, used: Boolean, busy: Boolean,
     onSave: (Exercise) -> Unit, onDelete: () -> Unit, close: () -> Unit) {
-    var name by rememberSaveable(id) { mutableStateOf(existing?.ja ?: initialName) }
-    var kind by rememberSaveable(id) { mutableStateOf(existing?.kind ?: "weight") }
+    var name by rememberSaveable(id) { mutableStateOf(existing?.name ?: initialName) }
+    var kind by rememberSaveable(id) { mutableStateOf(existing?.kind ?: Kind.WEIGHT) }
     var group by rememberSaveable(id) { mutableStateOf(existing?.group ?: ExerciseGroup.CHEST_SHOULDERS) }
     var error by rememberSaveable(id) { mutableStateOf<String?>(null) }
     val nameFocus = remember { FocusRequester() }
@@ -74,7 +74,7 @@ import androidx.compose.ui.unit.dp
             OutlinedTextField(name, { if (it.length <= 40) name = it }, label = { Text(stringResource(R.string.exercise_name)) }, singleLine = true, enabled = !busy, modifier = Modifier.focusRequester(nameFocus),
                 isError = error != null, supportingText = error?.let { { Text(it) } })
             Text(stringResource(if (existing == null) R.string.exercise_kind_new else R.string.exercise_kind_fixed), style = MaterialTheme.typography.labelLarge)
-            ChipRow(Exercises.kinds.map { (key, label) -> key to stringResource(label) }, kind, !busy && existing == null) { kind = it }
+            ChipRow(Kind.entries.map { it to stringResource(it.label) }, kind, !busy && existing == null) { kind = it }
             Text(stringResource(R.string.exercise_group), style = MaterialTheme.typography.labelLarge)
             ChipRow(ExerciseGroup.entries.map { it to it.text() }, group, !busy) { group = it }
             if (existing != null) {
@@ -84,10 +84,10 @@ import androidx.compose.ui.unit.dp
         }
     }, confirmButton = { TextButton(onClick = {
         try {
-            val e = Rules.exercise(Exercise(id, name.trim(), name.trim(), kind, group))
-            need(Exercises.all.none { it.id != id && (it.ja == e.ja || it.en == e.ja) }, R.string.err_exercise_name_taken)
+            val e = Rules.exercise(Exercise(id, name.trim(), kind, group))
+            need(!Exercises.all.nameTaken(e.name, id), R.string.err_exercise_name_taken)
             error = null; onSave(e)
-        } catch (e: Exception) { error = (e as? Localized)?.text?.resolve(resources) ?: e.message ?: resources.getString(R.string.check_input) }
+        } catch (e: RuntimeException) { error = e.inputText().resolve(resources) }
     }, enabled = !busy) { Text(stringResource(R.string.exercise_save)) } },
         dismissButton = { TextButton(onClick = { requestClose() }, enabled = !busy) { Text(stringResource(R.string.cancel)) } })
 

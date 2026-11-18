@@ -130,6 +130,7 @@
     <string name="edit_day">編集</string>
     <string name="done">完了</string>
     <string name="exercises_empty">記録した種目がここに並びます。押すと推移を見られます。</string>
+    <string name="exercise_unknown">不明な種目</string>
     <string name="exercise_last">最終 %1$s · %2$s</string>
     <string name="editor_date_fixed">"実施日  %1$s"</string>
     <string name="picker_new_exercise">＋ 新しい種目を作る</string>

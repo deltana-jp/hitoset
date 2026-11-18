@@ -45,7 +45,7 @@ class Records(private val db: WorkoutDb) {
     suspend fun backupSnapshot() = db.withTransaction { db.sets().all() to stored() }
     private suspend fun stored() = db.exercises().all().map { it.toExercise() }
     // Call inside a transaction: the dictionary a set is checked against must match what is stored.
-    private suspend fun dictionary(): (String) -> Exercise? = (Exercises.builtIn + stored()).associateBy { it.id }::get
+    private suspend fun dictionary() = Exercises.dictionary(stored())
     suspend fun save(record: SetRecord, editing: Boolean) = db.withTransaction {
         val find = dictionary()
         Rules.validate(record, find)
@@ -63,8 +63,6 @@ class Records(private val db: WorkoutDb) {
     suspend fun delete(id: String) = db.withTransaction {
         db.sets().delete(id)
     }
-    // A name is taken if any exercise shows it in either language.
-    private fun names(list: List<Exercise>) = list.flatMapTo(HashSet()) { listOf(it.ja, it.en) }
     // Adds or renames. The kind decides which fields a set holds, so it is fixed once created.
     suspend fun saveExercise(e: Exercise): List<Exercise> = db.withTransaction {
         Rules.exercise(e)
@@ -72,7 +70,7 @@ class Records(private val db: WorkoutDb) {
         val old = stored.find { it.id == e.id }
         need(old == null || old.kind == e.kind, R.string.err_kind_fixed)
         need(old != null || stored.size < Exercises.MAX_CUSTOM, R.string.err_too_many_exercises, Exercises.MAX_CUSTOM)
-        need(e.ja !in names((Exercises.builtIn + stored).filter { it.id != e.id }), R.string.err_exercise_name_taken)
+        need(!(Exercises.builtIn + stored).nameTaken(e.name, e.id), R.string.err_exercise_name_taken)
         db.exercises().put(e.toCustom())
         stored()
     }
@@ -88,16 +86,16 @@ class Records(private val db: WorkoutDb) {
         // A known exercise keeps this device's name and group, so an old backup never undoes a rename.
         // A new one whose name is taken, e.g. the same exercise added separately on two devices, gets a numbered
         // name: both stay tellable apart and the user can rename either.
-        val taken = names(Exercises.builtIn + stored())
+        val taken = (Exercises.builtIn + stored()).names()
         for (e in exercises) {
             Rules.exercise(e)
             val old = db.exercises().find(e.id)
             if (old != null) need(old.kind == e.kind, R.string.err_exercise_kind_conflict)
             else {
-                var name = e.ja
+                var name = e.name
                 var n = 2
-                while (!taken.add(name)) name = " (${n++})".let { suffix -> e.ja.take(40 - suffix.length).trimEnd() + suffix }
-                db.exercises().put(Rules.exercise(e.copy(ja = name, en = name)).toCustom())
+                while (!taken.add(name)) name = " (${n++})".let { suffix -> e.name.take(40 - suffix.length).trimEnd() + suffix }
+                db.exercises().put(Rules.exercise(e.copy(name = name)).toCustom())
             }
         }
         need(db.exercises().all().size <= Exercises.MAX_CUSTOM, R.string.err_too_many_exercises, Exercises.MAX_CUSTOM)

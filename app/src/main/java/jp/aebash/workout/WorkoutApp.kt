@@ -24,6 +24,13 @@ import java.time.Instant
 import java.time.ZoneId
 import java.util.UUID
 
+// A past day opened from the history; editing is its edit mode.
+data class OpenDay(val date: String, val editing: Boolean) : java.io.Serializable
+// The set being entered: a new one, or an existing one being corrected when editing (then id is that set's).
+data class SetDraft(val id: String, val date: String, val exerciseId: String, val editing: Boolean) : java.io.Serializable
+// The exercise being added or renamed; name is what the name field starts from.
+data class ExerciseDraft(val id: String, val name: String) : java.io.Serializable
+
 /**
  * Record today or browse history by date and exercise. Past days change only in edit mode.
  * Settings sit behind the header.
@@ -38,31 +45,26 @@ import java.util.UUID
     var today by remember { mutableStateOf(localToday()) }
     LaunchedEffect(Unit) { while (true) { today = localToday(); delay(1000) } }
     var settings by rememberSaveable { mutableStateOf(false) }
-    var openDay by rememberSaveable { mutableStateOf<String?>(null) }
-    var dayEditing by rememberSaveable { mutableStateOf(false) }
+    var openDay by rememberSaveable { mutableStateOf<OpenDay?>(null) }
     // The day the exercise being picked will be recorded on; null while the picker is closed.
     var pickerDate by rememberSaveable { mutableStateOf<String?>(null) }
     var progressId by rememberSaveable { mutableStateOf<String?>(null) }
-    var exerciseDraft by rememberSaveable { mutableStateOf<String?>(null) }
-    var exerciseDraftName by rememberSaveable { mutableStateOf("") }
-    var draftId by rememberSaveable { mutableStateOf<String?>(null) }
-    var editId by rememberSaveable { mutableStateOf<String?>(null) }
-    var draftDate by rememberSaveable { mutableStateOf(today) }
-    var draftExercise by rememberSaveable { mutableStateOf("bench-press") }
+    var exerciseDraft by rememberSaveable { mutableStateOf<ExerciseDraft?>(null) }
+    var setDraft by rememberSaveable { mutableStateOf<SetDraft?>(null) }
     val snack = remember { SnackbarHostState() }
     val resources = LocalContext.current.resources
     LaunchedEffect(vm.notice) { vm.notice?.let { snack.showSnackbar(it.resolve(resources)); vm.clearNotice() } }
     val export = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { if (it != null) vm.export(it) else vm.cancelExport() }
     val restore = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { it?.let(vm::previewImport) }
     // A day without records opens ready for input; one with records opens for reading like any other.
-    val pickDay = rememberDatePicker(today) { picked -> openDay = picked; dayEditing = vm.rows.none { it.date == picked } }
-    fun addSet(exerciseId: String, date: String) { editId = null; draftDate = date; draftExercise = exerciseId; draftId = UUID.randomUUID().toString() }
-    fun openEditor(s: SetRecord) { editId = s.id; draftDate = s.date; draftExercise = s.exerciseId; draftId = s.id }
+    val pickDay = rememberDatePicker(today) { picked -> openDay = OpenDay(picked, editing = vm.rows.none { it.date == picked }) }
+    fun addSet(exerciseId: String, date: String) { setDraft = SetDraft(UUID.randomUUID().toString(), date, exerciseId, editing = false) }
+    fun openEditor(s: SetRecord) { setDraft = SetDraft(s.id, s.date, s.exerciseId, editing = true) }
     val detail = openDay.takeIf { tab == 1 && !settings }
     // The day new exercises go to from the bottom button: today, or the past day being edited.
-    val inputDay = when { settings -> null; tab == 0 -> today; detail != null && dayEditing -> detail; else -> null }
+    val inputDay = when { settings -> null; tab == 0 -> today; detail?.editing == true -> detail.date; else -> null }
     BackHandler(settings) { settings = false }
-    BackHandler(detail != null) { openDay = null; dayEditing = false }
+    BackHandler(detail != null) { openDay = null }
     Scaffold(
         floatingActionButton = {
             // A FAB has no disabled state, so it ignores taps and says so to accessibility while records load or save.
@@ -79,7 +81,7 @@ import java.util.UUID
                     listOf(R.string.tab_record, R.string.tab_history).forEachIndexed { i, label ->
                         NavigationBarItem(selected = tab == i && !settings, onClick = {
                             // Pressing history again leaves the open day, like any tab returning to its top.
-                            if (i == 1 && tab == 1 && !settings || i != 1) { openDay = null; dayEditing = false }
+                            if (i == 1 && tab == 1 && !settings || i != 1) { openDay = null }
                             settings = false; tab = i
                         }, icon = { Icon(painterResource(if (i == 0) R.drawable.ic_record else R.drawable.ic_history), contentDescription = null) }, label = { Text(stringResource(label)) })
                     }
@@ -102,14 +104,14 @@ import java.util.UUID
                         TextButton(onClick = { settings = true }) { Text(stringResource(R.string.settings)) }
                     }
                 }
-                detail != null -> DayContent(vm, detail, editable = dayEditing, suggestRecent = false,
-                    empty = stringResource(if (dayEditing) R.string.empty_day_editing else R.string.empty_day),
-                    onAdd = { addSet(it, detail) }, onDuplicate = { vm.duplicate(it, detail) }, onEdit = ::openEditor, onDelete = { vm.delete(it) {} },
+                detail != null -> DayContent(vm, detail.date, editable = detail.editing, suggestRecent = false,
+                    empty = stringResource(if (detail.editing) R.string.empty_day_editing else R.string.empty_day),
+                    onAdd = { addSet(it, detail.date) }, onDuplicate = { vm.duplicate(it, detail.date) }, onEdit = ::openEditor, onDelete = { vm.delete(it) {} },
                     onProgress = { progressId = it }, modifier = Modifier.weight(1f)) {
-                    TextButton(onClick = { openDay = null; dayEditing = false }, contentPadding = PaddingValues(0.dp)) { Text(stringResource(R.string.history_back)) }
+                    TextButton(onClick = { openDay = null }, contentPadding = PaddingValues(0.dp)) { Text(stringResource(R.string.history_back)) }
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Text(dayLabel(detail), style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
-                        TextButton(onClick = { dayEditing = !dayEditing }, enabled = !vm.busy) { Text(stringResource(if (dayEditing) R.string.done else R.string.edit_day)) }
+                        Text(dayLabel(detail.date), style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+                        TextButton(onClick = { openDay = detail.copy(editing = !detail.editing) }, enabled = !vm.busy) { Text(stringResource(if (detail.editing) R.string.done else R.string.edit_day)) }
                     }
                 }
                 else -> {
@@ -118,7 +120,7 @@ import java.util.UUID
                             FilterChip(selected = historyMode == index, onClick = { historyMode = index }, label = { Text(stringResource(label)) })
                         }
                     }
-                    if (historyMode == 0) HistoryList(vm, onPickDate = pickDay, onOpen = { openDay = it; dayEditing = false }, modifier = Modifier.weight(1f), state = dayListState)
+                    if (historyMode == 0) HistoryList(vm, onPickDate = pickDay, onOpen = { openDay = OpenDay(it, editing = false) }, modifier = Modifier.weight(1f), state = dayListState)
                     else ExerciseList(vm, onOpen = { progressId = it }, modifier = Modifier.weight(1f), state = exerciseListState)
                 }
             }
@@ -126,12 +128,12 @@ import java.util.UUID
     }
     pickerDate?.let { date ->
         ExercisePicker(recentExercises(vm.rows), { pickerDate = null; addSet(it, date) }, { pickerDate = null },
-            onAdd = { exerciseDraftName = it; exerciseDraft = "custom-" + UUID.randomUUID() },
-            onEdit = { exerciseDraftName = it.ja; exerciseDraft = it.id })
+            onAdd = { exerciseDraft = ExerciseDraft("custom-" + UUID.randomUUID(), it) },
+            onEdit = { exerciseDraft = ExerciseDraft(it.id, it.name) })
     }
-    exerciseDraft?.let { id ->
+    exerciseDraft?.let { (id, name) ->
         val existing = Exercises.find(id)
-        ExerciseEditor(id, existing, exerciseDraftName, vm.rows.any { it.exerciseId == id }, vm.busy,
+        ExerciseEditor(id, existing, name, vm.rows.any { it.exerciseId == id }, vm.busy,
             // A new exercise is the one about to be recorded, so its first set opens next; an edit returns to the list.
             onSave = { e -> vm.saveExercise(e) {
                 exerciseDraft = null
@@ -141,13 +143,13 @@ import java.util.UUID
             close = { exerciseDraft = null })
     }
     progressId?.let { id -> ProgressScreen(Exercises.get(id), vm.rows) { progressId = null } }
-    draftId?.let { id ->
-        val existing = editId?.let { key -> vm.rows.find { it.id == key } }
+    setDraft?.let { draft ->
+        val existing = if (draft.editing) vm.rows.find { it.id == draft.id } else null
         // Editing waits for Room after recreation; never turn a missing edit into a new record.
-        if (vm.ready) SetEditor(id, draftDate, draftExercise, existing, vm.busy, editId != null,
-            onClose = { if (!vm.busy) draftId = null },
-            onSave = { vm.save(it, editId != null) { draftId = null } },
-            template = if (editId == null) lastSet(vm.rows, draftExercise, draftDate) else null)
+        if (vm.ready) SetEditor(draft.id, draft.date, draft.exerciseId, existing, vm.busy, draft.editing,
+            onClose = { if (!vm.busy) setDraft = null },
+            onSave = { vm.save(it, draft.editing) { setDraft = null } },
+            template = if (draft.editing) null else lastSet(vm.rows, draft.exerciseId, draft.date))
     }
     vm.pendingExport?.let { plan -> ExportReview(plan, vm.busy,
         onConfirm = { vm.confirmExport { export.launch("hitoset-$today.json") } }, onClose = vm::cancelExport) }

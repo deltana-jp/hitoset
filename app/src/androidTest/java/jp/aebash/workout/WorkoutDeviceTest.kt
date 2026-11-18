@@ -65,11 +65,11 @@ class WorkoutDeviceTest {
     }
 
     @Test fun repeatAddEditAndDeleteWhileSaveNoticeIsVisible() {
-        val exercise = Exercise("custom-${id()}", "UI test bench", "UI test bench", "weight", ExerciseGroup.CHEST_SHOULDERS)
+        val exercise = Exercise("custom-${id()}", "UI test bench", Kind.WEIGHT, ExerciseGroup.CHEST_SHOULDERS)
         launch(exercise = exercise)
         compose.onNodeWithText(label(R.string.add_exercise)).performClick()
-        compose.onNodeWithText(label(R.string.picker_search)).performTextInput(exercise.ja)
-        compose.onNode(hasText(exercise.ja) and !hasSetTextAction()).performClick()
+        compose.onNodeWithText(label(R.string.picker_search)).performTextInput(exercise.name)
+        compose.onNode(hasText(exercise.name) and !hasSetTextAction()).performClick()
         compose.onNodeWithText(label(R.string.weight_label)).performTextInput("40")
         compose.onNodeWithText(label(R.string.save)).performClick()
         compose.waitUntil(15000) { vm!!.rows.size == 1 && !vm!!.busy }

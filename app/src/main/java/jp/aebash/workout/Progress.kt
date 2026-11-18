@@ -50,10 +50,10 @@ fun progress(rows: List<SetRecord>, ex: Exercise): Progress {
     val sets = rows.filter { it.exerciseId == ex.id }
     // The exercise's kind decides, not single sets: one weighted set must not hide every bodyweight day.
     val metric = when (ex.kind) {
-        "time" -> Metric.LONGEST
-        "cardio" -> Metric.TOTAL
-        "weight" -> Metric.WEIGHT
-        else -> Metric.REPS
+        Kind.TIME -> Metric.LONGEST
+        Kind.CARDIO -> Metric.TOTAL
+        Kind.WEIGHT -> Metric.WEIGHT
+        Kind.BODYWEIGHT -> Metric.REPS
     }
     return Progress(metric, sets.groupBy { it.date }.toSortedMap().map { (date, list) ->
         val work = list.filter { !it.warmup }

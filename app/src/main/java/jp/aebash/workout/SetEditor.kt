@@ -40,19 +40,19 @@ import java.time.LocalDate
 @Composable fun SetEditor(id: String, initialDate: String, exerciseId: String, existing: SetRecord?, busy: Boolean, editing: Boolean,
     onClose: () -> Unit, onSave: (SetRecord) -> Unit, template: SetRecord? = null) {
     val ex = Exercises.get(exerciseId)
-    val timed = ex.kind in listOf("time", "cardio")
+    val timed = ex.kind.timed
     // A new set starts from the previous set of the same exercise; warm-up is never carried over.
     val from = existing ?: template
     var date by rememberSaveable(id) { mutableStateOf(initialDate) }
     var weight by rememberSaveable(id) { mutableStateOf(from?.weightGrams?.let(::kgText) ?: "") }
     var reps by rememberSaveable(id) { mutableStateOf(from?.reps?.toString() ?: "10") }
-    var seconds by rememberSaveable(id) { mutableStateOf(from?.seconds?.toString() ?: if (ex.kind == "cardio") "600" else "30") }
+    var seconds by rememberSaveable(id) { mutableStateOf(from?.seconds?.toString() ?: if (ex.kind == Kind.CARDIO) "600" else "30") }
     var minutes by rememberSaveable(id) { mutableStateOf(((from?.seconds ?: 600) / 60).toString()) }
     var cardioSeconds by rememberSaveable(id) { mutableStateOf(((from?.seconds ?: 600) % 60).toString()) }
     var side by rememberSaveable(id) { mutableStateOf(from?.perSide ?: false) }
     var warmup by rememberSaveable(id) { mutableStateOf(existing?.warmup ?: false) }
     var error by rememberSaveable(id) { mutableStateOf<String?>(null) }
-    var errorField by rememberSaveable(id) { mutableStateOf<String?>(null) }
+    var errorField by rememberSaveable(id) { mutableStateOf<SetField?>(null) }
     fun requestClose() { if (!busy) onClose() }
     val datePicker = rememberDatePicker(date) { date = it }
     val resources = LocalContext.current.resources
@@ -66,59 +66,38 @@ import java.time.LocalDate
                     if (editing) TextButton(onClick = datePicker, enabled = !busy) { Text(stringResource(R.string.editor_date, date)) }
                     else Text(stringResource(R.string.editor_date_fixed, date), color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 12.dp))
                     if (timed) {
-                        if (ex.kind == "cardio") {
-                            NumberInput(stringResource(R.string.minutes_label), minutes, { minutes = it }, 1, false, !busy, error.takeIf { errorField == "minutes" })
-                            NumberInput(stringResource(R.string.seconds_label), cardioSeconds, { cardioSeconds = it }, 1, false, !busy, error.takeIf { errorField == "cardioSeconds" })
-                        } else NumberInput(stringResource(R.string.seconds_label), seconds, { seconds = it }, 30, false, !busy, error.takeIf { errorField == "seconds" })
-                        if (ex.kind != "cardio") Text(seconds.toIntOrNull()?.let { stringResource(R.string.seconds_hint_current, it / 60, it % 60) } ?: stringResource(R.string.seconds_hint), style = MaterialTheme.typography.bodySmall)
+                        if (ex.kind == Kind.CARDIO) {
+                            NumberInput(stringResource(R.string.minutes_label), minutes, { minutes = it }, 1, false, !busy, error.takeIf { errorField == SetField.MINUTES })
+                            NumberInput(stringResource(R.string.seconds_label), cardioSeconds, { cardioSeconds = it }, 1, false, !busy, error.takeIf { errorField == SetField.CARDIO_SECONDS })
+                        } else NumberInput(stringResource(R.string.seconds_label), seconds, { seconds = it }, 30, false, !busy, error.takeIf { errorField == SetField.SECONDS })
+                        if (ex.kind != Kind.CARDIO) Text(seconds.toIntOrNull()?.let { stringResource(R.string.seconds_hint_current, it / 60, it % 60) } ?: stringResource(R.string.seconds_hint), style = MaterialTheme.typography.bodySmall)
                     } else {
                         // The kind says what the weight is: the load, which a weight exercise needs, or an optional
                         // added load on a bodyweight one, which comes after the reps it qualifies.
-                        val repsInput = @Composable { NumberInput(stringResource(if (side) R.string.reps_per_side_label else R.string.reps_label), reps, { reps = it }, 1, false, !busy, error.takeIf { errorField == "reps" }) }
-                        if (ex.kind == "weight") {
-                            NumberInput(stringResource(R.string.weight_label), weight, { weight = it }, 2, true, !busy, error.takeIf { errorField == "weight" })
+                        val repsInput = @Composable { NumberInput(stringResource(if (side) R.string.reps_per_side_label else R.string.reps_label), reps, { reps = it }, 1, false, !busy, error.takeIf { errorField == SetField.REPS }) }
+                        if (ex.kind == Kind.WEIGHT) {
+                            NumberInput(stringResource(R.string.weight_label), weight, { weight = it }, 2, true, !busy, error.takeIf { errorField == SetField.WEIGHT })
                             repsInput()
                         } else {
                             repsInput()
                             // Stepping down to nothing added is plain bodyweight, not a zero load. Typed text is left as
                             // typed, so "0.5" can be entered through its leading zero.
-                            NumberInput(stringResource(R.string.added_weight_label), weight, { weight = it }, 2, true, !busy, error.takeIf { errorField == "weight" }, zeroIsEmpty = true)
+                            NumberInput(stringResource(R.string.added_weight_label), weight, { weight = it }, 2, true, !busy, error.takeIf { errorField == SetField.WEIGHT }, zeroIsEmpty = true)
                         }
                     }
                     // Both flags sit on one line so neither scrolls out of sight below the inputs.
-                    if (ex.kind != "cardio") FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    if (ex.kind != Kind.CARDIO) FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                         if (!timed) LabeledCheckbox(stringResource(R.string.per_side), side, !busy) { side = it }
                         LabeledCheckbox(stringResource(R.string.warmup), warmup, !busy) { warmup = it }
                     }
 
                 }
-                if (errorField == "other") error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                if (errorField == SetField.OTHER) error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                 Button(onClick = {
                     try {
-                        error = null
-                        errorField = "other"
-                        val validDate = Rules.date(date)
-                        errorField = "weight"
-                        val grams = when (ex.kind) { "weight" -> Rules.grams(weight); "bodyweight" -> weight.takeIf { it.isNotBlank() && it.trim().toBigDecimalOrNull()?.signum() != 0 }?.let(Rules::grams); else -> null }
-                        errorField = "reps"
-                        val count = if (timed) null else Rules.positiveInt(reps, 10000, R.string.reps_label)
-                        errorField = "seconds"
-                        val duration = if (ex.kind == "cardio") {
-                            errorField = "minutes"
-                            val min = minutes.toLongOrNull()
-                            need(min != null && min in 0..1440, R.string.err_minutes)
-                            errorField = "cardioSeconds"
-                            val sec = cardioSeconds.toLongOrNull()
-                            need(sec != null && sec in 0..59, R.string.err_seconds_part)
-                            errorField = "minutes"
-                            val total = min!! * 60 + sec!!
-                            need(total in 1..86400, R.string.err_time)
-                            total.toInt()
-                        } else if (timed) Rules.positiveInt(seconds, 86400, R.string.seconds_name) else null
-                        errorField = "other"
-                        val record = SetRecord(id, validDate, ex.id, existing?.position ?: 0, grams, count, duration, side && !timed, warmup && ex.kind != "cardio")
-                        Rules.validate(record, Exercises::find); error = null; onSave(record)
-                    } catch (e: Exception) { error = (e as? Localized)?.text?.resolve(resources) ?: e.message ?: resources.getString(R.string.check_input) }
+                        val record = SetForm(date, weight, reps, seconds, minutes, cardioSeconds, side, warmup).toRecord(id, ex, existing?.position ?: 0)
+                        error = null; errorField = null; onSave(record)
+                    } catch (e: InvalidFieldException) { error = e.text.resolve(resources); errorField = e.field }
                 }, enabled = !busy, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) { Text(stringResource(if (busy) R.string.saving else R.string.save)) }
                 TextButton(onClick = { requestClose() }, enabled = !busy, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(stringResource(R.string.cancel)) }
             }

@@ -16,8 +16,6 @@ enum class Lang {
     JA, EN;
     companion object {
         fun of(locale: Locale?) = if (locale?.language == "ja") JA else EN
-        fun of(res: Resources) = of(res.configuration.locales[0])
-        fun current() = of(Locale.getDefault())
     }
 }
 @Composable @ReadOnlyComposable fun currentLang() = Lang.of(LocalConfiguration.current.locales[0])
@@ -60,3 +58,5 @@ fun need(value: Boolean, @StringRes id: Int, vararg args: Any) {
 fun fail(@StringRes id: Int, vararg args: Any): Nothing = throw InvalidStateException(text(id, *args))
 
 fun Throwable.uiText(): UiText = (this as? Localized)?.text ?: UiText.Raw(message.orEmpty())
+// For an error in what the user typed: one without a message asks them to check their input.
+fun Throwable.inputText(): UiText = (this as? Localized)?.text ?: message?.let(UiText::Raw) ?: text(R.string.check_input)

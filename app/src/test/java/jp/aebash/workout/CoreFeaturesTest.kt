@@ -15,9 +15,9 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 private fun id(n: Int) = "00000000-0000-0000-0000-%012d".format(n)
-private fun custom(n: Int, name: String, kind: String, group: ExerciseGroup) = Exercise("custom-" + id(n), name, name, kind, group)
-private fun Exercise.named(name: String) = copy(ja = name, en = name)
-private val pullUp = custom(900, "懸垂", "bodyweight", ExerciseGroup.BACK)
+private fun custom(n: Int, name: String, kind: Kind, group: ExerciseGroup) = Exercise("custom-" + id(n), name, kind, group)
+private fun Exercise.named(name: String) = copy(name = name)
+private val pullUp = custom(900, "懸垂", Kind.BODYWEIGHT, ExerciseGroup.BACK)
 private fun set(n: Int, date: String, position: Long, exerciseId: String = "bench-press", grams: Long? = 40000, reps: Int? = 8,
     seconds: Int? = null, warmup: Boolean = false) =
     SetRecord(id(n), date, exerciseId, position, grams, reps, seconds, false, warmup)
@@ -40,7 +40,7 @@ class CustomExerciseTest {
     }
     @Test fun invalidExercisesAreRejected() = runBlocking<Unit> {
         listOf(pullUp.copy(id = "bench-press"), pullUp.copy(id = "custom-x"), pullUp.named(""), pullUp.named(" 懸垂"),
-            pullUp.named("a".repeat(41)), pullUp.named("a\nb"), pullUp.copy(kind = "other"),
+            pullUp.named("a".repeat(41)), pullUp.named("a\nb"), pullUp.copy(en = "Pull-up"),
             pullUp.named("ベンチプレス")).forEach { bad ->
             assertThrows(Exception::class.java) { runBlocking { records.saveExercise(bad) } }
         }
@@ -51,10 +51,10 @@ class CustomExerciseTest {
         val row = set(1, "2026-11-01", 0, pullUp.id, grams = null)
         records.save(row, false)
         records.saveExercise(pullUp.named("チンニング").copy(group = ExerciseGroup.ARMS))
-        assertEquals("チンニング", records.allExercises().single().ja)
+        assertEquals("チンニング", records.allExercises().single().name)
         assertEquals(listOf(row), records.all())
-        assertThrows(Exception::class.java) { runBlocking { records.saveExercise(pullUp.copy(kind = "time")) } }
-        val other = custom(901, "チンニング", "weight", ExerciseGroup.BACK)
+        assertThrows(Exception::class.java) { runBlocking { records.saveExercise(pullUp.copy(kind = Kind.TIME)) } }
+        val other = custom(901, "チンニング", Kind.WEIGHT, ExerciseGroup.BACK)
         assertThrows(Exception::class.java) { runBlocking { records.saveExercise(other) } }
         assertEquals(1, records.allExercises().size)
     }
@@ -70,14 +70,14 @@ class CustomExerciseTest {
     @Test fun backupWithoutAddedExercisesHasAnEmptyList() = runBlocking<Unit> {
         records.save(set(1, "2026-11-01", 0), false)
         val text = Backup.encode(records.all(), records.allExercises())
-        assertTrue(text.contains("\"version\": 3")); assertTrue(org.json.JSONObject(text).getJSONArray("exercises").length() == 0)
+        assertTrue(text.contains("\"version\": 1")); assertTrue(org.json.JSONObject(text).getJSONArray("exercises").length() == 0)
     }
     @Test fun backupCarriesAddedExercisesToAnotherDevice() = runBlocking<Unit> {
         records.saveExercise(pullUp)
         records.save(set(1, "2026-11-01", 0, pullUp.id, grams = null), false)
         records.save(set(2, "2026-11-01", 0), false)
         val text = Backup.encode(records.all(), records.allExercises())
-        assertTrue(text.contains("\"version\": 3"))
+        assertTrue(text.contains("\"version\": 1"))
         val other = Room.inMemoryDatabaseBuilder(context, WorkoutDb::class.java).allowMainThreadQueries().build()
         try {
             val data = Backup.decode(text)
@@ -93,50 +93,50 @@ class CustomExerciseTest {
         val old = Backup.decode(Backup.encode(records.all(), records.allExercises()))
         records.saveExercise(pullUp.named("チンニング"))
         assertEquals(0, records.restore(old.sets, old.exercises))
-        assertEquals("チンニング", records.allExercises().single().ja)
-        assertThrows(Exception::class.java) { runBlocking { records.restore(emptyList(), listOf(pullUp.copy(kind = "time"))) } }
+        assertEquals("チンニング", records.allExercises().single().name)
+        assertThrows(Exception::class.java) { runBlocking { records.restore(emptyList(), listOf(pullUp.copy(kind = Kind.TIME))) } }
     }
     @Test fun fileIsCheckedAgainstItsOwnExercisesNotThisDevice() = runBlocking<Unit> {
         records.saveExercise(pullUp); Exercises.custom = listOf(pullUp)
-        val bare = """{"format":"hitoset","version":3,"exercises":[],"sets":[{"id":"${id(1)}","date":"2026-11-01","exerciseId":"${pullUp.id}","position":0,"weightGrams":null,"reps":8,"seconds":null,"perSide":false,"warmup":false}]}"""
+        val bare = """{"format":"hitoset","version":1,"exercises":[],"sets":[{"id":"${id(1)}","date":"2026-11-01","exerciseId":"${pullUp.id}","position":0,"weightGrams":null,"reps":8,"seconds":null,"perSide":false,"warmup":false}]}"""
         assertThrows(Exception::class.java) { decodeSets(bare) }
         // A failed restore leaves neither the sets nor the exercises of the file behind.
         val unknown = set(2, "2026-11-01", 0, "custom-" + id(999), grams = null)
-        val extra = custom(902, "ディップス", "bodyweight", ExerciseGroup.CHEST_SHOULDERS)
+        val extra = custom(902, "ディップス", Kind.BODYWEIGHT, ExerciseGroup.CHEST_SHOULDERS)
         assertThrows(Exception::class.java) { runBlocking { records.restore(listOf(unknown), listOf(extra)) } }
         assertEquals(listOf(pullUp), records.allExercises()); assertTrue(records.all().isEmpty())
     }
     @Test fun restoredExerciseWithATakenNameIsNumberedNotMerged() = runBlocking<Unit> {
         records.saveExercise(pullUp)
         val twin = pullUp.copy(id = "custom-" + id(910))
-        val builtInName = custom(911, "ベンチプレス", "weight", ExerciseGroup.CHEST_SHOULDERS)
-        val long = custom(912, "あ".repeat(40), "weight", ExerciseGroup.ARMS)
+        val builtInName = custom(911, "ベンチプレス", Kind.WEIGHT, ExerciseGroup.CHEST_SHOULDERS)
+        val long = custom(912, "あ".repeat(40), Kind.WEIGHT, ExerciseGroup.ARMS)
         assertEquals(1, records.restore(listOf(set(1, "2026-11-01", 0, twin.id, grams = null)), listOf(twin, builtInName, long, long.copy(id = "custom-" + id(913)))))
-        val names = records.allExercises().associate { it.id to it.ja }
+        val names = records.allExercises().associate { it.id to it.name }
         assertEquals("懸垂", names[pullUp.id]); assertEquals("懸垂 (2)", names[twin.id]); assertEquals("ベンチプレス (2)", names[builtInName.id])
         assertEquals("あ".repeat(36) + " (2)", names["custom-" + id(913)])
         assertEquals(names.size, names.values.distinct().size)
         // Restoring the same file again changes nothing.
         assertEquals(0, records.restore(emptyList(), listOf(twin)))
-        assertEquals(names, records.allExercises().associate { it.id to it.ja })
+        assertEquals(names, records.allExercises().associate { it.id to it.name })
     }
     @Test fun setWithAMissingExerciseIsStillReadAndShown() = runBlocking<Unit> {
         db.openHelper.writableDatabase.execSQL("INSERT INTO sets (id,date,exerciseId,position,weightGrams,reps,seconds,perSide,warmup) VALUES ('${id(1)}','2026-11-01','custom-${id(999)}',0,NULL,8,NULL,0,0)")
         val (sets, custom) = records.snapshots.first()
         assertEquals(1, sets.size); assertTrue(custom.isEmpty())
-        assertEquals("不明な種目", Exercises.get(sets.single().exerciseId).ja)
+        assertTrue(Exercises.get(sets.single().exerciseId).unknown)
         assertThrows(Exception::class.java) { Rules.validate(sets.single(), Exercises::find) }
         records.delete(sets.single().id)
         assertTrue(records.all().isEmpty())
     }
     @Test fun malformedFilesAndEarlierVersionsAreRejected() {
-        val e = """{"id":"${pullUp.id}","name":"懸垂","kind":"bodyweight","group":"BACK"}"""
-        assertTrue(Backup.decode("""{"format":"hitoset","version":3,"exercises":[$e],"sets":[]}""").exercises == listOf(pullUp))
-        listOf("""{"format":"hitoset","version":3,"sets":[]}""",
-            """{"format":"hitoset","version":3,"exercises":[$e,$e],"sets":[]}""",
-            """{"format":"hitoset","version":3,"exercises":[${e.replace("bodyweight", "x")}],"sets":[]}""",
-            """{"format":"hitoset","version":3,"exercises":[${e.replace("BACK", "Back")}],"sets":[]}""",
-            """{"format":"hitoset","version":3,"exercises":[${e.replace("\"懸垂\"", "1")}],"sets":[]}""",
+        val e = """{"id":"${pullUp.id}","name":"懸垂","kind":"BODYWEIGHT","group":"BACK"}"""
+        assertTrue(Backup.decode("""{"format":"hitoset","version":1,"exercises":[$e],"sets":[]}""").exercises == listOf(pullUp))
+        listOf("""{"format":"hitoset","version":1,"sets":[]}""",
+            """{"format":"hitoset","version":1,"exercises":[$e,$e],"sets":[]}""",
+            """{"format":"hitoset","version":1,"exercises":[${e.replace("BODYWEIGHT", "x")}],"sets":[]}""",
+            """{"format":"hitoset","version":1,"exercises":[${e.replace("BACK", "Back")}],"sets":[]}""",
+            """{"format":"hitoset","version":1,"exercises":[${e.replace("\"懸垂\"", "1")}],"sets":[]}""",
             """{"format":"hitoset","version":2,"exercises":[],"sets":[]}""").forEach {
             assertThrows(Exception::class.java) { Backup.decode(it) }
         }
@@ -228,9 +228,9 @@ class ProgressTest {
             Exercises.custom = listOf(pullUp)
             assertEquals(pullUp, Exercises.find(pullUp.id)); assertEquals(27, Exercises.all.size)
             Exercises.custom = listOf(pullUp.named("チンニング"))
-            assertEquals("チンニング", Exercises.get(pullUp.id).ja)
+            assertEquals("チンニング", Exercises.get(pullUp.id).name)
         } finally { Exercises.custom = emptyList() }
-        assertNull(Exercises.find(pullUp.id)); assertEquals("ベンチプレス", Exercises.get("bench-press").ja)
+        assertNull(Exercises.find(pullUp.id)); assertEquals("ベンチプレス", Exercises.get("bench-press").name)
     }
     @Test fun newSetStartsFromThePreviousOneWithoutItsWarmupFlag() {
         var saved: SetRecord? = null
@@ -285,6 +285,6 @@ class CoreFeaturesFlowTest {
         compose.onNodeWithText("種目を保存").performClick()
         gone("種目を編集")
         compose.onAllNodesWithText("チンニング")[0].assertExists()
-        assertEquals(listOf("チンニング"), Exercises.custom.map { it.ja })
+        assertEquals(listOf("チンニング"), Exercises.custom.map { it.name })
     }
 }

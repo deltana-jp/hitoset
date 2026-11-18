@@ -5,6 +5,7 @@ import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.res.stringResource
 import androidx.room.Entity
 import androidx.room.PrimaryKey
 import androidx.annotation.StringRes
@@ -17,56 +18,68 @@ enum class ExerciseGroup(val ja: String, val en: String) {
     LEGS("脚", "Legs"), CORE("体幹", "Core"), CARDIO("有酸素", "Cardio"), OTHER("その他", "Other");
     fun label(lang: Lang) = if (lang == Lang.JA) ja else en
 }
-// 種目名は表示言語にかかわらず検索できるよう、両言語を辞書に保持する。
-data class Exercise(val id: String, val ja: String, val en: String, val kind: String, val group: ExerciseGroup) {
-    fun name(lang: Lang) = if (lang == Lang.JA) ja else en
-    fun matches(query: String) = listOf(ja, en, group.ja, group.en).any { it.contains(query.trim(), ignoreCase = true) }
-    // One the user added. It has a single name, used in every language.
+// How a set of the exercise is recorded; it decides which fields a set holds.
+enum class Kind(@StringRes val label: Int) {
+    WEIGHT(R.string.kind_weight), BODYWEIGHT(R.string.kind_bodyweight), TIME(R.string.kind_time), CARDIO(R.string.kind_cardio);
+    // Measured in seconds rather than reps.
+    val timed get() = this == TIME || this == CARDIO
+}
+// name is the Japanese name of a built-in exercise, which also has en; one the user added has a single name,
+// used in every language. Both names of a built-in are searchable whatever the display language.
+// unknown: the stand-in for a set whose exercise is missing; its name comes from resources.
+data class Exercise(val id: String, val name: String, val kind: Kind, val group: ExerciseGroup, val en: String? = null, val unknown: Boolean = false) {
+    fun nameIn(lang: Lang) = if (lang == Lang.EN) en ?: name else name
+    val names get() = listOfNotNull(name, en)
+    fun matches(query: String) = (names + group.ja + group.en).any { it.contains(query.trim(), ignoreCase = true) }
     val custom get() = id.startsWith("custom-")
 }
+// Every name shown by any of the exercises, in either language.
+fun List<Exercise>.names() = flatMapTo(HashSet()) { it.names }
+fun List<Exercise>.nameTaken(name: String, exceptId: String) = any { it.id != exceptId && name in it.names }
 // The stored form of an added exercise; the built-in dictionary stays in code.
 @Entity(tableName = "exercises")
-data class CustomExercise(@PrimaryKey val id: String, val name: String, val kind: String, val group: String) {
-    fun toExercise() = Exercise(id, name, name, kind, ExerciseGroup.entries.firstOrNull { it.name == group } ?: ExerciseGroup.OTHER)
+data class CustomExercise(@PrimaryKey val id: String, val name: String, val kind: Kind, val group: ExerciseGroup) {
+    fun toExercise() = Exercise(id, name, kind, group)
 }
-fun Exercise.toCustom() = CustomExercise(id, ja, kind, group.name)
-@Composable @ReadOnlyComposable fun Exercise.label() = name(currentLang())
+fun Exercise.toCustom() = CustomExercise(id, name, kind, group)
+@Composable @ReadOnlyComposable fun Exercise.label() = if (unknown) stringResource(R.string.exercise_unknown) else nameIn(currentLang())
 @Composable @ReadOnlyComposable fun ExerciseGroup.text() = label(currentLang())
 object Exercises {
     const val MAX_CUSTOM = 500
-    val kinds = listOf("weight" to R.string.kind_weight, "bodyweight" to R.string.kind_bodyweight, "time" to R.string.kind_time, "cardio" to R.string.kind_cardio)
     val builtIn = listOf(
-        Exercise("bench-press", "ベンチプレス", "Bench press", "weight", ExerciseGroup.CHEST_SHOULDERS),
-        Exercise("incline-dumbbell-press", "インクラインダンベルプレス", "Incline dumbbell press", "weight", ExerciseGroup.CHEST_SHOULDERS),
-        Exercise("chest-press", "チェストプレス", "Chest press", "weight", ExerciseGroup.CHEST_SHOULDERS),
-        Exercise("push-up", "腕立て伏せ", "Push-up", "bodyweight", ExerciseGroup.CHEST_SHOULDERS),
-        Exercise("side-raise", "サイドレイズ", "Lateral raise", "weight", ExerciseGroup.CHEST_SHOULDERS),
-        Exercise("shoulder-press", "ショルダープレス", "Shoulder press", "weight", ExerciseGroup.CHEST_SHOULDERS),
-        Exercise("lat-pulldown", "ラットプルダウン", "Lat pulldown", "weight", ExerciseGroup.BACK),
-        Exercise("vertical-row", "バーティカルロウ", "Vertical row", "weight", ExerciseGroup.BACK),
-        Exercise("one-arm-dumbbell-row", "ワンハンドダンベルロウ", "One-arm dumbbell row", "weight", ExerciseGroup.BACK),
-        Exercise("dumbbell-curl", "ダンベルカール", "Dumbbell curl", "weight", ExerciseGroup.ARMS),
-        Exercise("incline-dumbbell-curl", "インクラインダンベルカール", "Incline dumbbell curl", "weight", ExerciseGroup.ARMS),
-        Exercise("barbell-curl", "バーベルカール", "Barbell curl", "weight", ExerciseGroup.ARMS),
-        Exercise("barbell-squat", "バーベルスクワット", "Barbell squat", "weight", ExerciseGroup.LEGS),
-        Exercise("bodyweight-squat", "パラレルスクワット", "Parallel squat", "bodyweight", ExerciseGroup.LEGS),
-        Exercise("deadlift", "デッドリフト", "Deadlift", "weight", ExerciseGroup.LEGS),
-        Exercise("leg-press", "レッグプレス", "Leg press", "weight", ExerciseGroup.LEGS),
-        Exercise("leg-extension", "レッグエクステンション", "Leg extension", "weight", ExerciseGroup.LEGS),
-        Exercise("seated-leg-curl", "シーテッドレッグカール", "Seated leg curl", "weight", ExerciseGroup.LEGS),
-        Exercise("calf-raise", "カーフレイズ", "Calf raise", "weight", ExerciseGroup.LEGS),
-        Exercise("plank", "プランク", "Plank", "time", ExerciseGroup.CORE),
-        Exercise("crunch", "腹筋", "Crunch", "bodyweight", ExerciseGroup.CORE),
-        Exercise("treadmill", "トレッドミル", "Treadmill", "cardio", ExerciseGroup.CARDIO),
-        Exercise("pool-walking", "プールウォーキング", "Pool walking", "cardio", ExerciseGroup.CARDIO),
-        Exercise("bike", "バイク", "Bike", "cardio", ExerciseGroup.CARDIO),
-        Exercise("walking", "散歩", "Walking", "cardio", ExerciseGroup.CARDIO),
-        Exercise("breaststroke", "平泳ぎ", "Breaststroke", "cardio", ExerciseGroup.CARDIO)
+        Exercise("bench-press", "ベンチプレス", Kind.WEIGHT, ExerciseGroup.CHEST_SHOULDERS, "Bench press"),
+        Exercise("incline-dumbbell-press", "インクラインダンベルプレス", Kind.WEIGHT, ExerciseGroup.CHEST_SHOULDERS, "Incline dumbbell press"),
+        Exercise("chest-press", "チェストプレス", Kind.WEIGHT, ExerciseGroup.CHEST_SHOULDERS, "Chest press"),
+        Exercise("push-up", "腕立て伏せ", Kind.BODYWEIGHT, ExerciseGroup.CHEST_SHOULDERS, "Push-up"),
+        Exercise("side-raise", "サイドレイズ", Kind.WEIGHT, ExerciseGroup.CHEST_SHOULDERS, "Lateral raise"),
+        Exercise("shoulder-press", "ショルダープレス", Kind.WEIGHT, ExerciseGroup.CHEST_SHOULDERS, "Shoulder press"),
+        Exercise("lat-pulldown", "ラットプルダウン", Kind.WEIGHT, ExerciseGroup.BACK, "Lat pulldown"),
+        Exercise("vertical-row", "バーティカルロウ", Kind.WEIGHT, ExerciseGroup.BACK, "Vertical row"),
+        Exercise("one-arm-dumbbell-row", "ワンハンドダンベルロウ", Kind.WEIGHT, ExerciseGroup.BACK, "One-arm dumbbell row"),
+        Exercise("dumbbell-curl", "ダンベルカール", Kind.WEIGHT, ExerciseGroup.ARMS, "Dumbbell curl"),
+        Exercise("incline-dumbbell-curl", "インクラインダンベルカール", Kind.WEIGHT, ExerciseGroup.ARMS, "Incline dumbbell curl"),
+        Exercise("barbell-curl", "バーベルカール", Kind.WEIGHT, ExerciseGroup.ARMS, "Barbell curl"),
+        Exercise("barbell-squat", "バーベルスクワット", Kind.WEIGHT, ExerciseGroup.LEGS, "Barbell squat"),
+        Exercise("bodyweight-squat", "パラレルスクワット", Kind.BODYWEIGHT, ExerciseGroup.LEGS, "Parallel squat"),
+        Exercise("deadlift", "デッドリフト", Kind.WEIGHT, ExerciseGroup.LEGS, "Deadlift"),
+        Exercise("leg-press", "レッグプレス", Kind.WEIGHT, ExerciseGroup.LEGS, "Leg press"),
+        Exercise("leg-extension", "レッグエクステンション", Kind.WEIGHT, ExerciseGroup.LEGS, "Leg extension"),
+        Exercise("seated-leg-curl", "シーテッドレッグカール", Kind.WEIGHT, ExerciseGroup.LEGS, "Seated leg curl"),
+        Exercise("calf-raise", "カーフレイズ", Kind.WEIGHT, ExerciseGroup.LEGS, "Calf raise"),
+        Exercise("plank", "プランク", Kind.TIME, ExerciseGroup.CORE, "Plank"),
+        Exercise("crunch", "腹筋", Kind.BODYWEIGHT, ExerciseGroup.CORE, "Crunch"),
+        Exercise("treadmill", "トレッドミル", Kind.CARDIO, ExerciseGroup.CARDIO, "Treadmill"),
+        Exercise("pool-walking", "プールウォーキング", Kind.CARDIO, ExerciseGroup.CARDIO, "Pool walking"),
+        Exercise("bike", "バイク", Kind.CARDIO, ExerciseGroup.CARDIO, "Bike"),
+        Exercise("walking", "散歩", Kind.CARDIO, ExerciseGroup.CARDIO, "Walking"),
+        Exercise("breaststroke", "平泳ぎ", Kind.CARDIO, ExerciseGroup.CARDIO, "Breaststroke")
     )
     private class Dictionary(val custom: List<Exercise>) {
         val all = builtIn + custom
-        val byId = all.associateBy { it.id }
+        val find = dictionary(custom)
     }
+    // Looks up an id among the built-in exercises and the given added ones.
+    fun dictionary(custom: List<Exercise>): (String) -> Exercise? = (builtIn + custom).associateBy { it.id }::get
     // Mirror of the exercises table for display and input forms; the database and backup code check against
     // their own consistent view. Snapshot state so names recompose after a rename. Built once per change, so a
     // lookup per list row costs a map read.
@@ -76,8 +89,8 @@ object Exercises {
         set(value) { dictionary = Dictionary(value) }
     val all get() = dictionary.all
     // Display never fails on a set whose exercise is missing; saving and sending still reject it through Rules.validate.
-    fun get(id: String) = find(id) ?: Exercise(id, "不明な種目", "Unknown exercise", "weight", ExerciseGroup.OTHER)
-    fun find(id: String) = dictionary.byId[id]
+    fun get(id: String) = find(id) ?: Exercise(id, "", Kind.WEIGHT, ExerciseGroup.OTHER, unknown = true)
+    fun find(id: String) = dictionary.find(id)
 }
 
 // The set a new entry starts from: the last one of that exercise on or before the date.
@@ -130,8 +143,7 @@ object Rules {
     fun exercise(e: Exercise): Exercise {
         val uuid = e.id.removePrefix("custom-")
         need(e.custom && runCatching { UUID.fromString(uuid).toString() }.getOrNull() == uuid, R.string.err_exercise_id)
-        need(e.ja == e.en && e.ja == e.ja.trim() && e.ja.length in 1..40 && e.ja.none { it.isISOControl() }, R.string.err_exercise_name)
-        need(Exercises.kinds.any { it.first == e.kind }, R.string.err_exercise_kind)
+        need(e.en == null && e.name == e.name.trim() && e.name.length in 1..40 && e.name.none { it.isISOControl() }, R.string.err_exercise_name)
         return e
     }
     // find is the dictionary to check against: stored data uses the database's or the file's, forms use Exercises::find.
@@ -142,15 +154,15 @@ object Rules {
         need(s.position in 0..1_000_000_000, R.string.err_position)
         if (s.weightGrams != null) need(s.weightGrams in 1..2_000_000, R.string.err_weight)
         when (ex.kind) {
-            "weight" -> need(s.weightGrams != null, R.string.err_weight_required)
-            "bodyweight" -> {}
-            else -> need(s.weightGrams == null, R.string.err_weight_mismatch)
+            Kind.WEIGHT -> need(s.weightGrams != null, R.string.err_weight_required)
+            Kind.BODYWEIGHT -> {}
+            Kind.TIME, Kind.CARDIO -> need(s.weightGrams == null, R.string.err_weight_mismatch)
         }
-        if (ex.kind in listOf("time", "cardio")) {
+        if (ex.kind.timed) {
             need(s.seconds != null && s.seconds in 1..86400 && s.reps == null, R.string.err_time)
             need(!s.perSide, R.string.err_time_fields)
             // A warm-up walk is still walking: cardio counts every minute, so it has no warm-up sets.
-            if (ex.kind == "cardio") need(!s.warmup, R.string.err_time_fields)
+            if (ex.kind == Kind.CARDIO) need(!s.warmup, R.string.err_time_fields)
         } else need(s.reps != null && s.reps in 1..10000 && s.seconds == null, R.string.err_reps)
         return s
     }
@@ -160,7 +172,7 @@ fun durationText(seconds: Long): UiText =
     if (seconds >= 60) text(R.string.duration_min_sec, seconds / 60, seconds % 60) else text(R.string.duration_sec, seconds)
 // The kind tells a load from an added load, so the summary reads it from the exercise rather than the set.
 fun SetRecord.summary(): UiText = if (seconds != null) durationText(seconds.toLong()) else {
-    val bodyweight = Exercises.get(exerciseId).kind == "bodyweight"
+    val bodyweight = Exercises.get(exerciseId).kind == Kind.BODYWEIGHT
     val weight = when {
         weightGrams == null -> text(R.string.weight_bodyweight)
         bodyweight -> text(R.string.weight_added, kgText(weightGrams))

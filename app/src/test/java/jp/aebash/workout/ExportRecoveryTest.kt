@@ -39,7 +39,7 @@ class ExportRecoveryTest {
         assertEquals(listOf(good), Backup.decode(plan.json).sets)
     }
     @Test fun customExercisesRemainInTheRecoveryBackup() {
-        val custom = Exercise("custom-00000000-0000-0000-0000-000000000009", "懸垂", "懸垂", "bodyweight", ExerciseGroup.BACK)
+        val custom = Exercise("custom-00000000-0000-0000-0000-000000000009", "懸垂", Kind.BODYWEIGHT, ExerciseGroup.BACK)
         val set = good.copy(exerciseId = custom.id, weightGrams = null)
         val plan = Backup.exportPlan(listOf(set, row(2).copy(exerciseId = "missing")), listOf(custom))
         val restored = Backup.decode(plan.json)

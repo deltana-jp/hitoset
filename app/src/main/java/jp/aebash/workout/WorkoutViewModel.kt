@@ -25,8 +25,7 @@ class WorkoutViewModel @JvmOverloads constructor(app: Application, private val d
             try { records.snapshots.collect { (sets, custom) ->
                 Exercises.custom = custom; rows = sets; ready = true
                 // Damaged data stays visible and deletable rather than blocking the whole app.
-                val known = (Exercises.builtIn + custom).mapTo(HashSet()) { it.id }
-                if (!orphansReported && sets.any { it.exerciseId !in known }) { orphansReported = true; error = text(R.string.err_orphan_sets) }
+                if (!orphansReported && sets.any { Exercises.find(it.exerciseId) == null }) { orphansReported = true; error = text(R.string.err_orphan_sets) }
             } }
             catch (e: Exception) { if (e is CancellationException) throw e; error = text(R.string.err_load_records, e.uiText()) }
         }

@@ -32,7 +32,7 @@ class ReviewRegressionTest {
 
     // Deliberately handwritten public interchange format, independent of Backup.encode.
     private val fixture = """
-        {"format":"hitoset","version":3,"exercises":[],"sets":[
+        {"format":"hitoset","version":1,"exercises":[],"sets":[
           {"id":"00000000-0000-0000-0000-000000000001","date":"2026-10-06","exerciseId":"bench-press","position":0,"weightGrams":22500,"reps":8,"seconds":null,"perSide":true,"warmup":true},
           {"id":"00000000-0000-0000-0000-000000000002","date":"2026-10-06","exerciseId":"bodyweight-squat","position":2,"weightGrams":null,"reps":12,"seconds":null,"perSide":false,"warmup":false},
           {"id":"00000000-0000-0000-0000-000000000003","date":"2026-10-06","exerciseId":"plank","position":4,"weightGrams":null,"reps":null,"seconds":45,"perSide":false,"warmup":true},
@@ -114,7 +114,7 @@ class ReviewRegressionTest {
 
     @Test fun duplicateObjectKeysRejectedEvenWhenValuesAgree() = runBlocking {
         records.save(weight(90), false)
-        rejectsWithoutChangingRows(fixture.replace("\"version\":3", "\"version\":3,\"version\":3"))
+        rejectsWithoutChangingRows(fixture.replace("\"version\":1", "\"version\":1,\"version\":1"))
         rejectsWithoutChangingRows(fixture.replace("\"reps\":8", "\"reps\":99,\"reps\":8"))
     }
 

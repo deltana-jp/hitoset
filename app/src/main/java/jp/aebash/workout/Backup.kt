@@ -11,14 +11,12 @@ data class ExportPlan(val json: String, val exportedCount: Int, val excluded: Li
 object Backup {
     const val MAX_BYTES = 5 * 1024 * 1024
     const val MAX_RECORDS = 20000
-    // The only format read or written; earlier ones held a weight mode the exercise's kind now decides.
-    const val VERSION = 3
+    const val VERSION = 1
     // The file carries its own exercises, so it is checked against those and never against this device's list.
-    private fun dictionary(exercises: List<Exercise>): (String) -> Exercise? = (Exercises.builtIn + exercises).associateBy { it.id }::get
     fun encode(records: List<SetRecord>, exercises: List<Exercise>): String {
         need(records.size <= MAX_RECORDS, R.string.err_backup_too_many)
         need(exercises.size <= Exercises.MAX_CUSTOM, R.string.err_too_many_exercises, Exercises.MAX_CUSTOM)
-        val find = dictionary(exercises)
+        val find = Exercises.dictionary(exercises)
         val rows = JSONArray()
         records.forEach { s ->
             Rules.validate(s, find)
@@ -28,7 +26,7 @@ object Backup {
                 .put("seconds", s.seconds ?: JSONObject.NULL).put("perSide", s.perSide).put("warmup", s.warmup))
         }
         val root = JSONObject().put("format", "hitoset").put("version", VERSION).put("exercises", JSONArray().also { list ->
-            exercises.forEach { e -> list.put(JSONObject().put("id", Rules.exercise(e).id).put("name", e.ja).put("kind", e.kind).put("group", e.group.name)) }
+            exercises.forEach { e -> list.put(JSONObject().put("id", Rules.exercise(e).id).put("name", e.name).put("kind", e.kind.name).put("group", e.group.name)) }
         })
         val result = root.put("sets", rows).toString(2)
         need(result.toByteArray(Charsets.UTF_8).size <= MAX_BYTES, R.string.err_backup_too_large)
@@ -37,7 +35,7 @@ object Backup {
     // Recovery is explicit: callers must show every excluded record before writing this plan.
     // encode/decode remain strict, so the resulting file can be restored by the normal importer.
     fun exportPlan(records: List<SetRecord>, exercises: List<Exercise>): ExportPlan {
-        val find = dictionary(exercises)
+        val find = Exercises.dictionary(exercises)
         val valid = mutableListOf<SetRecord>()
         val excluded = mutableListOf<ExcludedSet>()
         val ids = HashSet<String>()
@@ -80,11 +78,12 @@ object Backup {
                 val o = list.getJSONObject(i)
                 fun string(key: String) = (o.get(key) as? String) ?: fail(R.string.err_bad_string, key)
                 val group = string("group").let { name -> ExerciseGroup.entries.firstOrNull { it.name == name } } ?: fail(R.string.err_exercise_group)
-                Rules.exercise(Exercise(string("id"), string("name"), string("name"), string("kind"), group))
+                val kind = string("kind").let { name -> Kind.entries.firstOrNull { it.name == name } } ?: fail(R.string.err_exercise_kind)
+                Rules.exercise(Exercise(string("id"), string("name"), kind, group))
             }
         }
         need(exercises.map { it.id }.distinct().size == exercises.size, R.string.err_duplicate_exercise_id)
-        val find = dictionary(exercises)
+        val find = Exercises.dictionary(exercises)
         val rows = root.getJSONArray("sets")
         need(rows.length() <= MAX_RECORDS, R.string.err_too_many_records)
         val result = (0 until rows.length()).map { i ->
