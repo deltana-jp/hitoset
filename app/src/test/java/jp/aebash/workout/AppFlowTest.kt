@@ -1,5 +1,7 @@
 package jp.aebash.workout
 
+import java.time.LocalDate
+
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import org.junit.Rule
@@ -96,7 +98,7 @@ class AppFlowTest {
     @Test fun recentExerciseIsOfferedOnAnEmptyDayAndADayWithoutRecordsOpensForInput() {
         gone("記録を読み込んでいます")
         val vm = androidx.lifecycle.ViewModelProvider(compose.activity)[WorkoutViewModel::class.java]
-        val past = SetRecord("00000000-0000-0000-0000-000000000001", "2020-01-06", "plank", 0, null, null, 45, false, false)
+        val past = SetRecord("00000000-0000-0000-0000-000000000001", ymd("2020-01-06"), "plank", null, null, 45, false, false)
         compose.runOnIdle { vm.save(past, false) {} }
         // Nothing today, but the exercise used before is one tap away with what it was last time.
         shown("最近の種目")
@@ -109,7 +111,7 @@ class AppFlowTest {
         compose.onNodeWithTag("records").performScrollToIndex(0)
         compose.onNodeWithText("1 セット · 1 種目").assertExists()
         compose.onNodeWithText("最近の種目").assertDoesNotExist()
-        compose.runOnIdle { org.junit.Assert.assertNotEquals("2020-01-06", vm.rows.first().date) }
+        compose.runOnIdle { org.junit.Assert.assertNotEquals(ymd("2020-01-06"), vm.rows.first().date) }
         // A recorded day opens for reading.
         compose.onNodeWithText("履歴").performClick()
         compose.onNodeWithTag("history").performScrollToNode(hasText("2020-01-06（月）"))

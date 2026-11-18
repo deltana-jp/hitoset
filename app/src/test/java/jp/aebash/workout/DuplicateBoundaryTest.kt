@@ -1,5 +1,7 @@
 package jp.aebash.workout
 
+import java.time.LocalDate
+
 import android.app.Application
 import android.os.SystemClock
 import androidx.lifecycle.ViewModelProvider
@@ -21,7 +23,7 @@ import java.util.TimeZone
 
 /**
  * Real ViewModel and file-backed Room; only Android's monotonic clock is virtual.
- * No Compose auto-advancing clock and no reflection into lastDuplicate/busy/ready.
+ * No Compose auto-advancing clock and no reflection into lastDuplicate/ready.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [26, 35])
@@ -31,9 +33,9 @@ class DuplicateBoundaryTest {
     private lateinit var store: ViewModelStore
     private lateinit var vm: WorkoutViewModel
     private lateinit var originalZone: TimeZone
-    private val day = "2026-10-06"
+    private val day = ymd("2026-10-06")
     private val source = SetRecord(
-        "00000000-0000-0000-0000-000000000001", day, "bench-press", 0,
+        "00000000-0000-0000-0000-000000000001", day, "bench-press",
         22500, 8, null, true, true
     )
 
@@ -68,9 +70,8 @@ class DuplicateBoundaryTest {
         awaitSettled { !vm.busy && vm.rows.size == count }
         assertNull(vm.error)
         assertEquals(count, vm.rows.map { it.id }.distinct().size)
-        assertEquals((0 until count).map(Int::toLong), vm.rows.map { it.position })
         vm.rows.forEach { row ->
-            assertEquals(source.copy(id = row.id, position = row.position), row)
+            assertEquals(source.copy(id = row.id), row)
         }
     }
 
@@ -83,13 +84,10 @@ class DuplicateBoundaryTest {
         assertEquals(target, SystemClock.elapsedRealtime())
     }
 
-    private fun assertRejectedWithoutBusyOrChange() {
+    private fun assertRejectedWithoutChange() {
         val before = vm.rows.toList()
-        assertFalse(vm.busy)
-        vm.duplicate(source, day)
-        // run() sets busy synchronously on accepted operations, so this also
-        // distinguishes immediate rejection from a not-yet-observed Room write.
-        assertFalse("Rejected tap must not start a save", vm.busy)
+        // duplicate reports whether it started a save, so a rejection is told from a not-yet-observed Room write.
+        assertFalse("Rejected tap must not start a save", vm.duplicate(source, day))
         assertEquals(before, vm.rows)
         assertNull(vm.error)
     }
@@ -100,7 +98,7 @@ class DuplicateBoundaryTest {
         awaitRows(2)
         advanceTo(firstTap + 699)
         assertEquals(699L, SystemClock.elapsedRealtime() - firstTap)
-        assertRejectedWithoutBusyOrChange()
+        assertRejectedWithoutChange()
         advance(1)
         assertEquals(700L, SystemClock.elapsedRealtime() - firstTap)
         vm.duplicate(source, day)
@@ -116,11 +114,10 @@ class DuplicateBoundaryTest {
         }
         awaitRows(2)
         assertTrue("Room write must finish within the debounce window", SystemClock.elapsedRealtime() - sameInstant < 700)
-        // Repeat after the first SQL write finishes: busy alone cannot hide
-        // a missing debounce implementation.
+        // Repeat after the first SQL write finishes, so only the debounce can reject these.
         repeat(20) {
             assertTrue("Second burst must remain within the original 700ms window", SystemClock.elapsedRealtime() - sameInstant < 700)
-            assertRejectedWithoutBusyOrChange()
+            assertRejectedWithoutChange()
         }
         awaitRows(2)
     }
@@ -134,7 +131,7 @@ class DuplicateBoundaryTest {
         // Several rejected taps, with the last exactly 1ms before acceptance.
         listOf(settled, settled + (firstTap + 699 - settled) / 2, firstTap + 699).forEach { target ->
             advanceTo(target)
-            assertRejectedWithoutBusyOrChange()
+            assertRejectedWithoutChange()
         }
         advance(1)
         assertEquals(700L, SystemClock.elapsedRealtime() - firstTap)
@@ -150,7 +147,7 @@ class DuplicateBoundaryTest {
         advanceTo(firstTap + 699)
         TimeZone.setDefault(TimeZone.getTimeZone("America/Los_Angeles"))
         assertEquals(699L, SystemClock.elapsedRealtime() - firstTap)
-        assertRejectedWithoutBusyOrChange()
+        assertRejectedWithoutChange()
         TimeZone.setDefault(TimeZone.getTimeZone("Asia/Tokyo"))
         advance(1)
         assertEquals(700L, SystemClock.elapsedRealtime() - firstTap)
@@ -169,7 +166,7 @@ class DuplicateBoundaryTest {
         ShadowSystemClock.simulateDeepSleep(Duration.ofMillis(remaining))
         assertEquals(uptime, SystemClock.uptimeMillis())
         assertEquals(firstTap + 699, SystemClock.elapsedRealtime())
-        assertRejectedWithoutBusyOrChange()
+        assertRejectedWithoutChange()
         ShadowSystemClock.simulateDeepSleep(Duration.ofMillis(1))
         assertEquals(firstTap + 700, SystemClock.elapsedRealtime())
         assertEquals(uptime, SystemClock.uptimeMillis())

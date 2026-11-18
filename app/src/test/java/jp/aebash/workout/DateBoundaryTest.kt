@@ -1,5 +1,7 @@
 package jp.aebash.workout
 
+import java.time.LocalDate
+
 import androidx.activity.compose.setContent
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -54,14 +56,14 @@ class DateBoundaryTest {
         compose.onNodeWithText("実施日  2026-10-06").assertExists()
         save()
         await { vm.rows.size == 1 }
-        assertEquals("2026-10-06", vm.rows.single().date)
+        assertEquals(ymd("2026-10-06"), vm.rows.single().date)
         compose.onNodeWithText("10/07").assertExists()
         compose.onNodeWithText("0 セット · 0 種目").assertExists()
         add("30")
         compose.onNodeWithText("実施日  2026-10-07").assertExists()
         save()
         await { vm.rows.size == 2 }
-        assertEquals(listOf("2026-10-07", "2026-10-06"), vm.rows.map { it.date })
+        assertEquals(listOf(ymd("2026-10-07"), ymd("2026-10-06")), vm.rows.map { it.date })
         assertEquals(listOf(30000L, 22500L), vm.rows.map { it.weightGrams })
     }
 
@@ -78,7 +80,7 @@ class DateBoundaryTest {
         add("30")
         compose.onNodeWithText("実施日  2026-10-06").assertExists()
         save(); await { vm.rows.size == 2 }
-        assertEquals(listOf("2026-10-06", "2026-10-06"), vm.rows.map { it.date })
+        assertEquals(listOf(ymd("2026-10-06"), ymd("2026-10-06")), vm.rows.map { it.date })
         compose.onNodeWithText("記録").performClick()
         compose.onNodeWithText("10/07").assertExists()
         compose.onNodeWithText("0 セット · 0 種目").assertExists()
@@ -94,12 +96,12 @@ class DateBoundaryTest {
         compose.onNodeWithText("実施日  2026-10-07").assertExists()
         save(); await { vm.rows.size == 1 }
         compose.onNodeWithText("10/06").assertExists()
-        assertEquals("2026-10-07", vm.rows.single().date)
+        assertEquals(ymd("2026-10-07"), vm.rows.single().date)
         compose.onNodeWithText("0 セット · 0 種目").assertExists()
         compose.runOnIdle { TimeZone.setDefault(TimeZone.getTimeZone("Asia/Tokyo")) }
         pollDate()
         compose.onNodeWithText("10/07").assertExists()
         compose.onNodeWithText("1 セット · 1 種目").assertExists()
-        assertEquals("2026-10-07", vm.rows.single().date)
+        assertEquals(ymd("2026-10-07"), vm.rows.single().date)
     }
 }

@@ -2,7 +2,7 @@ This app includes the following open source software, distributed under the Apac
 
 - Android Jetpack (AndroidX): Activity, Annotation, Arch Core, Autofill, Collection, Compose, Concurrent, Core, CustomView, Emoji2, Graphics, Interpolator, Lifecycle, ProfileInstaller, Room, SavedState, SQLite, Startup, Tracing, VersionedParcelable
   Copyright The Android Open Source Project
-- Kotlin Standard Library, kotlinx.coroutines, JetBrains Java Annotations
+- Kotlin Standard Library, kotlinx.coroutines, kotlinx.serialization, JetBrains Java Annotations
   Copyright JetBrains s.r.o. and Kotlin Programming Language contributors
 - Guava ListenableFuture
   Copyright The Guava Authors

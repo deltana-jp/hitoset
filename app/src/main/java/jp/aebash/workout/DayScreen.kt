@@ -26,18 +26,13 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import java.time.LocalDate
 import java.time.format.TextStyle
-import java.time.format.DateTimeParseException
 
 // The date with its weekday in the display language, e.g. "2026-10-31（土）" or "2026-10-31 (Sat)".
-fun dayLabel(date: String, res: Resources): String {
-    val parsed = try {
-        LocalDate.parse(date)
-    } catch (_: DateTimeParseException) {
-        return date
-    }
-    return res.getString(R.string.day_label, date, parsed.dayOfWeek.getDisplayName(TextStyle.SHORT, res.configuration.locales[0]))
-}
-@Composable @ReadOnlyComposable fun dayLabel(date: String): String {
+fun dayLabel(date: LocalDate, res: Resources): String =
+    res.getString(R.string.day_label, date.toString(), date.dayOfWeek.getDisplayName(TextStyle.SHORT, res.configuration.locales[0]))
+// Month and day, e.g. "10/31", for a date whose year goes without saying.
+fun LocalDate.monthDay() = "%02d/%02d".format(monthValue, dayOfMonth)
+@Composable @ReadOnlyComposable fun dayLabel(date: LocalDate): String {
     LocalConfiguration.current // recompose on configuration (locale) change
     return dayLabel(date, LocalContext.current.resources)
 }
@@ -46,13 +41,13 @@ fun dayLabel(date: String, res: Resources): String {
 class DayExercise(val exercise: Exercise, val sets: List<SetRecord>, val reference: List<SetRecord>)
 
 // The day's exercises in the order they were first recorded.
-fun dayExercises(rows: List<SetRecord>, date: String): List<DayExercise> =
-    rows.filter { it.date == date }.sortedBy { it.position }.groupBy { it.exerciseId }
-        .map { (id, sets) -> DayExercise(Exercises.get(id), sets, referenceSets(rows, id, date)) }
-fun referenceSets(rows: List<SetRecord>, exerciseId: String, date: String): List<SetRecord> {
+fun dayExercises(rows: List<SetRecord>, date: LocalDate, catalog: Map<String, Exercise>): List<DayExercise> =
+    rows.filter { it.date == date }.groupBy { it.exerciseId }
+        .map { (id, sets) -> DayExercise(catalog.getValue(id), sets, referenceSets(rows, id, date)) }
+fun referenceSets(rows: List<SetRecord>, exerciseId: String, date: LocalDate): List<SetRecord> {
     val earlier = rows.filter { it.exerciseId == exerciseId && it.date < date }
     val last = earlier.maxOfOrNull { it.date } ?: return emptyList()
-    return earlier.filter { it.date == last }.sortedBy { it.position }
+    return earlier.filter { it.date == last }
 }
 
 @Composable private fun dayCounts(sets: Int, exercises: Int) = stringResource(R.string.day_summary,
@@ -63,16 +58,15 @@ fun referenceSets(rows: List<SetRecord>, exerciseId: String, date: String): List
  * offered below) and for a past day opened from the history (editable only while its edit mode is on).
  */
 @Composable fun DayContent(
-    vm: WorkoutViewModel, date: String, editable: Boolean, suggestRecent: Boolean, empty: String,
+    rows: List<SetRecord>, catalog: Map<String, Exercise>, date: LocalDate, editable: Boolean, suggestRecent: Boolean, empty: String,
     onAdd: (String) -> Unit, onDuplicate: (SetRecord) -> Unit, onEdit: (SetRecord) -> Unit, onDelete: (SetRecord) -> Unit,
     onProgress: (String) -> Unit, modifier: Modifier = Modifier, header: @Composable () -> Unit,
 ) {
-    val day = remember(vm.rows, date, Exercises.all) { dayExercises(vm.rows, date) }
-    val recent = remember(vm.rows, date, suggestRecent, Exercises.all) {
+    val day = remember(rows, date, catalog) { dayExercises(rows, date, catalog) }
+    val recent = remember(rows, date, suggestRecent, catalog) {
         if (!suggestRecent) emptyList()
-        else recentExercises(vm.rows).filter { e -> day.none { it.exercise.id == e.id } }.map { DayExercise(it, emptyList(), referenceSets(vm.rows, it.id, date)) }
+        else recentExercises(rows, catalog).filter { e -> day.none { it.exercise.id == e.id } }.map { DayExercise(it, emptyList(), referenceSets(rows, it.id, date)) }
     }
-    val enabled = vm.ready && !vm.busy
     // The bottom space lets the last card scroll clear of the add-exercise FAB.
     LazyColumn(modifier.testTag("records"), verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(bottom = 88.dp)) {
         item {
@@ -80,16 +74,16 @@ fun referenceSets(rows: List<SetRecord>, exerciseId: String, date: String): List
             Text(dayCounts(day.sumOf { it.sets.size }, day.size), modifier = Modifier.padding(vertical = 8.dp), style = MaterialTheme.typography.labelLarge)
         }
         if (day.isEmpty()) item { Text(empty, modifier = Modifier.padding(vertical = 16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant) }
-        items(day, key = { it.exercise.id }) { ExerciseCard(it, vm.rows, date, editable, enabled, onAdd, onDuplicate, onEdit, onDelete, onProgress) }
+        items(day, key = { it.exercise.id }) { ExerciseCard(it, rows, date, editable, onAdd, onDuplicate, onEdit, onDelete, onProgress) }
         if (recent.isNotEmpty()) {
             item { Text(stringResource(R.string.recent_exercises), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 12.dp)) }
-            items(recent, key = { "recent-${it.exercise.id}" }) { ExerciseCard(it, vm.rows, date, editable, enabled, onAdd, onDuplicate, onEdit, onDelete, onProgress) }
+            items(recent, key = { "recent-${it.exercise.id}" }) { ExerciseCard(it, rows, date, editable, onAdd, onDuplicate, onEdit, onDelete, onProgress) }
         }
     }
 }
 
 @Composable private fun ExerciseCard(
-    item: DayExercise, rows: List<SetRecord>, date: String, editable: Boolean, enabled: Boolean,
+    item: DayExercise, rows: List<SetRecord>, date: LocalDate, editable: Boolean,
     onAdd: (String) -> Unit, onDuplicate: (SetRecord) -> Unit, onEdit: (SetRecord) -> Unit, onDelete: (SetRecord) -> Unit, onProgress: (String) -> Unit,
 ) {
     val recorded = item.sets.isNotEmpty()
@@ -103,10 +97,10 @@ fun referenceSets(rows: List<SetRecord>, exerciseId: String, date: String): List
             }
             if (item.reference.isNotEmpty()) {
                 val separator = stringResource(R.string.list_separator)
-                val summaries = item.reference.map { it.summary().str() }.joinToString(separator)
+                val summaries = item.reference.map { it.summary(item.exercise.kind).str() }.joinToString(separator)
                 // Month/day is enough within the same year; an older record shows its year so it is not taken for a recent one.
                 val last = item.reference.first().date
-                Text(stringResource(R.string.reference_sets, if (last.take(4) == date.take(4)) last.substring(5).replace('-', '/') else last, summaries),
+                Text(stringResource(R.string.reference_sets, if (last.year == date.year) last.monthDay() else last.toString(), summaries),
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.padding(end = 8.dp))
             }
@@ -115,18 +109,18 @@ fun referenceSets(rows: List<SetRecord>, exerciseId: String, date: String): List
                 val actionLabel = stringResource(R.string.set_actions, i + 1)
                 val editLabel = stringResource(R.string.edit_set_action, item.exercise.label(), i + 1)
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f).heightIn(min = 48.dp).then(if (editable) Modifier.clickable(enabled = enabled, onClickLabel = editLabel) { onEdit(s) } else Modifier),
+                    Column(Modifier.weight(1f).heightIn(min = 48.dp).then(if (editable) Modifier.clickable(onClickLabel = editLabel) { onEdit(s) } else Modifier),
                         verticalArrangement = Arrangement.Center) {
                         Text(stringResource(R.string.set_number, i + 1) + if (s.warmup) stringResource(R.string.warmup_suffix) else "", style = MaterialTheme.typography.labelSmall)
-                        Text(s.summary().str(), style = MaterialTheme.typography.titleMedium)
+                        Text(s.summary(item.exercise.kind).str(), style = MaterialTheme.typography.titleMedium)
                     }
                     if (editable) {
                         var menu by remember { mutableStateOf(false) }
                         Box {
-                            IconButton(onClick = { menu = true }, enabled = enabled) { Icon(painterResource(R.drawable.ic_more), contentDescription = actionLabel) }
+                            IconButton(onClick = { menu = true }) { Icon(painterResource(R.drawable.ic_more), contentDescription = actionLabel) }
                             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                                DropdownMenuItem(text = { Text(stringResource(R.string.edit)) }, onClick = { menu = false; onEdit(s) }, enabled = enabled)
-                                DropdownMenuItem(text = { Text(stringResource(R.string.delete)) }, onClick = { menu = false; onDelete(s) }, enabled = enabled)
+                                DropdownMenuItem(text = { Text(stringResource(R.string.edit)) }, onClick = { menu = false; onEdit(s) })
+                                DropdownMenuItem(text = { Text(stringResource(R.string.delete)) }, onClick = { menu = false; onDelete(s) })
                             }
                         }
                     }
@@ -136,9 +130,9 @@ fun referenceSets(rows: List<SetRecord>, exerciseId: String, date: String): List
                 // Copies the last set of this exercise: today's if there is one, else the last of the previous day.
                 val source = lastSet(rows, item.exercise.id, date)
                 Row(Modifier.padding(top = 8.dp, end = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onClick = { source?.let(onDuplicate) }, enabled = enabled && source != null, modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                    OutlinedButton(onClick = { source?.let(onDuplicate) }, enabled = source != null, modifier = Modifier.weight(1f).heightIn(min = 48.dp),
                         contentPadding = PaddingValues(horizontal = 12.dp)) { Text(stringResource(R.string.duplicate_set), maxLines = 1, overflow = TextOverflow.Ellipsis) }
-                    Button(onClick = { onAdd(item.exercise.id) }, enabled = enabled, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text(stringResource(R.string.add_set)) }
+                    Button(onClick = { onAdd(item.exercise.id) }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text(stringResource(R.string.add_set)) }
                 }
             }
         }
@@ -146,16 +140,16 @@ fun referenceSets(rows: List<SetRecord>, exerciseId: String, date: String): List
 }
 
 // Read-only list of recorded days, newest first.
-@Composable fun HistoryList(vm: WorkoutViewModel, onPickDate: () -> Unit, onOpen: (String) -> Unit, modifier: Modifier = Modifier, state: androidx.compose.foundation.lazy.LazyListState = rememberLazyListState()) {
-    val days = remember(vm.rows, Exercises.all) {
-        vm.rows.groupBy { it.date }.toSortedMap(compareByDescending { it }).map { (date, sets) ->
-            date to sets.sortedBy { it.position }.groupBy { it.exerciseId }.map { (id, list) -> Exercises.get(id) to list.size }
+@Composable fun HistoryList(rows: List<SetRecord>, catalog: Map<String, Exercise>, enabled: Boolean, onPickDate: () -> Unit, onOpen: (LocalDate) -> Unit, modifier: Modifier = Modifier, state: androidx.compose.foundation.lazy.LazyListState = rememberLazyListState()) {
+    val days = remember(rows, catalog) {
+        rows.groupBy { it.date }.toSortedMap(compareByDescending { it }).map { (date, sets) ->
+            date to sets.groupBy { it.exerciseId }.map { (id, list) -> catalog.getValue(id) to list.size }
         }
     }
     LazyColumn(modifier.testTag("history"), state = state, verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(bottom = 12.dp)) {
-        item { TextButton(onClick = onPickDate, enabled = vm.ready, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.pick_date)) } }
+        item { TextButton(onClick = onPickDate, enabled = enabled, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.pick_date)) } }
         if (days.isEmpty()) item { Text(stringResource(R.string.history_empty), modifier = Modifier.padding(vertical = 16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant) }
-        items(days, key = { it.first }) { (date, exercises) ->
+        items(days, key = { it.first.toString() }) { (date, exercises) ->
             Card(onClick = { onOpen(date) }, modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp)) {
                     Text(dayLabel(date), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
@@ -169,10 +163,10 @@ fun referenceSets(rows: List<SetRecord>, exerciseId: String, date: String): List
 }
 
 // Every exercise that has a record, most recently used first; the way into its progress.
-@Composable fun ExerciseList(vm: WorkoutViewModel, onOpen: (String) -> Unit, modifier: Modifier = Modifier, state: androidx.compose.foundation.lazy.LazyListState = rememberLazyListState()) {
-    val list = remember(vm.rows, Exercises.all) {
-        val dates = vm.rows.groupBy({ it.exerciseId }, { it.date })
-        recentExercises(vm.rows, Int.MAX_VALUE).map { e -> e to dates.getValue(e.id).distinct() }
+@Composable fun ExerciseList(rows: List<SetRecord>, catalog: Map<String, Exercise>, onOpen: (String) -> Unit, modifier: Modifier = Modifier, state: androidx.compose.foundation.lazy.LazyListState = rememberLazyListState()) {
+    val list = remember(rows, catalog) {
+        val dates = rows.groupBy({ it.exerciseId }, { it.date })
+        recentExercises(rows, catalog, Int.MAX_VALUE).map { e -> e to dates.getValue(e.id).distinct() }
     }
     LazyColumn(modifier.testTag("exercises"), state = state, verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(bottom = 12.dp)) {
         if (list.isEmpty()) item { Text(stringResource(R.string.exercises_empty), modifier = Modifier.padding(vertical = 16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant) }
@@ -180,7 +174,7 @@ fun referenceSets(rows: List<SetRecord>, exerciseId: String, date: String): List
             Card(onClick = { onOpen(e.id) }, modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp)) {
                     Text(e.label(), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                    Text(stringResource(R.string.exercise_last, dates.max(), pluralStringResource(R.plurals.count_days, dates.size, dates.size)),
+                    Text(stringResource(R.string.exercise_last, dates.max().toString(), pluralStringResource(R.plurals.count_days, dates.size, dates.size)),
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }

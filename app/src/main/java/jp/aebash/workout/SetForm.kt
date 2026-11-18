@@ -1,5 +1,7 @@
 package jp.aebash.workout
 
+import java.time.LocalDate
+
 // The editor field an error belongs to. OTHER is shown below the fields: the date and the set as a whole.
 enum class SetField { WEIGHT, REPS, SECONDS, MINUTES, CARDIO_SECONDS, OTHER }
 
@@ -8,7 +10,7 @@ class InvalidFieldException(val field: SetField, override val text: UiText) : Il
 // The set editor's fields as typed. The exercise's kind decides which of them are read: seconds for a hold,
 // minutes and cardioSeconds for cardio, weight and reps otherwise.
 data class SetForm(
-    val date: String, val weight: String = "", val reps: String = "", val seconds: String = "",
+    val date: LocalDate, val weight: String = "", val reps: String = "", val seconds: String = "",
     val minutes: String = "", val cardioSeconds: String = "", val perSide: Boolean = false, val warmup: Boolean = false,
 )
 
@@ -17,8 +19,7 @@ private fun <T> SetField.check(block: () -> T): T = try { block() } catch (e: Ru
 }
 
 // Reads the form into a set of ex, or throws InvalidFieldException naming the first field at fault.
-fun SetForm.toRecord(id: String, ex: Exercise, position: Long, find: (String) -> Exercise? = Exercises::find): SetRecord {
-    val validDate = SetField.OTHER.check { Rules.date(date) }
+fun SetForm.toRecord(id: String, ex: Exercise): SetRecord {
     val grams = SetField.WEIGHT.check {
         when (ex.kind) {
             Kind.WEIGHT -> Rules.grams(weight)
@@ -37,6 +38,6 @@ fun SetForm.toRecord(id: String, ex: Exercise, position: Long, find: (String) ->
         }
         Kind.WEIGHT, Kind.BODYWEIGHT -> null
     }
-    val record = SetRecord(id, validDate, ex.id, position, grams, count, duration, perSide && !ex.kind.timed, warmup && ex.kind != Kind.CARDIO)
-    return SetField.OTHER.check { Rules.validate(record, find) }
+    val record = SetRecord(id, date, ex.id, grams, count, duration, perSide && ex.kind.allowsPerSide, warmup && ex.kind.allowsWarmup)
+    return SetField.OTHER.check { Rules.validate(record) { ex } }
 }

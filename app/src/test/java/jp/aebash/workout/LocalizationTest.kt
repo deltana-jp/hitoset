@@ -1,5 +1,7 @@
 package jp.aebash.workout
 
+import java.time.LocalDate
+
 import android.content.Context
 import android.content.res.Configuration
 import android.content.res.Resources
@@ -26,16 +28,16 @@ class LocalizationTest {
         val config = Configuration(context.resources.configuration).apply { setLocale(locale) }
         return context.createConfigurationContext(config).resources
     }
-    private val row = SetRecord("00000000-0000-0000-0000-000000000001", "2025-01-02", "bench-press", 0,
+    private val row = SetRecord("00000000-0000-0000-0000-000000000001", ymd("2025-01-02"), "bench-press",
         22500, 8, null, true, false)
 
     @Test fun summariesAndPluralsInBothLanguages() {
         val en = resources(Locale.ENGLISH); val ja = resources(Locale.JAPANESE)
-        assertEquals("22.5 kg × 8 reps / per side", row.summary().resolve(en))
-        assertEquals("22.5 kg × 8 回 / 片側", row.summary().resolve(ja))
+        assertEquals("22.5 kg × 8 reps / per side", row.summary(Kind.WEIGHT).resolve(en))
+        assertEquals("22.5 kg × 8 回 / 片側", row.summary(Kind.WEIGHT).resolve(ja))
         val timed = row.copy(exerciseId = "plank", weightGrams = null, reps = null, seconds = 75, perSide = false)
-        assertEquals("1 min 15 s", timed.summary().resolve(en))
-        assertEquals("1分 15秒", timed.summary().resolve(ja))
+        assertEquals("1 min 15 s", timed.summary(Kind.TIME).resolve(en))
+        assertEquals("1分 15秒", timed.summary(Kind.TIME).resolve(ja))
         assertEquals("1 set", plural(R.plurals.count_sets, 1).resolve(en))
         assertEquals("2 sets", plural(R.plurals.count_sets, 2).resolve(en))
         assertEquals("2 セット", plural(R.plurals.count_sets, 2).resolve(ja))
@@ -50,7 +52,7 @@ class LocalizationTest {
     }
 
     @Test fun exerciseNamesAndSearchCoverBothLanguages() {
-        val bench = Exercises.get("bench-press")
+        val bench = builtIn("bench-press")
         assertEquals("Bench press", bench.nameIn(Lang.EN))
         assertEquals("ベンチプレス", bench.nameIn(Lang.JA))
         assertTrue(Exercises.builtIn.all { it.name.isNotBlank() && !it.en.isNullOrBlank() })
@@ -62,18 +64,10 @@ class LocalizationTest {
         val own = Exercise("custom-00000000-0000-0000-0000-000000000900", "懸垂", Kind.BODYWEIGHT, ExerciseGroup.OTHER)
         assertEquals(own.nameIn(Lang.JA), own.nameIn(Lang.EN))
         assertEquals("Other", ExerciseGroup.OTHER.label(Lang.EN)); assertEquals("その他", ExerciseGroup.OTHER.label(Lang.JA))
-        assertEquals("2026-10-31 (Sat)", dayLabel("2026-10-31", resources(Locale.ENGLISH)))
-        assertEquals("2026-10-31（土）", dayLabel("2026-10-31", resources(Locale.JAPANESE)))
+        assertEquals("2026-10-31 (Sat)", dayLabel(ymd("2026-10-31"), resources(Locale.ENGLISH)))
+        assertEquals("2026-10-31（土）", dayLabel(ymd("2026-10-31"), resources(Locale.JAPANESE)))
         assertEquals("8 reps", Metric.REPS.text(8).resolve(resources(Locale.ENGLISH)))
         assertEquals("1 min 15 s", Metric.TOTAL.text(75).resolve(resources(Locale.ENGLISH)))
-    }
-
-    @Test fun damagedDatesRemainVisibleInBothLanguages() {
-        for (locale in listOf(Locale.ENGLISH, Locale.JAPANESE)) {
-            for (date in listOf("2026-02-30", "not-a-date", "")) {
-                assertEquals(date, dayLabel(date, resources(locale)))
-            }
-        }
     }
 
     @Test fun englishAppFlow() {

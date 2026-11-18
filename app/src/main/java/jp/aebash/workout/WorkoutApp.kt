@@ -15,19 +15,18 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.semantics.disabled
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlinx.coroutines.delay
 import java.time.Instant
+import java.time.LocalDate
 import java.time.ZoneId
 import java.util.UUID
 
 // A past day opened from the history; editing is its edit mode.
-data class OpenDay(val date: String, val editing: Boolean) : java.io.Serializable
+data class OpenDay(val date: LocalDate, val editing: Boolean) : java.io.Serializable
 // The set being entered: a new one, or an existing one being corrected when editing (then id is that set's).
-data class SetDraft(val id: String, val date: String, val exerciseId: String, val editing: Boolean) : java.io.Serializable
+data class SetDraft(val id: String, val date: LocalDate, val exerciseId: String, val editing: Boolean) : java.io.Serializable
 // The exercise being added or renamed; name is what the name field starts from.
 data class ExerciseDraft(val id: String, val name: String) : java.io.Serializable
 
@@ -37,7 +36,7 @@ data class ExerciseDraft(val id: String, val name: String) : java.io.Serializabl
  */
 @Composable fun WorkoutApp(vm: WorkoutViewModel = viewModel(), now: () -> Instant = { Instant.now() }) {
     // Resolve the current device zone on each poll; an open draft keeps the date it was started on.
-    fun localToday() = now().atZone(ZoneId.systemDefault()).toLocalDate().toString()
+    fun localToday() = now().atZone(ZoneId.systemDefault()).toLocalDate()
     var tab by rememberSaveable { mutableIntStateOf(0) }
     var historyMode by rememberSaveable { mutableIntStateOf(0) }
     val dayListState = rememberLazyListState()
@@ -47,18 +46,18 @@ data class ExerciseDraft(val id: String, val name: String) : java.io.Serializabl
     var settings by rememberSaveable { mutableStateOf(false) }
     var openDay by rememberSaveable { mutableStateOf<OpenDay?>(null) }
     // The day the exercise being picked will be recorded on; null while the picker is closed.
-    var pickerDate by rememberSaveable { mutableStateOf<String?>(null) }
+    var pickerDate by rememberSaveable { mutableStateOf<LocalDate?>(null) }
     var progressId by rememberSaveable { mutableStateOf<String?>(null) }
     var exerciseDraft by rememberSaveable { mutableStateOf<ExerciseDraft?>(null) }
     var setDraft by rememberSaveable { mutableStateOf<SetDraft?>(null) }
     val snack = remember { SnackbarHostState() }
     val resources = LocalContext.current.resources
     LaunchedEffect(vm.notice) { vm.notice?.let { snack.showSnackbar(it.resolve(resources)); vm.clearNotice() } }
-    val export = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { if (it != null) vm.export(it) else vm.cancelExport() }
+    val export = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { it?.let(vm::export) }
     val restore = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { it?.let(vm::previewImport) }
     // A day without records opens ready for input; one with records opens for reading like any other.
     val pickDay = rememberDatePicker(today) { picked -> openDay = OpenDay(picked, editing = vm.rows.none { it.date == picked }) }
-    fun addSet(exerciseId: String, date: String) { setDraft = SetDraft(UUID.randomUUID().toString(), date, exerciseId, editing = false) }
+    fun addSet(exerciseId: String, date: LocalDate) { setDraft = SetDraft(UUID.randomUUID().toString(), date, exerciseId, editing = false) }
     fun openEditor(s: SetRecord) { setDraft = SetDraft(s.id, s.date, s.exerciseId, editing = true) }
     val detail = openDay.takeIf { tab == 1 && !settings }
     // The day new exercises go to from the bottom button: today, or the past day being edited.
@@ -67,10 +66,7 @@ data class ExerciseDraft(val id: String, val name: String) : java.io.Serializabl
     BackHandler(detail != null) { openDay = null }
     Scaffold(
         floatingActionButton = {
-            // A FAB has no disabled state, so it ignores taps and says so to accessibility while records load or save.
-            val canAdd = vm.ready && !vm.busy
-            if (inputDay != null) ExtendedFloatingActionButton(onClick = { if (canAdd) pickerDate = inputDay },
-                modifier = Modifier.semantics { if (!canAdd) disabled() }) { Text(stringResource(R.string.add_exercise)) }
+            if (inputDay != null && vm.ready) ExtendedFloatingActionButton(onClick = { pickerDate = inputDay }) { Text(stringResource(R.string.add_exercise)) }
         },
         bottomBar = {
             Column(Modifier.navigationBarsPadding().background(MaterialTheme.colorScheme.surface)) {
@@ -93,25 +89,25 @@ data class ExerciseDraft(val id: String, val name: String) : java.io.Serializabl
             if (!vm.ready) { LinearProgressIndicator(Modifier.fillMaxWidth()); Text(stringResource(R.string.loading_records)) }
             if (vm.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
             when {
-                settings -> SettingsScreen(vm, onBack = { settings = false }, onExport = { vm.prepareExport { export.launch("hitoset-$today.json") } },
+                settings -> SettingsScreen(vm.rows.size, vm.ready && !vm.busy, onBack = { settings = false }, onExport = { export.launch("hitoset-$today.json") },
                     onRestore = { restore.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) })
-                tab == 0 -> DayContent(vm, today, editable = true, suggestRecent = true, empty = stringResource(R.string.empty_today),
+                tab == 0 -> DayContent(vm.rows, vm.catalog, today, editable = true, suggestRecent = true, empty = stringResource(R.string.empty_today),
                     onAdd = { addSet(it, today) }, onDuplicate = { vm.duplicate(it, today) }, onEdit = ::openEditor, onDelete = { vm.delete(it) {} },
                     onProgress = { progressId = it }, modifier = Modifier.weight(1f)) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Text(stringResource(R.string.today_records), style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
-                        Text(today.substring(5).replace('-', '/'))
+                        Text(today.monthDay())
                         TextButton(onClick = { settings = true }) { Text(stringResource(R.string.settings)) }
                     }
                 }
-                detail != null -> DayContent(vm, detail.date, editable = detail.editing, suggestRecent = false,
+                detail != null -> DayContent(vm.rows, vm.catalog, detail.date, editable = detail.editing, suggestRecent = false,
                     empty = stringResource(if (detail.editing) R.string.empty_day_editing else R.string.empty_day),
                     onAdd = { addSet(it, detail.date) }, onDuplicate = { vm.duplicate(it, detail.date) }, onEdit = ::openEditor, onDelete = { vm.delete(it) {} },
                     onProgress = { progressId = it }, modifier = Modifier.weight(1f)) {
                     TextButton(onClick = { openDay = null }, contentPadding = PaddingValues(0.dp)) { Text(stringResource(R.string.history_back)) }
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Text(dayLabel(detail.date), style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
-                        TextButton(onClick = { openDay = detail.copy(editing = !detail.editing) }, enabled = !vm.busy) { Text(stringResource(if (detail.editing) R.string.done else R.string.edit_day)) }
+                        TextButton(onClick = { openDay = detail.copy(editing = !detail.editing) }) { Text(stringResource(if (detail.editing) R.string.done else R.string.edit_day)) }
                     }
                 }
                 else -> {
@@ -120,20 +116,20 @@ data class ExerciseDraft(val id: String, val name: String) : java.io.Serializabl
                             FilterChip(selected = historyMode == index, onClick = { historyMode = index }, label = { Text(stringResource(label)) })
                         }
                     }
-                    if (historyMode == 0) HistoryList(vm, onPickDate = pickDay, onOpen = { openDay = OpenDay(it, editing = false) }, modifier = Modifier.weight(1f), state = dayListState)
-                    else ExerciseList(vm, onOpen = { progressId = it }, modifier = Modifier.weight(1f), state = exerciseListState)
+                    if (historyMode == 0) HistoryList(vm.rows, vm.catalog, vm.ready, onPickDate = pickDay, onOpen = { openDay = OpenDay(it, editing = false) }, modifier = Modifier.weight(1f), state = dayListState)
+                    else ExerciseList(vm.rows, vm.catalog, onOpen = { progressId = it }, modifier = Modifier.weight(1f), state = exerciseListState)
                 }
             }
         }
     }
     pickerDate?.let { date ->
-        ExercisePicker(recentExercises(vm.rows), { pickerDate = null; addSet(it, date) }, { pickerDate = null },
+        ExercisePicker(vm.catalog, recentExercises(vm.rows, vm.catalog), { pickerDate = null; addSet(it, date) }, { pickerDate = null },
             onAdd = { exerciseDraft = ExerciseDraft("custom-" + UUID.randomUUID(), it) },
             onEdit = { exerciseDraft = ExerciseDraft(it.id, it.name) })
     }
     exerciseDraft?.let { (id, name) ->
-        val existing = Exercises.find(id)
-        ExerciseEditor(id, existing, name, vm.rows.any { it.exerciseId == id }, vm.busy,
+        val existing = vm.catalog[id]
+        ExerciseEditor(vm.catalog, id, existing, name, vm.rows.any { it.exerciseId == id },
             // A new exercise is the one about to be recorded, so its first set opens next; an edit returns to the list.
             onSave = { e -> vm.saveExercise(e) {
                 exerciseDraft = null
@@ -142,17 +138,16 @@ data class ExerciseDraft(val id: String, val name: String) : java.io.Serializabl
             onDelete = { vm.deleteExercise(id) { exerciseDraft = null } },
             close = { exerciseDraft = null })
     }
-    progressId?.let { id -> ProgressScreen(Exercises.get(id), vm.rows) { progressId = null } }
+    // A draft or an open screen restored with the activity waits for the exercises to load.
+    progressId?.let(vm.catalog::get)?.let { ProgressScreen(it, vm.rows) { progressId = null } }
     setDraft?.let { draft ->
         val existing = if (draft.editing) vm.rows.find { it.id == draft.id } else null
         // Editing waits for Room after recreation; never turn a missing edit into a new record.
-        if (vm.ready) SetEditor(draft.id, draft.date, draft.exerciseId, existing, vm.busy, draft.editing,
-            onClose = { if (!vm.busy) setDraft = null },
+        if (vm.ready) vm.catalog[draft.exerciseId]?.let { ex -> SetEditor(draft.id, draft.date, ex, existing, draft.editing,
+            onClose = { setDraft = null },
             onSave = { vm.save(it, draft.editing) { setDraft = null } },
-            template = if (draft.editing) null else lastSet(vm.rows, draft.exerciseId, draft.date))
+            template = if (draft.editing) null else lastSet(vm.rows, draft.exerciseId, draft.date)) }
     }
-    vm.pendingExport?.let { plan -> ExportReview(plan, vm.busy,
-        onConfirm = { vm.confirmExport { export.launch("hitoset-$today.json") } }, onClose = vm::cancelExport) }
     vm.pendingImport?.let { data -> AlertDialog(onDismissRequest = vm::cancelImport, title = { Text(pluralStringResource(R.plurals.restore_title, data.sets.size, data.sets.size)) },
         text = { Text((if (data.exercises.isEmpty()) "" else pluralStringResource(R.plurals.restore_includes_exercises, data.exercises.size, data.exercises.size)) + stringResource(R.string.restore_body)) },
         confirmButton = { TextButton(onClick = vm::restore, enabled = !vm.busy) { Text(stringResource(R.string.restore_confirm)) } },

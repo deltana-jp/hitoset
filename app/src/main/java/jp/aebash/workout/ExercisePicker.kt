@@ -23,7 +23,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 
 // onAdd receives the current search text as a starting name. Only the user's own exercises can be edited.
-@Composable fun ExercisePicker(recent: List<Exercise>, onPick: (String) -> Unit, close: () -> Unit,
+@Composable fun ExercisePicker(catalog: Map<String, Exercise>, recent: List<Exercise>, onPick: (String) -> Unit, close: () -> Unit,
     onAdd: (String) -> Unit, onEdit: (Exercise) -> Unit) {
     var search by rememberSaveable { mutableStateOf("") }
     // Recorded exercises come first while browsing; a search covers every exercise in both languages without duplicates.
@@ -38,7 +38,7 @@ import androidx.compose.ui.unit.dp
                     items(recent, key = { "recent-${it.id}" }) { e -> ExerciseRow(e, onPick, onEdit) }
                     item { HorizontalDivider(); PickerHeading(stringResource(R.string.picker_all)) }
                 }
-                items(Exercises.all.filter { it.matches(search) }, key = { it.id }) { e ->
+                items(catalog.values.filter { it.matches(search) }, key = { it.id }) { e ->
                     ExerciseRow(e, onPick, onEdit)
                 }
             }
@@ -58,7 +58,7 @@ import androidx.compose.ui.unit.dp
         modifier = Modifier.clickable(onClickLabel = pickLabel) { onPick(e.id) })
 }
 
-@Composable fun ExerciseEditor(id: String, existing: Exercise?, initialName: String, used: Boolean, busy: Boolean,
+@Composable fun ExerciseEditor(catalog: Map<String, Exercise>, id: String, existing: Exercise?, initialName: String, used: Boolean,
     onSave: (Exercise) -> Unit, onDelete: () -> Unit, close: () -> Unit) {
     var name by rememberSaveable(id) { mutableStateOf(existing?.name ?: initialName) }
     var kind by rememberSaveable(id) { mutableStateOf(existing?.kind ?: Kind.WEIGHT) }
@@ -66,30 +66,29 @@ import androidx.compose.ui.unit.dp
     var error by rememberSaveable(id) { mutableStateOf<String?>(null) }
     val nameFocus = remember { FocusRequester() }
     LaunchedEffect(error) { if (error != null) nameFocus.requestFocus() }
-    fun requestClose() { if (!busy) close() }
     val resources = LocalContext.current.resources
-    AlertDialog(onDismissRequest = { requestClose() },
+    AlertDialog(onDismissRequest = close,
         title = { Text(stringResource(if (existing == null) R.string.exercise_new_title else R.string.exercise_edit_title)) }, text = {
         Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedTextField(name, { if (it.length <= 40) name = it }, label = { Text(stringResource(R.string.exercise_name)) }, singleLine = true, enabled = !busy, modifier = Modifier.focusRequester(nameFocus),
+            OutlinedTextField(name, { if (it.length <= 40) name = it }, label = { Text(stringResource(R.string.exercise_name)) }, singleLine = true, modifier = Modifier.focusRequester(nameFocus),
                 isError = error != null, supportingText = error?.let { { Text(it) } })
             Text(stringResource(if (existing == null) R.string.exercise_kind_new else R.string.exercise_kind_fixed), style = MaterialTheme.typography.labelLarge)
-            ChipRow(Kind.entries.map { it to stringResource(it.label) }, kind, !busy && existing == null) { kind = it }
+            ChipRow(Kind.entries.map { it to stringResource(it.label) }, kind, existing == null) { kind = it }
             Text(stringResource(R.string.exercise_group), style = MaterialTheme.typography.labelLarge)
-            ChipRow(ExerciseGroup.entries.map { it to it.text() }, group, !busy) { group = it }
+            ChipRow(ExerciseGroup.entries.map { it to it.text() }, group, true) { group = it }
             if (existing != null) {
-                TextButton(onClick = onDelete, enabled = !busy && !used) { Text(stringResource(R.string.exercise_delete)) }
+                TextButton(onClick = onDelete, enabled = !used) { Text(stringResource(R.string.exercise_delete)) }
                 if (used) Text(stringResource(R.string.exercise_delete_blocked), style = MaterialTheme.typography.bodySmall)
             }
         }
     }, confirmButton = { TextButton(onClick = {
         try {
             val e = Rules.exercise(Exercise(id, name.trim(), kind, group))
-            need(!Exercises.all.nameTaken(e.name, id), R.string.err_exercise_name_taken)
+            need(!catalog.values.nameTaken(e.name, id), R.string.err_exercise_name_taken)
             error = null; onSave(e)
         } catch (e: RuntimeException) { error = e.inputText().resolve(resources) }
-    }, enabled = !busy) { Text(stringResource(R.string.exercise_save)) } },
-        dismissButton = { TextButton(onClick = { requestClose() }, enabled = !busy) { Text(stringResource(R.string.cancel)) } })
+    }) { Text(stringResource(R.string.exercise_save)) } },
+        dismissButton = { TextButton(onClick = close) { Text(stringResource(R.string.cancel)) } })
 
 }
 // Wraps instead of scrolling sideways, so no choice is hidden off the edge of the dialog.

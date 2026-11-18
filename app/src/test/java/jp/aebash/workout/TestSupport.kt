@@ -1,5 +1,7 @@
 package jp.aebash.workout
 
+import java.time.LocalDate
+
 import androidx.compose.ui.test.SemanticsNodeInteractionsProvider
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasText
@@ -11,7 +13,12 @@ import androidx.compose.ui.test.performClick
 // Shorthand for the many tests that concern sets only; production code always handles exercises too.
 fun decodeSets(text: String): List<SetRecord> = Backup.decode(text).sets
 fun Backup.encode(sets: List<SetRecord>): String = encode(sets, emptyList())
-suspend fun Records.restore(sets: List<SetRecord>): Int = restore(sets, emptyList())
+suspend fun Records.restore(sets: List<SetRecord>): Int = restore(BackupData(sets, emptyList()))
+// A date written the ISO way.
+fun ymd(text: String): LocalDate = LocalDate.parse(text)
+// A built-in exercise by id.
+val builtIns = Exercises.builtIn.associateBy { it.id }
+fun builtIn(id: String): Exercise = builtIns.getValue(id)
 
 // Opens the editor for a new set the way a user does: the bottom button, then the exercise in the picker.
 fun SemanticsNodeInteractionsProvider.startSet(exercise: String = "ベンチプレス") {

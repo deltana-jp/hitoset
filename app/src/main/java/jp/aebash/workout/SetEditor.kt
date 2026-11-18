@@ -29,89 +29,88 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import java.time.LocalDate
 
-@Composable fun rememberDatePicker(value: String, onChange: (String) -> Unit): () -> Unit {
+@Composable fun rememberDatePicker(value: LocalDate, onChange: (LocalDate) -> Unit): () -> Unit {
     val context = LocalContext.current
     return {
-        val d = LocalDate.parse(value)
-        DatePickerDialog(context, { _, y, m, day -> onChange(LocalDate.of(y, m + 1, day).toString()) }, d.year, d.monthValue - 1, d.dayOfMonth).show()
+        DatePickerDialog(context, { _, y, m, day -> onChange(LocalDate.of(y, m + 1, day)) }, value.year, value.monthValue - 1, value.dayOfMonth).show()
     }
 }
 
-@Composable fun SetEditor(id: String, initialDate: String, exerciseId: String, existing: SetRecord?, busy: Boolean, editing: Boolean,
+@Composable fun SetEditor(id: String, initialDate: LocalDate, ex: Exercise, existing: SetRecord?, editing: Boolean,
     onClose: () -> Unit, onSave: (SetRecord) -> Unit, template: SetRecord? = null) {
-    val ex = Exercises.get(exerciseId)
-    val timed = ex.kind.timed
     // A new set starts from the previous set of the same exercise; warm-up is never carried over.
     val from = existing ?: template
     var date by rememberSaveable(id) { mutableStateOf(initialDate) }
     var weight by rememberSaveable(id) { mutableStateOf(from?.weightGrams?.let(::kgText) ?: "") }
     var reps by rememberSaveable(id) { mutableStateOf(from?.reps?.toString() ?: "10") }
-    var seconds by rememberSaveable(id) { mutableStateOf(from?.seconds?.toString() ?: if (ex.kind == Kind.CARDIO) "600" else "30") }
+    var seconds by rememberSaveable(id) { mutableStateOf(from?.seconds?.toString() ?: "30") }
     var minutes by rememberSaveable(id) { mutableStateOf(((from?.seconds ?: 600) / 60).toString()) }
     var cardioSeconds by rememberSaveable(id) { mutableStateOf(((from?.seconds ?: 600) % 60).toString()) }
     var side by rememberSaveable(id) { mutableStateOf(from?.perSide ?: false) }
     var warmup by rememberSaveable(id) { mutableStateOf(existing?.warmup ?: false) }
     var error by rememberSaveable(id) { mutableStateOf<String?>(null) }
     var errorField by rememberSaveable(id) { mutableStateOf<SetField?>(null) }
-    fun requestClose() { if (!busy) onClose() }
     val datePicker = rememberDatePicker(date) { date = it }
     val resources = LocalContext.current.resources
-    Dialog(onDismissRequest = { requestClose() }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+    Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(Modifier.fillMaxWidth().fillMaxHeight(.94f).imePadding().padding(8.dp), shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surface) {
             Column(Modifier.padding(20.dp)) {
                 Text(stringResource(if (editing) R.string.editor_edit else R.string.editor_add), style = MaterialTheme.typography.labelLarge)
                 Text(ex.label(), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                 Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     // A new set belongs to the day it was started from; only a correction can move a set to another day.
-                    if (editing) TextButton(onClick = datePicker, enabled = !busy) { Text(stringResource(R.string.editor_date, date)) }
-                    else Text(stringResource(R.string.editor_date_fixed, date), color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 12.dp))
-                    if (timed) {
-                        if (ex.kind == Kind.CARDIO) {
-                            NumberInput(stringResource(R.string.minutes_label), minutes, { minutes = it }, 1, false, !busy, error.takeIf { errorField == SetField.MINUTES })
-                            NumberInput(stringResource(R.string.seconds_label), cardioSeconds, { cardioSeconds = it }, 1, false, !busy, error.takeIf { errorField == SetField.CARDIO_SECONDS })
-                        } else NumberInput(stringResource(R.string.seconds_label), seconds, { seconds = it }, 30, false, !busy, error.takeIf { errorField == SetField.SECONDS })
-                        if (ex.kind != Kind.CARDIO) Text(seconds.toIntOrNull()?.let { stringResource(R.string.seconds_hint_current, it / 60, it % 60) } ?: stringResource(R.string.seconds_hint), style = MaterialTheme.typography.bodySmall)
-                    } else {
-                        // The kind says what the weight is: the load, which a weight exercise needs, or an optional
-                        // added load on a bodyweight one, which comes after the reps it qualifies.
-                        val repsInput = @Composable { NumberInput(stringResource(if (side) R.string.reps_per_side_label else R.string.reps_label), reps, { reps = it }, 1, false, !busy, error.takeIf { errorField == SetField.REPS }) }
-                        if (ex.kind == Kind.WEIGHT) {
-                            NumberInput(stringResource(R.string.weight_label), weight, { weight = it }, 2, true, !busy, error.takeIf { errorField == SetField.WEIGHT })
+                    if (editing) TextButton(onClick = datePicker) { Text(stringResource(R.string.editor_date, date.toString())) }
+                    else Text(stringResource(R.string.editor_date_fixed, date.toString()), color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 12.dp))
+                    // The kind says what the weight is: the load, which a weight exercise needs, or an optional
+                    // added load on a bodyweight one, which comes after the reps it qualifies.
+                    val repsInput = @Composable { NumberInput(stringResource(if (side) R.string.reps_per_side_label else R.string.reps_label), reps, { reps = it }, 1, false, error.takeIf { errorField == SetField.REPS }) }
+                    when (ex.kind) {
+                        Kind.WEIGHT -> {
+                            NumberInput(stringResource(R.string.weight_label), weight, { weight = it }, 2, true, error.takeIf { errorField == SetField.WEIGHT })
                             repsInput()
-                        } else {
+                        }
+                        Kind.BODYWEIGHT -> {
                             repsInput()
                             // Stepping down to nothing added is plain bodyweight, not a zero load. Typed text is left as
                             // typed, so "0.5" can be entered through its leading zero.
-                            NumberInput(stringResource(R.string.added_weight_label), weight, { weight = it }, 2, true, !busy, error.takeIf { errorField == SetField.WEIGHT }, zeroIsEmpty = true)
+                            NumberInput(stringResource(R.string.added_weight_label), weight, { weight = it }, 2, true, error.takeIf { errorField == SetField.WEIGHT }, zeroIsEmpty = true)
+                        }
+                        Kind.TIME -> {
+                            NumberInput(stringResource(R.string.seconds_label), seconds, { seconds = it }, 30, false, error.takeIf { errorField == SetField.SECONDS })
+                            Text(seconds.toIntOrNull()?.let { stringResource(R.string.seconds_hint_current, it / 60, it % 60) } ?: stringResource(R.string.seconds_hint), style = MaterialTheme.typography.bodySmall)
+                        }
+                        Kind.CARDIO -> {
+                            NumberInput(stringResource(R.string.minutes_label), minutes, { minutes = it }, 1, false, error.takeIf { errorField == SetField.MINUTES })
+                            NumberInput(stringResource(R.string.seconds_label), cardioSeconds, { cardioSeconds = it }, 1, false, error.takeIf { errorField == SetField.CARDIO_SECONDS })
                         }
                     }
                     // Both flags sit on one line so neither scrolls out of sight below the inputs.
-                    if (ex.kind != Kind.CARDIO) FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                        if (!timed) LabeledCheckbox(stringResource(R.string.per_side), side, !busy) { side = it }
-                        LabeledCheckbox(stringResource(R.string.warmup), warmup, !busy) { warmup = it }
+                    if (ex.kind.allowsPerSide || ex.kind.allowsWarmup) FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                        if (ex.kind.allowsPerSide) LabeledCheckbox(stringResource(R.string.per_side), side) { side = it }
+                        if (ex.kind.allowsWarmup) LabeledCheckbox(stringResource(R.string.warmup), warmup) { warmup = it }
                     }
 
                 }
                 if (errorField == SetField.OTHER) error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                 Button(onClick = {
                     try {
-                        val record = SetForm(date, weight, reps, seconds, minutes, cardioSeconds, side, warmup).toRecord(id, ex, existing?.position ?: 0)
+                        val record = SetForm(date, weight, reps, seconds, minutes, cardioSeconds, side, warmup).toRecord(id, ex)
                         error = null; errorField = null; onSave(record)
                     } catch (e: InvalidFieldException) { error = e.text.resolve(resources); errorField = e.field }
-                }, enabled = !busy, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) { Text(stringResource(if (busy) R.string.saving else R.string.save)) }
-                TextButton(onClick = { requestClose() }, enabled = !busy, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(stringResource(R.string.cancel)) }
+                }, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) { Text(stringResource(R.string.save)) }
+                TextButton(onClick = onClose, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(stringResource(R.string.cancel)) }
             }
         }
     }
 
 }
 // zeroIsEmpty: a step down to zero leaves the field empty, for an optional value where nothing differs from zero.
-@Composable fun NumberInput(label: String, value: String, update: (String) -> Unit, step: Int, decimal: Boolean, enabled: Boolean, error: String? = null, zeroIsEmpty: Boolean = false) {
+@Composable fun NumberInput(label: String, value: String, update: (String) -> Unit, step: Int, decimal: Boolean, error: String? = null, zeroIsEmpty: Boolean = false) {
     val focus = remember { FocusRequester() }
     val bring = remember { BringIntoViewRequester() }
     LaunchedEffect(error) { if (error != null) { focus.requestFocus(); bring.bringIntoView() } }
     Column(Modifier.bringIntoViewRequester(bring)) {
-        OutlinedTextField(value, { if (it.length <= 12) update(it) }, label = { Text(label) }, singleLine = true, enabled = enabled,
+        OutlinedTextField(value, { if (it.length <= 12) update(it) }, label = { Text(label) }, singleLine = true,
             keyboardOptions = KeyboardOptions(keyboardType = if (decimal) KeyboardType.Decimal else KeyboardType.Number),
             isError = error != null, supportingText = error?.let { { Text(it) } },
             modifier = Modifier.fillMaxWidth().focusRequester(focus), textStyle = MaterialTheme.typography.headlineMedium)
@@ -123,16 +122,16 @@ import java.time.LocalDate
                     val current = value.toBigDecimalOrNull() ?: java.math.BigDecimal.ZERO
                     val next = current.add(amount.multiply(sign.toBigDecimal())).max(java.math.BigDecimal.ZERO)
                     update(if (zeroIsEmpty && next.signum() == 0) "" else next.stripTrailingZeros().toPlainString())
-                }, enabled = enabled, modifier = Modifier.weight(1f).heightIn(min = 52.dp).semantics { contentDescription = description }) { Text("${if (sign < 0) "−" else "+"} $amount") }
+                }, modifier = Modifier.weight(1f).heightIn(min = 52.dp).semantics { contentDescription = description }) { Text("${if (sign < 0) "−" else "+"} $amount") }
             }
         }
     }
 }
 
-@Composable private fun LabeledCheckbox(label: String, checked: Boolean, enabled: Boolean, update: (Boolean) -> Unit) {
-    Row(Modifier.heightIn(min = 48.dp).toggleable(value = checked, enabled = enabled, role = Role.Checkbox, onValueChange = update),
+@Composable private fun LabeledCheckbox(label: String, checked: Boolean, update: (Boolean) -> Unit) {
+    Row(Modifier.heightIn(min = 48.dp).toggleable(value = checked, role = Role.Checkbox, onValueChange = update),
         verticalAlignment = Alignment.CenterVertically) {
-        Checkbox(checked, onCheckedChange = null, enabled = enabled, modifier = Modifier.clearAndSetSemantics { })
+        Checkbox(checked, onCheckedChange = null, modifier = Modifier.clearAndSetSemantics { })
         Text(label, Modifier.padding(start = 8.dp))
     }
 }

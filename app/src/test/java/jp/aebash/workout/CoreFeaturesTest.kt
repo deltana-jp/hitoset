@@ -1,5 +1,7 @@
 package jp.aebash.workout
 
+import java.time.LocalDate
+
 import android.content.Context
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -18,9 +20,9 @@ private fun id(n: Int) = "00000000-0000-0000-0000-%012d".format(n)
 private fun custom(n: Int, name: String, kind: Kind, group: ExerciseGroup) = Exercise("custom-" + id(n), name, kind, group)
 private fun Exercise.named(name: String) = copy(name = name)
 private val pullUp = custom(900, "懸垂", Kind.BODYWEIGHT, ExerciseGroup.BACK)
-private fun set(n: Int, date: String, position: Long, exerciseId: String = "bench-press", grams: Long? = 40000, reps: Int? = 8,
+private fun set(n: Int, date: LocalDate, exerciseId: String = "bench-press", grams: Long? = 40000, reps: Int? = 8,
     seconds: Int? = null, warmup: Boolean = false) =
-    SetRecord(id(n), date, exerciseId, position, grams, reps, seconds, false, warmup)
+    SetRecord(id(n), date, exerciseId, grams, reps, seconds, false, warmup)
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [26, 35], qualifiers = "ja")
@@ -28,106 +30,80 @@ class CustomExerciseTest {
     private lateinit var db: WorkoutDb
     private lateinit var records: Records
     private val context: Context get() = ApplicationProvider.getApplicationContext()
-    @Before fun setup() { db = Room.inMemoryDatabaseBuilder(context, WorkoutDb::class.java).allowMainThreadQueries().build(); records = Records(db) }
-    @After fun close() { db.close(); Exercises.custom = emptyList() }
+    @Before fun setup() { db = WorkoutDb.open(context, null); records = Records(db) }
+    @After fun close() { db.close() }
 
     @Test fun setOfAnAddedExerciseIsSavedOnlyAfterTheExerciseExists() = runBlocking<Unit> {
-        val row = set(1, "2026-11-01", 0, pullUp.id, grams = null)
+        val row = set(1, ymd("2026-11-01"), pullUp.id, grams = null)
         assertThrows(Exception::class.java) { runBlocking { records.save(row, false) } }
-        assertEquals(listOf(pullUp), records.saveExercise(pullUp))
+        assertEquals(pullUp, records.saveExercise(pullUp).last())
         records.save(row, false)
         assertEquals(listOf(row), records.all())
     }
     @Test fun invalidExercisesAreRejected() = runBlocking<Unit> {
-        listOf(pullUp.copy(id = "bench-press"), pullUp.copy(id = "custom-x"), pullUp.named(""), pullUp.named(" 懸垂"),
+        listOf(pullUp.copy(id = "bench-press"), pullUp.named(""), pullUp.named(" 懸垂"),
             pullUp.named("a".repeat(41)), pullUp.named("a\nb"), pullUp.copy(en = "Pull-up"),
             pullUp.named("ベンチプレス")).forEach { bad ->
             assertThrows(Exception::class.java) { runBlocking { records.saveExercise(bad) } }
         }
-        assertTrue(records.allExercises().isEmpty())
+        assertEquals(Exercises.builtIn, records.allExercises())
     }
     @Test fun renameKeepsRecordsButKindIsFixedAndNamesStayUnique() = runBlocking<Unit> {
         records.saveExercise(pullUp)
-        val row = set(1, "2026-11-01", 0, pullUp.id, grams = null)
+        val row = set(1, ymd("2026-11-01"), pullUp.id, grams = null)
         records.save(row, false)
         records.saveExercise(pullUp.named("チンニング").copy(group = ExerciseGroup.ARMS))
-        assertEquals("チンニング", records.allExercises().single().name)
+        assertEquals("チンニング", records.allExercises().last().name)
         assertEquals(listOf(row), records.all())
         assertThrows(Exception::class.java) { runBlocking { records.saveExercise(pullUp.copy(kind = Kind.TIME)) } }
         val other = custom(901, "チンニング", Kind.WEIGHT, ExerciseGroup.BACK)
         assertThrows(Exception::class.java) { runBlocking { records.saveExercise(other) } }
-        assertEquals(1, records.allExercises().size)
+        assertEquals(Exercises.builtIn.size + 1, records.allExercises().size)
     }
     @Test fun onlyAnUnusedExerciseCanBeDeleted() = runBlocking<Unit> {
         records.saveExercise(pullUp)
-        val row = set(1, "2026-11-01", 0, pullUp.id, grams = null)
+        val row = set(1, ymd("2026-11-01"), pullUp.id, grams = null)
         records.save(row, false)
         assertThrows(Exception::class.java) { runBlocking { records.deleteExercise(pullUp.id) } }
-        assertEquals(1, records.allExercises().size)
+        assertEquals(pullUp, records.allExercises().last())
         records.delete(row.id)
-        assertTrue(records.deleteExercise(pullUp.id).isEmpty())
+        assertEquals(Exercises.builtIn, records.deleteExercise(pullUp.id))
     }
     @Test fun backupWithoutAddedExercisesHasAnEmptyList() = runBlocking<Unit> {
-        records.save(set(1, "2026-11-01", 0), false)
-        val text = Backup.encode(records.all(), records.allExercises())
-        assertTrue(text.contains("\"version\": 1")); assertTrue(org.json.JSONObject(text).getJSONArray("exercises").length() == 0)
+        records.save(set(1, ymd("2026-11-01")), false)
+        val text = records.backup().let { Backup.encode(it.sets, it.exercises) }
+        assertTrue(text.contains("\"version\":1")); assertTrue(org.json.JSONObject(text).getJSONArray("exercises").length() == 0)
     }
     @Test fun backupCarriesAddedExercisesToAnotherDevice() = runBlocking<Unit> {
         records.saveExercise(pullUp)
-        records.save(set(1, "2026-11-01", 0, pullUp.id, grams = null), false)
-        records.save(set(2, "2026-11-01", 0), false)
-        val text = Backup.encode(records.all(), records.allExercises())
-        assertTrue(text.contains("\"version\": 1"))
-        val other = Room.inMemoryDatabaseBuilder(context, WorkoutDb::class.java).allowMainThreadQueries().build()
+        records.save(set(1, ymd("2026-11-01"), pullUp.id, grams = null), false)
+        records.save(set(2, ymd("2026-11-01")), false)
+        val text = records.backup().let { Backup.encode(it.sets, it.exercises) }
+        assertTrue(text.contains("\"version\":1"))
+        val other = WorkoutDb.open(context, null)
         try {
             val data = Backup.decode(text)
-            assertEquals(2, Records(other).restore(data.sets, data.exercises))
-            assertEquals(listOf(pullUp), Records(other).allExercises())
+            assertEquals(2, Records(other).restore(data))
+            assertEquals(records.allExercises(), Records(other).allExercises())
             assertEquals(records.all(), Records(other).all())
-            assertEquals(0, Records(other).restore(data.sets, data.exercises))
         } finally { other.close() }
     }
-    @Test fun restoreNeverUndoesARenameAndRejectsAChangedKind() = runBlocking<Unit> {
+    @Test fun restoreReplacesAddedExercisesAndKeepsTheBuiltInOnes() = runBlocking<Unit> {
         records.saveExercise(pullUp)
-        records.save(set(1, "2026-11-01", 0, pullUp.id, grams = null), false)
-        val old = Backup.decode(Backup.encode(records.all(), records.allExercises()))
-        records.saveExercise(pullUp.named("チンニング"))
-        assertEquals(0, records.restore(old.sets, old.exercises))
-        assertEquals("チンニング", records.allExercises().single().name)
-        assertThrows(Exception::class.java) { runBlocking { records.restore(emptyList(), listOf(pullUp.copy(kind = Kind.TIME))) } }
-    }
-    @Test fun fileIsCheckedAgainstItsOwnExercisesNotThisDevice() = runBlocking<Unit> {
-        records.saveExercise(pullUp); Exercises.custom = listOf(pullUp)
-        val bare = """{"format":"hitoset","version":1,"exercises":[],"sets":[{"id":"${id(1)}","date":"2026-11-01","exerciseId":"${pullUp.id}","position":0,"weightGrams":null,"reps":8,"seconds":null,"perSide":false,"warmup":false}]}"""
-        assertThrows(Exception::class.java) { decodeSets(bare) }
-        // A failed restore leaves neither the sets nor the exercises of the file behind.
-        val unknown = set(2, "2026-11-01", 0, "custom-" + id(999), grams = null)
+        records.save(set(1, ymd("2026-11-01"), pullUp.id, grams = null), false)
         val extra = custom(902, "ディップス", Kind.BODYWEIGHT, ExerciseGroup.CHEST_SHOULDERS)
-        assertThrows(Exception::class.java) { runBlocking { records.restore(listOf(unknown), listOf(extra)) } }
-        assertEquals(listOf(pullUp), records.allExercises()); assertTrue(records.all().isEmpty())
+        records.restore(BackupData(listOf(set(2, ymd("2026-11-02"), extra.id, grams = null)), listOf(extra)))
+        assertEquals(Exercises.builtIn + extra, records.allExercises())
+        assertEquals(listOf(extra.id), records.all().map { it.exerciseId })
     }
-    @Test fun restoredExerciseWithATakenNameIsNumberedNotMerged() = runBlocking<Unit> {
-        records.saveExercise(pullUp)
-        val twin = pullUp.copy(id = "custom-" + id(910))
-        val builtInName = custom(911, "ベンチプレス", Kind.WEIGHT, ExerciseGroup.CHEST_SHOULDERS)
-        val long = custom(912, "あ".repeat(40), Kind.WEIGHT, ExerciseGroup.ARMS)
-        assertEquals(1, records.restore(listOf(set(1, "2026-11-01", 0, twin.id, grams = null)), listOf(twin, builtInName, long, long.copy(id = "custom-" + id(913)))))
-        val names = records.allExercises().associate { it.id to it.name }
-        assertEquals("懸垂", names[pullUp.id]); assertEquals("懸垂 (2)", names[twin.id]); assertEquals("ベンチプレス (2)", names[builtInName.id])
-        assertEquals("あ".repeat(36) + " (2)", names["custom-" + id(913)])
-        assertEquals(names.size, names.values.distinct().size)
-        // Restoring the same file again changes nothing.
-        assertEquals(0, records.restore(emptyList(), listOf(twin)))
-        assertEquals(names, records.allExercises().associate { it.id to it.name })
-    }
-    @Test fun setWithAMissingExerciseIsStillReadAndShown() = runBlocking<Unit> {
-        db.openHelper.writableDatabase.execSQL("INSERT INTO sets (id,date,exerciseId,position,weightGrams,reps,seconds,perSide,warmup) VALUES ('${id(1)}','2026-11-01','custom-${id(999)}',0,NULL,8,NULL,0,0)")
-        val (sets, custom) = records.snapshots.first()
-        assertEquals(1, sets.size); assertTrue(custom.isEmpty())
-        assertTrue(Exercises.get(sets.single().exerciseId).unknown)
-        assertThrows(Exception::class.java) { Rules.validate(sets.single(), Exercises::find) }
-        records.delete(sets.single().id)
-        assertTrue(records.all().isEmpty())
+    @Test fun fileIsCheckedAgainstTheBuiltInExercisesAndItsOwn() {
+        val e = """{"id":"${pullUp.id}","name":"懸垂","kind":"BODYWEIGHT","group":"BACK"}"""
+        fun file(exercises: String, exerciseId: String) = """{"format":"hitoset","version":1,"exercises":[$exercises],"sets":[{"id":"${id(1)}","date":"2026-11-01","exerciseId":"$exerciseId","position":0,"weightGrams":null,"reps":8,"seconds":null,"perSide":false,"warmup":false}]}"""
+        assertEquals(pullUp.id, decodeSets(file(e, pullUp.id)).single().exerciseId)
+        assertEquals("push-up", decodeSets(file("", "push-up")).single().exerciseId)
+        assertThrows(Exception::class.java) { decodeSets(file("", pullUp.id)) }
+        // An added exercise may not take a built-in name.
+        assertThrows(Exception::class.java) { decodeSets(file(e.replace("懸垂", "ベンチプレス"), pullUp.id)) }
     }
     @Test fun malformedFilesAndEarlierVersionsAreRejected() {
         val e = """{"id":"${pullUp.id}","name":"懸垂","kind":"BODYWEIGHT","group":"BACK"}"""
@@ -148,38 +124,38 @@ class CustomExerciseTest {
 @Config(sdk = [35], qualifiers = "ja")
 class ProgressTest {
     @get:Rule val compose = createComposeRule()
-    private val bench = Exercises.get("bench-press")
+    private val bench = builtIn("bench-press")
 
     @Test fun lastSetIsTheNewestOnOrBeforeTheDate() {
-        val rows = listOf(set(1, "2026-11-03", 0), set(2, "2026-11-01", 0), set(3, "2026-11-01", 1), set(4, "2026-11-01", 0, "plank", null, null, 30))
-        assertEquals(id(3), lastSet(rows, "bench-press", "2026-11-02")?.id)
-        assertEquals(id(1), lastSet(rows, "bench-press", "2026-11-03")?.id)
-        assertNull(lastSet(rows, "bench-press", "2026-10-31"))
+        val rows = listOf(set(1, ymd("2026-11-03")), set(2, ymd("2026-11-01")), set(3, ymd("2026-11-01")), set(4, ymd("2026-11-01"), "plank", null, null, 30))
+        assertEquals(id(3), lastSet(rows, "bench-press", ymd("2026-11-02"))?.id)
+        assertEquals(id(1), lastSet(rows, "bench-press", ymd("2026-11-03"))?.id)
+        assertNull(lastSet(rows, "bench-press", ymd("2026-10-31")))
     }
     @Test fun weightProgressIgnoresWarmupsAndKeepsDaysOldestFirst() {
-        val rows = listOf(set(1, "2026-11-03", 0, grams = 45000), set(2, "2026-11-01", 0, grams = 60000, warmup = true),
-            set(3, "2026-11-01", 1, grams = 40000), set(4, "2026-11-02", 0, grams = 50000, warmup = true), set(5, "2026-11-05", 0, "deadlift"))
+        val rows = listOf(set(1, ymd("2026-11-03"), grams = 45000), set(2, ymd("2026-11-01"), grams = 60000, warmup = true),
+            set(3, ymd("2026-11-01"), grams = 40000), set(4, ymd("2026-11-02"), grams = 50000, warmup = true), set(5, ymd("2026-11-05"), "deadlift"))
         val p = progress(rows, bench)
         assertEquals(Metric.WEIGHT, p.metric)
-        assertEquals(listOf("2026-11-01" to 40000L, "2026-11-02" to null, "2026-11-03" to 45000L), p.days.map { it.date to it.value })
-        assertEquals(listOf("2026-11-01", "2026-11-03"), p.points.map { it.date })
-        assertEquals("2026-11-03", p.best?.date)
+        assertEquals(listOf(ymd("2026-11-01") to 40000L, ymd("2026-11-02") to null, ymd("2026-11-03") to 45000L), p.days.map { it.date to it.value })
+        assertEquals(listOf(ymd("2026-11-01"), ymd("2026-11-03")), p.points.map { it.date })
+        assertEquals(ymd("2026-11-03"), p.best?.date)
         assertEquals("45 kg", p.metric.text(p.best!!.value!!).resolve(ApplicationProvider.getApplicationContext<Context>().resources))
     }
     @Test fun metricFollowsWhatWasRecorded() {
-        val squat = Exercises.get("bodyweight-squat")
-        assertEquals(Metric.REPS, progress(listOf(set(1, "2026-11-01", 0, squat.id, null, 20), set(2, "2026-11-01", 1, squat.id, null, 25)), squat).also {
+        val squat = builtIn("bodyweight-squat")
+        assertEquals(Metric.REPS, progress(listOf(set(1, ymd("2026-11-01"), squat.id, null, 20), set(2, ymd("2026-11-01"), squat.id, null, 25)), squat).also {
             assertEquals(25L, it.best?.value)
         }.metric)
-        val plank = listOf(set(1, "2026-11-01", 0, "plank", null, null, 30), set(2, "2026-11-01", 1, "plank", null, null, 45))
-        assertEquals(Metric.LONGEST to 45L, progress(plank, Exercises.get("plank")).let { it.metric to it.best?.value })
+        val plank = listOf(set(1, ymd("2026-11-01"), "plank", null, null, 30), set(2, ymd("2026-11-01"), "plank", null, null, 45))
+        assertEquals(Metric.LONGEST to 45L, progress(plank, builtIn("plank")).let { it.metric to it.best?.value })
         val bike = plank.map { it.copy(exerciseId = "bike") }
-        assertEquals(Metric.TOTAL to 75L, progress(bike, Exercises.get("bike")).let { it.metric to it.best?.value })
+        assertEquals(Metric.TOTAL to 75L, progress(bike, builtIn("bike")).let { it.metric to it.best?.value })
         assertNull(progress(emptyList(), bench).best)
     }
     @Test fun oneWeightedSetDoesNotHideBodyweightDays() {
-        val squat = Exercises.get("bodyweight-squat")
-        val rows = listOf(set(1, "2026-11-01", 0, squat.id, null, 20), set(2, "2026-11-02", 0, squat.id, null, 25), set(3, "2026-11-03", 0, squat.id, 10000, 12))
+        val squat = builtIn("bodyweight-squat")
+        val rows = listOf(set(1, ymd("2026-11-01"), squat.id, null, 20), set(2, ymd("2026-11-02"), squat.id, null, 25), set(3, ymd("2026-11-03"), squat.id, 10000, 12))
         val p = progress(rows, squat)
         assertEquals(Metric.REPS, p.metric)
         assertEquals(listOf(20L, 25L, 12L), p.points.map { it.value })
@@ -189,22 +165,22 @@ class ProgressTest {
     }
     @Test fun theKindAloneDecidesTheMetric() {
         assertEquals(Metric.WEIGHT, progress(emptyList(), bench).metric)
-        val loaded = listOf(set(1, "2026-11-01", 0, "push-up", grams = 10000, reps = 8), set(2, "2026-11-02", 0, "push-up", grams = null, reps = 12))
-        assertEquals(Metric.REPS to 12L, progress(loaded, Exercises.get("push-up")).let { it.metric to it.best?.value })
+        val loaded = listOf(set(1, ymd("2026-11-01"), "push-up", grams = 10000, reps = 8), set(2, ymd("2026-11-02"), "push-up", grams = null, reps = 12))
+        assertEquals(Metric.REPS to 12L, progress(loaded, builtIn("push-up")).let { it.metric to it.best?.value })
     }
     @Test fun bestIsTheFirstDayTheValueWasReached() {
-        val p = progress(listOf(set(1, "2026-11-01", 0), set(2, "2026-11-02", 0)), bench)
-        assertEquals("2026-11-01", p.best?.date)
+        val p = progress(listOf(set(1, ymd("2026-11-01")), set(2, ymd("2026-11-02"))), bench)
+        assertEquals(ymd("2026-11-01"), p.best?.date)
     }
     @Test fun estimatedMaxUsesWorkSetsUpToTwelveReps() {
-        val sets = listOf(set(1, "2026-11-01", 0, grams = 60000, reps = 10), set(2, "2026-11-01", 1, grams = 70000, reps = 1),
-            set(3, "2026-11-01", 2, grams = 100000, reps = 5, warmup = true), set(4, "2026-11-01", 3, grams = 40000, reps = 30))
+        val sets = listOf(set(1, ymd("2026-11-01"), grams = 60000, reps = 10), set(2, ymd("2026-11-01"), grams = 70000, reps = 1),
+            set(3, ymd("2026-11-01"), grams = 100000, reps = 5, warmup = true), set(4, ymd("2026-11-01"), grams = 40000, reps = 30))
         assertEquals(80000L to id(1), estimatedMax(sets)?.let { it.first to it.second.id })
         assertEquals(70000L, estimatedMax(sets.drop(1))?.first)
         assertNull(estimatedMax(sets.drop(2)))
     }
     @Test fun screenShowsBestEstimateChartAndDays() {
-        val rows = listOf(set(1, "2026-11-03", 0, grams = 45000, reps = 6), set(2, "2026-11-01", 0, grams = 40000, reps = 8))
+        val rows = listOf(set(1, ymd("2026-11-03"), grams = 45000, reps = 6), set(2, ymd("2026-11-01"), grams = 40000, reps = 8))
         compose.setContent { HitoTheme { ProgressScreen(bench, rows) {} } }
         compose.onNodeWithText("自己ベスト（最大重量）").assertExists()
         compose.onAllNodesWithText("45 kg").onFirst().assertExists()
@@ -217,27 +193,17 @@ class ProgressTest {
         compose.onNodeWithText("2日分の記録").assertExists()
     }
     @Test fun oneDayExplainsTheMissingChart() {
-        compose.setContent { HitoTheme { ProgressScreen(bench, listOf(set(1, "2026-11-01", 0))) {} } }
+        compose.setContent { HitoTheme { ProgressScreen(bench, listOf(set(1, ymd("2026-11-01")))) {} } }
         compose.onNodeWithText("2日分の記録がたまると、ここに推移のグラフが出ます。").assertExists()
         compose.onNodeWithTag("chart").assertDoesNotExist()
     }
 
-    @Test fun lookupFollowsTheCurrentListOfAddedExercises() {
-        try {
-            assertNull(Exercises.find(pullUp.id)); assertEquals(26, Exercises.all.size)
-            Exercises.custom = listOf(pullUp)
-            assertEquals(pullUp, Exercises.find(pullUp.id)); assertEquals(27, Exercises.all.size)
-            Exercises.custom = listOf(pullUp.named("チンニング"))
-            assertEquals("チンニング", Exercises.get(pullUp.id).name)
-        } finally { Exercises.custom = emptyList() }
-        assertNull(Exercises.find(pullUp.id)); assertEquals("ベンチプレス", Exercises.get("bench-press").name)
-    }
     @Test fun newSetStartsFromThePreviousOneWithoutItsWarmupFlag() {
         var saved: SetRecord? = null
-        val previous = set(9, "2026-11-01", 3, grams = 42500, reps = 6, warmup = true)
-        compose.setContent { HitoTheme { SetEditor(id(1), "2026-11-02", "bench-press", null, false, false, {}, { saved = it }, template = previous) } }
+        val previous = set(9, ymd("2026-11-01"), grams = 42500, reps = 6, warmup = true)
+        compose.setContent { HitoTheme { SetEditor(id(1), ymd("2026-11-02"), builtIn("bench-press"), null, false, {}, { saved = it }, template = previous) } }
         compose.onNodeWithText("保存する").performClick()
-        assertEquals(SetRecord(id(1), "2026-11-02", "bench-press", 0, 42500, 6, null, false, false), saved)
+        assertEquals(SetRecord(id(1), ymd("2026-11-02"), "bench-press", 42500, 6, null, false, false), saved)
     }
 }
 
@@ -246,7 +212,6 @@ class ProgressTest {
 class CoreFeaturesFlowTest {
     @get:Rule(order = 0) val applicationFactory = ApplicationFactoryIsolationRule()
     @get:Rule(order = 1) val compose = createAndroidComposeRule<MainActivity>()
-    @After fun reset() { Exercises.custom = emptyList() }
     private fun shown(text: String) = compose.waitUntil(15000) { compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() }
     private fun gone(text: String) = compose.waitUntil(15000) { compose.onAllNodesWithText(text).fetchSemanticsNodes().isEmpty() }
 
@@ -285,6 +250,5 @@ class CoreFeaturesFlowTest {
         compose.onNodeWithText("種目を保存").performClick()
         gone("種目を編集")
         compose.onAllNodesWithText("チンニング")[0].assertExists()
-        assertEquals(listOf("チンニング"), Exercises.custom.map { it.name })
     }
 }

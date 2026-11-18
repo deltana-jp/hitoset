@@ -39,7 +39,7 @@ fun Metric.text(value: Long): UiText = when (this) {
     else -> durationText(value)
 }
 // value is null on a day with nothing to measure, e.g. only warm-ups or no weight entered.
-data class DayStat(val date: String, val sets: List<SetRecord>, val value: Long?)
+data class DayStat(val date: LocalDate, val sets: List<SetRecord>, val value: Long?)
 class Progress(val metric: Metric, val days: List<DayStat>) {
     val points = days.filter { it.value != null }
     // The first day the best value was reached.
@@ -57,7 +57,7 @@ fun progress(rows: List<SetRecord>, ex: Exercise): Progress {
     }
     return Progress(metric, sets.groupBy { it.date }.toSortedMap().map { (date, list) ->
         val work = list.filter { !it.warmup }
-        DayStat(date, list.sortedBy { it.position }, when (metric) {
+        DayStat(date, list, when (metric) {
             Metric.WEIGHT -> work.mapNotNull { it.weightGrams }.maxOrNull()
             Metric.REPS -> work.mapNotNull { it.reps?.toLong() }.maxOrNull()
             Metric.LONGEST -> work.mapNotNull { it.seconds?.toLong() }.maxOrNull()
@@ -86,10 +86,10 @@ fun estimatedMax(sets: List<SetRecord>): Pair<Long, SetRecord>? =
                         item {
                             Text(stringResource(R.string.best_title, stringResource(p.metric.label)), style = MaterialTheme.typography.labelLarge)
                             Text(p.metric.text(best.value!!).str(), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
-                            Text(best.date, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(best.date.toString(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             if (p.metric == Metric.WEIGHT) estimatedMax(p.days.flatMap { it.sets })?.let { (grams, set) ->
                                 // Rounded down to 0.1 kg: an estimate should not look exact.
-                                Text(stringResource(R.string.estimated_max, kgText(grams / 100 * 100), set.date, kgText(set.weightGrams!!), set.reps ?: 0),
+                                Text(stringResource(R.string.estimated_max, kgText(grams / 100 * 100), set.date.toString(), kgText(set.weightGrams!!), set.reps ?: 0),
                                     style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 4.dp))
                             }
                         }
@@ -97,10 +97,10 @@ fun estimatedMax(sets: List<SetRecord>): Pair<Long, SetRecord>? =
                     if (p.points.size >= 2) item { ProgressChart(p.metric, p.points) }
                     else if (p.days.isNotEmpty()) item { Text(stringResource(R.string.chart_needs_two_days), color = MaterialTheme.colorScheme.onSurfaceVariant) }
                     if (p.days.isNotEmpty()) item { Text(pluralStringResource(R.plurals.days_recorded, p.days.size, p.days.size), style = MaterialTheme.typography.titleMedium) }
-                    items(p.days.asReversed(), key = { it.date }) { day ->
+                    items(p.days.asReversed(), key = { it.date.toString() }) { day ->
                         Card(Modifier.fillMaxWidth()) { Column(Modifier.padding(12.dp)) {
-                            Text(day.date, style = MaterialTheme.typography.labelLarge)
-                            day.sets.forEach { Text(it.summary().str() + if (it.warmup) stringResource(R.string.warmup_suffix) else "") }
+                            Text(day.date.toString(), style = MaterialTheme.typography.labelLarge)
+                            day.sets.forEach { Text(it.summary(ex.kind).str() + if (it.warmup) stringResource(R.string.warmup_suffix) else "") }
                         } }
                     }
                 }
@@ -113,7 +113,7 @@ fun estimatedMax(sets: List<SetRecord>): Pair<Long, SetRecord>? =
 // One series, so no legend: the heading names it. Tap picks a day; the list below is the table view.
 @Composable fun ProgressChart(metric: Metric, points: List<DayStat>) {
     val values = points.map { it.value!! }
-    val epochDays = points.map { LocalDate.parse(it.date).toEpochDay() }
+    val epochDays = points.map { it.date.toEpochDay() }
     val low = values.min(); val high = values.max()
     var picked by remember(points) { mutableIntStateOf(points.lastIndex) }
     val line = MaterialTheme.colorScheme.primary
@@ -127,7 +127,7 @@ fun estimatedMax(sets: List<SetRecord>): Pair<Long, SetRecord>? =
         metric.text(values.first()).str(), metric.text(values.last()).str(), metric.text(high).str())
     Column(Modifier.fillMaxWidth().semantics { contentDescription = description }) {
         Text(stringResource(R.string.chart_title, label), style = MaterialTheme.typography.labelLarge)
-        Text(stringResource(R.string.day_summary, points[picked].date, metric.text(values[picked]).str()), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+        Text(stringResource(R.string.day_summary, points[picked].date.toString(), metric.text(values[picked]).str()), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
         // The dates sit in the plot's own column, so each lines up with its end of the line.
         Row(Modifier.fillMaxWidth().padding(top = 8.dp)) {
             Column(Modifier.height(180.dp).padding(end = 8.dp), verticalArrangement = Arrangement.SpaceBetween, horizontalAlignment = Alignment.End) {
@@ -150,8 +150,8 @@ fun estimatedMax(sets: List<SetRecord>): Pair<Long, SetRecord>? =
                 drawCircle(surface, 8.dp.toPx(), at[picked]); drawCircle(line, 6.dp.toPx(), at[picked])
             }
             Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text(points.first().date, style = MaterialTheme.typography.labelSmall, color = muted)
-                Text(points.last().date, style = MaterialTheme.typography.labelSmall, color = muted)
+                Text(points.first().date.toString(), style = MaterialTheme.typography.labelSmall, color = muted)
+                Text(points.last().date.toString(), style = MaterialTheme.typography.labelSmall, color = muted)
             }
             }
         }

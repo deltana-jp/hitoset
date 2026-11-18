@@ -2,116 +2,103 @@ package jp.aebash.workout
 
 import android.content.Context
 import androidx.room.*
+import androidx.sqlite.db.SupportSQLiteDatabase
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import java.time.LocalDate
 
 @Dao
 interface SetDao {
-    @Query("SELECT * FROM sets ORDER BY date DESC, position ASC, id ASC")
+    // Newest day first, each day in the order its sets were added. The rest of the app keeps to this order.
+    @Query("SELECT * FROM sets ORDER BY date DESC, rowid ASC")
     suspend fun all(): List<SetRecord>
     @Query("SELECT * FROM sets WHERE id = :id")
     suspend fun find(id: String): SetRecord?
-    @Query("SELECT COALESCE(MAX(position), -1) + 1 FROM sets WHERE date = :date")
-    suspend fun next(date: String): Long
-    @Query("SELECT COUNT(*) FROM sets WHERE date = :date AND position = :position")
-    suspend fun positionCount(date: String, position: Long): Int
     @Insert(onConflict = OnConflictStrategy.ABORT) suspend fun insert(s: SetRecord)
     @Update suspend fun update(s: SetRecord): Int
     @Query("DELETE FROM sets WHERE id = :id") suspend fun delete(id: String)
+    @Query("DELETE FROM sets") suspend fun deleteAll()
     @Query("SELECT COUNT(*) FROM sets WHERE exerciseId = :exerciseId") suspend fun countFor(exerciseId: String): Int
 }
 @Dao
 interface ExerciseDao {
-    @Query("SELECT * FROM exercises ORDER BY name, id") suspend fun all(): List<CustomExercise>
-    @Query("SELECT * FROM exercises WHERE id = :id") suspend fun find(id: String): CustomExercise?
-    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun put(e: CustomExercise)
+    // The built-in exercises first, in the order they were put in, then the added ones as they were added.
+    @Query("SELECT * FROM exercises ORDER BY rowid") suspend fun all(): List<Exercise>
+    @Insert(onConflict = OnConflictStrategy.ABORT) suspend fun insert(e: Exercise)
+    // Not a REPLACE, which deletes the row first and so breaks the sets that refer to it.
+    @Upsert suspend fun put(e: Exercise)
     @Query("DELETE FROM exercises WHERE id = :id") suspend fun delete(id: String)
+    @Query("DELETE FROM exercises WHERE id LIKE 'custom-%'") suspend fun deleteCustom()
 }
-@Database(entities = [SetRecord::class, CustomExercise::class], version = 1, exportSchema = true)
+// Dates are stored as ISO text, which sorts in date order.
+class Converters {
+    @TypeConverter fun date(text: String): LocalDate = LocalDate.parse(text)
+    @TypeConverter fun text(date: LocalDate) = date.toString()
+}
+@Database(entities = [SetRecord::class, Exercise::class], version = 1, exportSchema = true)
+@TypeConverters(Converters::class)
 abstract class WorkoutDb : RoomDatabase() {
     abstract fun sets(): SetDao
     abstract fun exercises(): ExerciseDao
     companion object {
-        fun open(context: Context) = Room.databaseBuilder(context, WorkoutDb::class.java, "hitoset.db").build()
+        // A null name opens one in memory, for tests.
+        fun open(context: Context, name: String? = "hitoset.db"): WorkoutDb =
+            (if (name == null) Room.inMemoryDatabaseBuilder(context, WorkoutDb::class.java) else Room.databaseBuilder(context, WorkoutDb::class.java, name))
+                .addCallback(object : Callback() {
+                    override fun onCreate(db: SupportSQLiteDatabase) = seed(db)
+                })
+                .build()
+        private fun seed(db: SupportSQLiteDatabase) = Exercises.builtIn.forEach { e ->
+            db.execSQL("INSERT INTO exercises (id, name, kind, `group`, en) VALUES (?, ?, ?, ?, ?)",
+                arrayOf(e.id, e.name, e.kind.name, e.group.name, e.en))
+        }
     }
 }
 
 class Records(private val db: WorkoutDb) {
     // A change to either table reads both in one transaction, so a set never arrives ahead of its exercise.
     val snapshots: Flow<Pair<List<SetRecord>, List<Exercise>>> = db.invalidationTracker.createFlow("sets", "exercises")
-        .map { db.withTransaction { db.sets().all() to stored() } }
+        .map { db.withTransaction { db.sets().all() to db.exercises().all() } }
     suspend fun all() = db.sets().all()
-    suspend fun allExercises() = stored()
-    suspend fun backupSnapshot() = db.withTransaction { db.sets().all() to stored() }
-    private suspend fun stored() = db.exercises().all().map { it.toExercise() }
-    // Call inside a transaction: the dictionary a set is checked against must match what is stored.
-    private suspend fun dictionary() = Exercises.dictionary(stored())
+    suspend fun allExercises() = db.exercises().all()
+    // The built-in exercises come with the app, so a backup carries only the added ones.
+    suspend fun backup() = db.withTransaction { BackupData(db.sets().all(), db.exercises().all().filter { it.custom }) }
     suspend fun save(record: SetRecord, editing: Boolean) = db.withTransaction {
-        val find = dictionary()
-        Rules.validate(record, find)
+        val exercises = db.exercises().all().associateBy { it.id }
+        Rules.validate(record, exercises::get)
         val old = db.sets().find(record.id)
         if (editing) {
             need(old != null, R.string.err_record_not_found)
-            val position = if (old.date == record.date) old.position else db.sets().next(record.date)
-            db.sets().update(Rules.validate(record.copy(position = position), find))
-        } else {
-            // A repeated submission of the same draft is idempotent.
-            if (old == null) db.sets().insert(Rules.validate(record.copy(position = db.sets().next(record.date)), find))
-            else need(old.copy(position = record.position) == record, R.string.err_already_saved)
+            // An update keeps the row, and so its place among the sets of its day, even on another date.
+            db.sets().update(record)
         }
+        // A repeated submission of the same draft is idempotent.
+        else if (old == null) db.sets().insert(record)
+        else need(old == record, R.string.err_already_saved)
     }
-    suspend fun delete(id: String) = db.withTransaction {
-        db.sets().delete(id)
-    }
+    suspend fun delete(id: String) = db.sets().delete(id)
     // Adds or renames. The kind decides which fields a set holds, so it is fixed once created.
     suspend fun saveExercise(e: Exercise): List<Exercise> = db.withTransaction {
         Rules.exercise(e)
-        val stored = stored()
-        val old = stored.find { it.id == e.id }
+        val all = db.exercises().all()
+        val old = all.find { it.id == e.id }
         need(old == null || old.kind == e.kind, R.string.err_kind_fixed)
-        need(old != null || stored.size < Exercises.MAX_CUSTOM, R.string.err_too_many_exercises, Exercises.MAX_CUSTOM)
-        need(!(Exercises.builtIn + stored).nameTaken(e.name, e.id), R.string.err_exercise_name_taken)
-        db.exercises().put(e.toCustom())
-        stored()
+        need(!all.nameTaken(e.name, e.id), R.string.err_exercise_name_taken)
+        db.exercises().put(e)
+        db.exercises().all()
     }
     suspend fun deleteExercise(id: String): List<Exercise> = db.withTransaction {
         need(db.sets().countFor(id) == 0, R.string.err_exercise_in_use)
         db.exercises().delete(id)
-        stored()
+        db.exercises().all()
     }
-    suspend fun restore(records: List<SetRecord>, exercises: List<Exercise>): Int = db.withTransaction {
-        need(records.size <= Backup.MAX_RECORDS, R.string.err_too_many_records)
-        need(records.map { it.id }.distinct().size == records.size, R.string.err_duplicate_id)
-        need(exercises.map { it.id }.distinct().size == exercises.size, R.string.err_duplicate_exercise_id)
-        // A known exercise keeps this device's name and group, so an old backup never undoes a rename.
-        // A new one whose name is taken, e.g. the same exercise added separately on two devices, gets a numbered
-        // name: both stay tellable apart and the user can rename either.
-        val taken = (Exercises.builtIn + stored()).names()
-        for (e in exercises) {
-            Rules.exercise(e)
-            val old = db.exercises().find(e.id)
-            if (old != null) need(old.kind == e.kind, R.string.err_exercise_kind_conflict)
-            else {
-                var name = e.name
-                var n = 2
-                while (!taken.add(name)) name = " (${n++})".let { suffix -> e.name.take(40 - suffix.length).trimEnd() + suffix }
-                db.exercises().put(Rules.exercise(e.copy(name = name)).toCustom())
-            }
-        }
-        need(db.exercises().all().size <= Exercises.MAX_CUSTOM, R.string.err_too_many_exercises, Exercises.MAX_CUSTOM)
-        val find = dictionary()
-        records.forEach { Rules.validate(it, find) }
-        var added = 0
-        for (record in records.sortedWith(compareBy<SetRecord> { it.date }.thenBy { it.position }.thenBy { it.id })) {
-            val old = db.sets().find(record.id)
-            if (old != null) {
-                need(old.copy(position = record.position) == record, R.string.err_restore_conflict)
-            } else {
-                val position = if (db.sets().positionCount(record.date, record.position) == 0) record.position else db.sets().next(record.date)
-                db.sets().insert(Rules.validate(record.copy(position = position), find))
-                added++
-            }
-        }
-        added
+    // Replaces every set and added exercise with those of a backup, which Backup.decode has checked as a whole.
+    // The sets go in as listed, so each day keeps its order.
+    suspend fun restore(data: BackupData): Int = db.withTransaction {
+        db.sets().deleteAll()
+        db.exercises().deleteCustom()
+        data.exercises.forEach { db.exercises().insert(it) }
+        data.sets.forEach { db.sets().insert(it) }
+        data.sets.size
     }
 }

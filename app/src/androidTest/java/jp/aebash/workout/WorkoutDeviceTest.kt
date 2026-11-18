@@ -34,21 +34,20 @@ class WorkoutDeviceTest {
     private val app get() = instrumentation.targetContext.applicationContext as Application
     private lateinit var db: WorkoutDb
     private var vm: WorkoutViewModel? = null
-    private val date get() = LocalDate.now().toString()
+    private val date get() = LocalDate.now()
     private fun label(id: Int) = app.getString(id)
     private fun id() = UUID.randomUUID().toString()
 
     @Before fun setup() {
-        db = Room.inMemoryDatabaseBuilder(app, WorkoutDb::class.java).allowMainThreadQueries().build()
+        db = WorkoutDb.open(app, null)
     }
     @After fun cleanup() {
         instrumentation.runOnMainSync { vm?.viewModelScope?.cancel() }
         db.close()
-        Exercises.custom = emptyList()
     }
     private fun launch(rows: List<SetRecord> = emptyList(), exercise: Exercise? = null) {
         runBlocking {
-            exercise?.let { db.exercises().put(it.toCustom()) }
+            exercise?.let { db.exercises().put(it) }
             rows.forEach { db.sets().insert(it) }
         }
         instrumentation.runOnMainSync { vm = WorkoutViewModel(app, db) }
@@ -103,7 +102,7 @@ class WorkoutDeviceTest {
         var saved: SetRecord? = null
         val draftId = id()
         compose.setContent { HitoTheme(darkTheme = true) {
-            SetEditor(draftId, date, "treadmill", null, false, false, {}, { saved = it })
+            SetEditor(draftId, date, Exercises.builtIn.single { it.id == "treadmill" }, null, false, {}, { saved = it })
         } }
         compose.onNodeWithText(label(R.string.minutes_label)).performTextReplacement("30")
         compose.onNodeWithText(label(R.string.seconds_label)).performTextReplacement("60")
@@ -115,32 +114,20 @@ class WorkoutDeviceTest {
         compose.runOnIdle { assertEquals(1800, saved?.seconds) }
     }
 
-    @Test fun recoveryReviewCancelAndSaveLeaveExcludedRecordsOnDevice() {
-        val good = SetRecord(id(), date, "bench-press", 0, 40000, 10, null, false, false)
-        val orphan = good.copy(id = id(), exerciseId = "missing-exercise", position = 1)
-        launch(listOf(good, orphan))
-        compose.onNodeWithText(label(R.string.close)).performClick() // One-time damaged-data warning.
+    @Test fun backupIsWrittenToTheChosenFile() {
+        val good = SetRecord(id(), date, "bench-press", 40000, 10, null, false, false)
+        launch(listOf(good))
         compose.onNodeWithText(label(R.string.settings)).performClick()
-        val file = File(app.cacheDir, "ui-recovery-${id()}.json")
+        val file = File(app.cacheDir, "ui-backup-${id()}.json")
         Intents.init()
         try {
+            // Stub only the system destination picker; use the real button and file writer.
             Intents.intending(hasAction(Intent.ACTION_CREATE_DOCUMENT)).respondWith(
                 Instrumentation.ActivityResult(Activity.RESULT_OK, Intent().setData(Uri.fromFile(file))))
             compose.onNodeWithText(label(R.string.export_json)).performScrollTo().performClick()
-            compose.waitUntil(15000) { vm!!.pendingExport != null }
-            compose.onNodeWithText(label(R.string.export_review_title)).assertIsDisplayed()
-            compose.onNodeWithText(app.getString(R.string.export_review_counts, 1, 1)).assertIsDisplayed()
-            capture("backup-recovery")
-            compose.onNodeWithText(label(R.string.cancel)).performClick()
-            compose.runOnIdle { assertNull(vm!!.pendingExport); assertEquals(2, vm!!.rows.size); assertFalse(file.exists()) }
-            compose.onNodeWithText(label(R.string.export_json)).performScrollTo().performClick()
-            compose.waitUntil(15000) { vm!!.pendingExport != null }
-            // Stub only the system destination picker; use the real review button and file writer.
-            compose.onNodeWithText(label(R.string.export_valid_only)).performClick()
             compose.waitUntil(15000) { !vm!!.busy && file.exists() && file.length() > 0 }
             Intents.intended(hasAction(Intent.ACTION_CREATE_DOCUMENT))
             assertEquals(listOf(good), Backup.decode(file.readText()).sets)
-            compose.runOnIdle { assertEquals(2, vm!!.rows.size) }
         } finally { Intents.release(); file.delete() }
     }
 }
