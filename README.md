@@ -5,7 +5,7 @@ AI、ログイン、クラウド同期、INTERNET権限はない。種目の追�
 
 ## 使い方
 
-1. debug APKをAndroid端末へ移し、ファイルアプリから開く。取得方法は[APK配布と検証](#apk配布と検証)を参照。
+1. [ビルド](#ビルド)の手順でdebug APKを作り、実機に入れる。USBで接続して `installDebug` を使うか、APKを端末へ移してファイルアプリから開く。
 2. 端末から求められた場合、そのファイルアプリに「不明なアプリのインストール」を許可する。
 3. 画面は「記録」「履歴」の2つのタブに分かれる。**記録**は今日の入力、**履歴**は「日付別」「種目別」で過去の記録を閲覧する。バックアップは記録タブの見出し右端の「設定」にある。
 4. 記録タブの「＋ 種目を追加」で種目を選ぶと、その種目の最初のセットの入力が開く。記録したことのある種目は「最近つかった種目」として最大6件、最後に記録した順で先頭に並ぶ。検索するとすべての種目から絞り込む。
@@ -58,8 +58,10 @@ JDK 17以上、Android SDK platform 36 / build-tools 35.0.0を用意する。
 `local.properties` に `sdk.dir=/path/to/android-sdk` を書くか、`ANDROID_HOME` を設定する。
 
 ```sh
-./gradlew assembleDebug testDebugUnitTest lintDebug
+./gradlew assembleDebug testDebugUnitTest lintDebug assembleUiTestAndroidTest
 ```
+
+CIはないので、mainに入れる前に手元でこのコマンドを通す。最後の `assembleUiTestAndroidTest` は、端末で動かすUIテストがコンパイルできるかを確かめる。
 
 - AGP 8.13.2 / Gradle 8.13 / Kotlin・Compose compiler plugin 2.2.21
 - Compose BOM 2025.10.01 / Activity 1.11.0 / Lifecycle 2.9.4 / Room 2.8.3 / kotlinx.serialization 1.9.0
@@ -67,11 +69,11 @@ JDK 17以上、Android SDK platform 36 / build-tools 35.0.0を用意する。
 - Room schema v1を `app/schemas` に出力。DBはセットと種目の2テーブル。
 - 初回ビルドとRobolectricテストはGoogle Maven/Maven Central等から依存ライブラリを取得する。
 
-debugビルドは、Gitで管理しているこのアプリ専用の `signing/debug.keystore` で署名する。Actions・Android Studio・ローカルCLIのすべてで同じapplicationId `jp.aebash.hitoset` と鍵を使うため、環境をまたいで上書きインストールできる。鍵を個別に置く作業やSecretsの設定は要らない。
+debugビルドは、Gitで管理しているこのアプリ専用の `signing/debug.keystore` で署名する。Android StudioでもローカルのCLIでも同じapplicationId `jp.aebash.hitoset` と鍵を使うため、別のPCでビルドしたAPKでも上書きインストールできる。鍵を個別に置く作業は要らない。
 
-この鍵とパスワードは公開前提の開発用で、誰でも同じ署名のAPKを作れる。信頼するソースやActions runから取得したAPKだけをインストールする。本番署名や他のアプリには絶対に流用せず、release用の秘密鍵はGitの管理外に別に保管する。releaseビルドにはこの鍵を設定していない。リリースの手順は [docs/RELEASE.md](docs/RELEASE.md)、プライバシーポリシーの原稿は [docs/privacy-policy.md](docs/privacy-policy.md) にある。
+この鍵とパスワードは公開前提の開発用で、誰でも同じ署名のAPKを作れる。自分でビルドしたAPKか、信頼できるソースから取得したAPKだけをインストールする。本番署名や他のアプリには絶対に流用せず、release用の秘密鍵はGitの管理外に別に保管する。releaseビルドにはこの鍵を設定していない。リリースの手順は [docs/RELEASE.md](docs/RELEASE.md)、プライバシーポリシーの原稿は [docs/privacy-policy.md](docs/privacy-policy.md) にある。
 
-実機をUSBで接続し、ローカルでビルドしたAPKをインストールする場合は `./gradlew installDebug`（Windowsは `.\gradlew.bat installDebug`）を実行する。`versionCode` はリポジトリで共通に管理し、配布するAPKを更新するときに増やす。端末に入っているアプリより `versionCode` が低いAPKは、通常インストールできない。
+実機をUSBで接続し、ローカルでビルドしたAPKをインストールする場合は `./gradlew installDebug`（Windowsは `.\gradlew.bat installDebug`）を実行する。`versionCode` はリポジトリで共通に管理し、配布するAPKを更新するときに増やす。端末に入っているアプリより `versionCode` が低いAPKは、通常インストールできない。debugビルドは普段使うアプリと同じなので、上書きすると同じ端末内DBを使う。作業中のブランチのAPKも普段の記録に影響するため、インストール前にJSONバックアップを取る。
 
 成果物: `app/build/outputs/apk/debug/app-debug.apk`
 テスト: `app/build/reports/tests/testDebugUnitTest/index.html`
@@ -92,10 +94,6 @@ lint: `app/build/reports/lint-results-debug.html`
 - `SetEditor.kt` / `ExercisePicker.kt` / `SettingsScreen.kt`: セット入力、種目の選択と作成、設定。
 - `app/src/test`: JVM/Robolectric・Composeテスト。
 
-## APK配布と検証
-
-mainへのpush、main宛てPR、手動実行で、ワークフロー「Android debug APK」が動く。APKは成功したActions runのArtifactsから `hitoset-debug-<SHA>` をダウンロードする。保持期間は7日で、APK、SHA256SUMS.txt、COMMIT.txt、署名証明書の情報が入っている。テスト・lintレポートは同じrunの `reports-<SHA>` にある。続けて使うAPKはmainの成功したrunから取得することを推奨する。
-
-Actionsもローカルも同じdebugアプリで、上書きすると同じ端末内DBを使う。PRのAPKも普段の記録に影響するため、インストール前にJSONバックアップを取る。このワークフローはAPKを配布するだけで、端末へ自動でインストールはしない。
+## テストの範囲
 
 テストはJVM/Robolectric・Compose UI test。OSのファイル選択・戻るジェスチャー・プロセス終了からの復帰は別途実機で確認する。
