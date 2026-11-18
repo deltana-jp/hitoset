@@ -1,0 +1,62 @@
+name: Android release bundle
+# Builds the signed AAB for Google Play from a version tag. Uploading it to Play is done by hand.
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    environment: release
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Use installed JDK and SDK
+        run: |
+          test -d "$JAVA_HOME_21_X64"
+          printf 'JAVA_HOME=%s\n' "$JAVA_HOME_21_X64" >> "$GITHUB_ENV"
+          printf '%s/bin\n' "$JAVA_HOME_21_X64" >> "$GITHUB_PATH"
+          test -f "$ANDROID_HOME/platforms/android-36/android.jar"
+      - name: Restore upload key
+        env:
+          UPLOAD_KEYSTORE_BASE64: ${{ secrets.UPLOAD_KEYSTORE_BASE64 }}
+        run: |
+          test -n "$UPLOAD_KEYSTORE_BASE64"
+          printf '%s' "$UPLOAD_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/upload.jks"
+          printf 'HITOSET_UPLOAD_STORE_FILE=%s\n' "$RUNNER_TEMP/upload.jks" >> "$GITHUB_ENV"
+      - name: Test, lint and build release bundle
+        env:
+          HITOSET_UPLOAD_STORE_PASSWORD: ${{ secrets.UPLOAD_STORE_PASSWORD }}
+          HITOSET_UPLOAD_KEY_ALIAS: ${{ secrets.UPLOAD_KEY_ALIAS }}
+          HITOSET_UPLOAD_KEY_PASSWORD: ${{ secrets.UPLOAD_KEY_PASSWORD }}
+        run: bash ./gradlew --no-daemon testDebugUnitTest lintRelease bundleRelease
+      - name: Check signature and checksums
+        run: |
+          # A branch name like release/1.0 must not become a directory.
+          name="hitoset-release-${GITHUB_REF_NAME//[^A-Za-z0-9._-]/-}"
+          printf 'ARTIFACT_NAME=%s\n' "$name" >> "$GITHUB_ENV"
+          mkdir -p release-artifact
+          cp app/build/outputs/bundle/release/app-release.aab "release-artifact/$name.aab"
+          cp app/build/outputs/mapping/release/mapping.txt release-artifact/
+          jarsigner -verify -verbose:summary -certs release-artifact/*.aab > release-artifact/signature.txt
+          grep -q 'jar verified' release-artifact/signature.txt
+          printf '%s\n' "$GITHUB_SHA" > release-artifact/COMMIT.txt
+          cd release-artifact
+          sha256sum *.aab mapping.txt > SHA256SUMS.txt
+      - name: Release bundle (30 days)
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: ${{ env.ARTIFACT_NAME }}
+          retention-days: 30
+          if-no-files-found: error
+          path: release-artifact/
+      - name: Remove upload key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/upload.jks"

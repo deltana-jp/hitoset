@@ -72,7 +72,7 @@ JDK 17以上、Android SDK platform 36 / build-tools 35.0.0を用意する。
 - Room schema v1を `app/schemas` に出力。DBはセットと追加種目の2テーブル。
 - 初回ビルドとRobolectricテストはGoogle Maven/Maven Central等から依存を取得する。
 
-debugビルドはGit管理された、このアプリ専用の `signing/debug.keystore` を使います。Actions・Android Studio・ローカルCLIのすべてで同じapplicationId `jp.aebash.hitoset` と鍵を使うため、環境をまたいで上書きインストールできます。鍵の個別配置やSecrets設定は不要です。この鍵とパスワードは公開前提の開発用であり、誰でも同じ署名のAPKを作れます。信頼するソース・Actions runから取得したAPKだけをインストールしてください。本番署名や他アプリには絶対に流用せず、release用の秘密鍵は別途Git管理外で保管してください。releaseビルドにこの鍵は設定していません。
+debugビルドはGit管理された、このアプリ専用の `signing/debug.keystore` を使います。Actions・Android Studio・ローカルCLIのすべてで同じapplicationId `jp.aebash.hitoset` と鍵を使うため、環境をまたいで上書きインストールできます。鍵の個別配置やSecrets設定は不要です。この鍵とパスワードは公開前提の開発用であり、誰でも同じ署名のAPKを作れます。信頼するソース・Actions runから取得したAPKだけをインストールしてください。本番署名や他アプリには絶対に流用せず、release用の秘密鍵は別途Git管理外で保管してください。releaseビルドにこの鍵は設定していません。リリースの手順は [docs/RELEASE.md](docs/RELEASE.md)、プライバシーポリシーの原稿は [docs/privacy-policy.md](docs/privacy-policy.md)。
 
 実機へUSB接続してローカル版をインストールする場合は `./gradlew installDebug`（Windowsは `.\gradlew.bat installDebug`）を実行します。`versionCode` はリポジトリで共通管理し、配布更新時に増やしてください。端末に入っている版より低い値のAPKは通常インストールできません。
 

@@ -215,4 +215,8 @@
     <string name="export_nothing_valid">No records can be saved. Close this dialog and check your records.</string>
     <string name="export_valid_only">Save valid records only</string>
     <string name="notice_exported_partial">Saved %1$d records; %2$d excluded.</string>
+    <string name="about_title">About</string>
+    <string name="about_version">Version %1$s</string>
+    <string name="about_privacy">Your records stay on this device. The app has no network access and sends no data anywhere.</string>
+    <string name="about_licenses">Open source licenses</string>
 </resources>

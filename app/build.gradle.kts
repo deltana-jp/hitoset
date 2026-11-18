@@ -22,7 +22,22 @@ android {
         keyAlias = "androiddebugkey"
         keyPassword = "android"
     }
+    // The upload key never enters the repository. Without these values the release build is left unsigned.
+    val upload = listOf("STORE_FILE", "STORE_PASSWORD", "KEY_ALIAS", "KEY_PASSWORD")
+        .associateWith { providers.environmentVariable("HITOSET_UPLOAD_$it").orElse(providers.gradleProperty("hitoset.upload.$it")).orNull }
+    if (upload.values.all { !it.isNullOrEmpty() }) signingConfigs.create("upload") {
+        storeFile = file(upload.getValue("STORE_FILE")!!)
+        storePassword = upload["STORE_PASSWORD"]
+        keyAlias = upload["KEY_ALIAS"]
+        keyPassword = upload["KEY_PASSWORD"]
+    }
     buildTypes {
+        getByName("release") {
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
+            signingConfig = signingConfigs.findByName("upload")
+        }
         create("uiTest") {
             initWith(getByName("debug"))
             applicationIdSuffix = ".uitest"
@@ -39,6 +54,8 @@ android {
         unitTests.all { it.systemProperty("robolectric.dependency.repo.url", "https://repo.maven.apache.org/maven2") }
     }
     lint { abortOnError = true }
+    // The app switches language on its own (localeConfig), so every language must be installed with it.
+    bundle { language { enableSplit = false } }
 }
 kapt { arguments { arg("room.schemaLocation", "$projectDir/schemas") } }
 dependencies {

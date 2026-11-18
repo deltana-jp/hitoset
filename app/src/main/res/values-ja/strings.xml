@@ -207,4 +207,8 @@
     <string name="export_nothing_valid">保存できる記録がありません。閉じて記録を確認してください。</string>
     <string name="export_valid_only">正常な記録だけ保存</string>
     <string name="notice_exported_partial">%1$d件を保存しました（%2$d件は除外）</string>
+    <string name="about_title">このアプリについて</string>
+    <string name="about_version">バージョン %1$s</string>
+    <string name="about_privacy">記録はこの端末の中だけに保存します。アプリは通信の権限を持たず、どこにもデータを送りません。</string>
+    <string name="about_licenses">オープンソースライセンス</string>
 </resources>

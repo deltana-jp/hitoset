@@ -85,7 +85,11 @@ class AppFlowTest {
         compose.onNodeWithText("設定").performClick()
         compose.onNodeWithText("バックアップを保存").assertExists()
         compose.onNodeWithText("履歴").assertDoesNotExist() // The tabs step aside on the settings page.
-        compose.onNodeWithText("← 記録").performClick()
+        // The notices the bundled libraries require are reachable from settings.
+        compose.onNodeWithText("オープンソースライセンス").performScrollTo().performClick()
+        compose.onNodeWithText("Apache License", substring = true).assertExists()
+        compose.onNodeWithText("閉じる").performClick()
+        compose.onNodeWithText("← 記録").performScrollTo().performClick()
         compose.onNodeWithTag("records").assertExists()
     }
 
