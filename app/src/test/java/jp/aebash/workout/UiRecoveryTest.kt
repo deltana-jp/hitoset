@@ -53,9 +53,7 @@ class UiRecoveryTest {
     }
 
     private fun awaitSavedCount(count: Int) {
-        compose.waitUntil(15000) {
-            compose.onAllNodesWithText("$count セット · ${if (count == 0) 0 else 1} 種目").fetchSemanticsNodes().isNotEmpty()
-        }
+        compose.awaitSetLines(count)
         assertEquals(count, countRows())
     }
 
@@ -71,7 +69,7 @@ class UiRecoveryTest {
             enterSet()
             compose.onNodeWithText("保存する").performClick()
             compose.waitUntil(15000) {
-                compose.onAllNodesWithText("処理を確認してください").fetchSemanticsNodes().isNotEmpty()
+                compose.onAllNodesWithText("完了できませんでした").fetchSemanticsNodes().isNotEmpty()
             }
             compose.onNodeWithText("injected save failure", substring = true).assertExists()
             compose.runOnIdle {
@@ -121,7 +119,7 @@ class UiRecoveryTest {
         compose.onNodeWithText("保存する").performClick()
         awaitSavedCount(1)
         compose.onNodeWithTag("records").performScrollToIndex(1)
-        compose.onNodeWithContentDescription("1 セット目の操作").performScrollTo().performClick()
+        compose.onNodeWithContentDescription("1 セット目").performScrollTo().performClick()
         compose.onNodeWithText("削除").performClick()
         awaitSavedCount(0)
         compose.onNodeWithText("このセットを削除？").assertDoesNotExist()

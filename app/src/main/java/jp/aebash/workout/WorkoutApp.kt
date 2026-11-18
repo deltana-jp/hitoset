@@ -54,7 +54,17 @@ data class ExerciseDraft(val id: String, val name: String) : java.io.Serializabl
     var setTarget by rememberSaveable { mutableStateOf<SetEditorTarget?>(null) }
     val snack = remember { SnackbarHostState() }
     val resources = LocalContext.current.resources
-    LaunchedEffect(vm.notice) { vm.notice?.let { snack.showSnackbar(it.resolve(resources)); vm.clearNotice() } }
+    // Keyed on the undo too, so a second delete with the same notice still offers its own way back.
+    LaunchedEffect(vm.notice, vm.undoable) {
+        vm.notice?.let {
+            // A delete is offered back for a while; other notices pass quickly.
+            val undo = vm.undoable
+            val result = snack.showSnackbar(it.resolve(resources), actionLabel = undo?.let { resources.getString(R.string.undo) },
+                duration = if (undo != null) SnackbarDuration.Long else SnackbarDuration.Short)
+            vm.clearNotice()
+            if (result == SnackbarResult.ActionPerformed && undo != null) vm.undoDelete(undo)
+        }
+    }
     val export = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { it?.let(vm::export) }
     val restore = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { it?.let(vm::previewImport) }
     // A day without records opens ready for input; one with records opens for reading like any other.
@@ -91,7 +101,7 @@ data class ExerciseDraft(val id: String, val name: String) : java.io.Serializabl
             if (!vm.ready) { LinearProgressIndicator(Modifier.fillMaxWidth()); Text(stringResource(R.string.loading_records)) }
             if (vm.isBackupRunning) LinearProgressIndicator(Modifier.fillMaxWidth())
             when {
-                settings -> SettingsScreen(vm.rows.size, vm.ready && !vm.isBackupRunning, onBack = { settings = false }, onExport = { export.launch("hitoset-$today.json") },
+                settings -> SettingsScreen(vm.ready && !vm.isBackupRunning, onBack = { settings = false }, onExport = { export.launch("hitoset-$today.json") },
                     onRestore = { restore.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) })
                 tab == 0 -> DayContent(vm.rows, vm.catalog, today, editable = true, suggestRecent = true, empty = stringResource(R.string.empty_today),
                     onAdd = { addSet(it, today) }, onDuplicate = { vm.duplicate(it, today) }, onEdit = ::openEditor, onDelete = { vm.delete(it) {} },
@@ -106,19 +116,20 @@ data class ExerciseDraft(val id: String, val name: String) : java.io.Serializabl
                     empty = stringResource(if (detail.editing) R.string.empty_day_editing else R.string.empty_day),
                     onAdd = { addSet(it, detail.date) }, onDuplicate = { vm.duplicate(it, detail.date) }, onEdit = ::openEditor, onDelete = { vm.delete(it) {} },
                     onProgress = { progressId = it }, modifier = Modifier.weight(1f)) {
-                    TextButton(onClick = { openDay = null }, contentPadding = PaddingValues(0.dp)) { Text(stringResource(R.string.history_back)) }
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Text(dayLabel(detail.date), style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+                    BackHeader(dayLabel(detail.date), stringResource(R.string.history_back), onBack = { openDay = null }) {
                         TextButton(onClick = { openDay = detail.copy(editing = !detail.editing) }) { Text(stringResource(if (detail.editing) R.string.done else R.string.edit_day)) }
                     }
                 }
                 else -> {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                         listOf(R.string.history_by_day, R.string.history_by_exercise).forEachIndexed { index, label ->
                             FilterChip(selected = historyMode == index, onClick = { historyMode = index }, label = { Text(stringResource(label)) })
                         }
+                        Spacer(Modifier.weight(1f))
+                        // Opening a day by date is secondary to browsing, so it stays a header action rather than a FAB.
+                        IconButton(onClick = pickDay, enabled = vm.ready) { Icon(painterResource(R.drawable.ic_calendar), contentDescription = stringResource(R.string.pick_date)) }
                     }
-                    if (historyMode == 0) HistoryList(vm.rows, vm.catalog, vm.ready, onPickDate = pickDay, onOpen = { openDay = OpenDay(it, editing = false) }, modifier = Modifier.weight(1f), state = dayListState)
+                    if (historyMode == 0) HistoryList(vm.rows, vm.catalog, onOpen = { openDay = OpenDay(it, editing = false) }, modifier = Modifier.weight(1f), state = dayListState)
                     else ExerciseList(vm.rows, vm.catalog, onOpen = { progressId = it }, modifier = Modifier.weight(1f), state = exerciseListState)
                 }
             }
@@ -148,7 +159,8 @@ data class ExerciseDraft(val id: String, val name: String) : java.io.Serializabl
         if (vm.ready) vm.catalog[draft.exerciseId]?.let { ex -> SetEditor(draft.id, draft.date, ex, existing, draft.editing,
             onClose = { setTarget = null },
             onSave = { vm.save(it, draft.editing) { setTarget = null } },
-            template = if (draft.editing) null else lastSet(vm.rows, draft.exerciseId, draft.date)) }
+            template = if (draft.editing) null else lastSet(vm.rows, draft.exerciseId, draft.date),
+            onDelete = existing?.let { s -> { vm.delete(s) { setTarget = null } } }) }
     }
     vm.pendingImport?.let { data -> AlertDialog(onDismissRequest = vm::cancelImport, title = { Text(pluralStringResource(R.plurals.restore_title, data.sets.size, data.sets.size)) },
         text = { Text((if (data.customExercises.isEmpty()) "" else pluralStringResource(R.plurals.restore_includes_exercises, data.customExercises.size, data.customExercises.size)) + stringResource(R.string.restore_body)) },

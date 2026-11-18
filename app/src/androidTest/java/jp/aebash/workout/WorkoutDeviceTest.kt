@@ -83,16 +83,15 @@ class WorkoutDeviceTest {
         compose.onNodeWithText(label(R.string.add_set)).performClick()
         compose.onNodeWithText(label(R.string.reps_label)).assertTextContains("10")
         compose.onNodeWithText(label(R.string.cancel)).performClick()
-        compose.onNodeWithText(label(R.string.discard_confirm)).assertDoesNotExist()
-        compose.onNodeWithText(app.getString(R.string.set_number, 1)).performScrollTo()
+        compose.onNodeWithContentDescription(app.getString(R.string.set_number, 1)).performScrollTo()
         compose.onNodeWithText(label(R.string.notice_saved)).assertIsDisplayed()
-        compose.onNodeWithText(app.getString(R.string.set_number, 1)).performClick()
+        compose.onNodeWithContentDescription(app.getString(R.string.set_number, 1)).performClick()
         compose.onNodeWithText(label(R.string.reps_label)).performTextReplacement("8")
         compose.onNodeWithText(label(R.string.save)).performClick()
         compose.waitUntil(15000) { vm!!.rows.any { it.reps == 8 } }
-        compose.onNodeWithContentDescription(app.getString(R.string.set_actions, 1)).performScrollTo()
+        compose.onNodeWithContentDescription(app.getString(R.string.set_number, 1)).performScrollTo()
         compose.onNodeWithText(label(R.string.notice_edited)).assertIsDisplayed()
-        compose.onNodeWithContentDescription(app.getString(R.string.set_actions, 1)).performClick()
+        compose.onNodeWithContentDescription(app.getString(R.string.set_number, 1)).performClick()
         compose.onNodeWithText(label(R.string.delete)).performClick()
         compose.waitUntil(15000) { vm!!.rows.size == 1 }
         compose.runOnIdle { assertEquals(10, vm!!.rows.single().reps) }

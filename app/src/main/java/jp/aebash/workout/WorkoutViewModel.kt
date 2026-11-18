@@ -28,7 +28,9 @@ class WorkoutViewModel(app: Application, private val db: WorkoutDb = WorkoutDb.o
         }
     }
     fun clearError() { error = null }
-    fun clearNotice() { notice = null }
+    fun clearNotice() { notice = null; undoable = null }
+    // Each notice replaces the last, and only a delete's carries a way back.
+    private fun announce(t: UiText, undo: DeletedSet? = null) { notice = t; undoable = undo }
     private fun launchAction(action: suspend () -> Unit) {
         viewModelScope.launch {
             try { action() }
@@ -45,7 +47,7 @@ class WorkoutViewModel(app: Application, private val db: WorkoutDb = WorkoutDb.o
     }
     fun save(s: SetRecord, editing: Boolean, done: () -> Unit) = launchAction {
         records.save(s, editing)
-        notice = text(if (editing) R.string.notice_edited else R.string.notice_saved)
+        announce(text(if (editing) R.string.notice_edited else R.string.notice_saved))
         done()
     }
     // Each copy is a new set, so a double tap would make two; taps within 700ms are dropped. Returns whether it was taken.
@@ -56,16 +58,23 @@ class WorkoutViewModel(app: Application, private val db: WorkoutDb = WorkoutDb.o
         save(s.copy(id = UUID.randomUUID().toString(), date = date), false) {}
         return true
     }
-    fun delete(s: SetRecord, done: () -> Unit) = launchAction { records.delete(s.id); notice = text(R.string.notice_deleted); done() }
-    fun saveExercise(e: Exercise, done: () -> Unit) = launchAction { records.saveExercise(e); notice = text(R.string.notice_exercise_saved); done() }
-    fun deleteExercise(id: String, done: () -> Unit) = launchAction { records.deleteExercise(id); notice = text(R.string.notice_exercise_deleted); done() }
+    // The set the current notice can put back; it goes with that notice.
+    var undoable by mutableStateOf<DeletedSet?>(null); private set
+    fun delete(s: SetRecord, done: () -> Unit) = launchAction {
+        val deleted = records.delete(s.id)
+        announce(text(R.string.notice_deleted), deleted)
+        done()
+    }
+    fun undoDelete(d: DeletedSet) = launchAction { records.undelete(d) }
+    fun saveExercise(e: Exercise, done: () -> Unit) = launchAction { records.saveExercise(e); announce(text(R.string.notice_exercise_saved)); done() }
+    fun deleteExercise(id: String, done: () -> Unit) = launchAction { records.deleteExercise(id); announce(text(R.string.notice_exercise_deleted)); done() }
     fun export(uri: Uri) = launchBackupTask {
         val json = records.backup().let { withContext(Dispatchers.Default) { Backup.encode(it) } }
         withContext(Dispatchers.IO) {
             val stream = getApplication<Application>().contentResolver.openOutputStream(uri, "wt") ?: fail(R.string.err_open_file)
             stream.use { it.write(json.toByteArray(Charsets.UTF_8)); it.flush() }
         }
-        notice = text(R.string.notice_exported)
+        announce(text(R.string.notice_exported))
     }
     fun previewImport(uri: Uri) = launchBackupTask {
         pendingImport = withContext(Dispatchers.IO) {
@@ -76,7 +85,7 @@ class WorkoutViewModel(app: Application, private val db: WorkoutDb = WorkoutDb.o
     fun cancelImport() { if (!isBackupRunning) pendingImport = null }
     fun restore() {
         val incoming = pendingImport ?: return
-        launchBackupTask { val count = records.restore(incoming); pendingImport = null; notice = plural(R.plurals.notice_restored, count) }
+        launchBackupTask { val count = records.restore(incoming); pendingImport = null; announce(plural(R.plurals.notice_restored, count)) }
     }
     override fun onCleared() { db.close() }
 }

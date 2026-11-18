@@ -19,6 +19,10 @@ interface SetDao {
     @Insert(onConflict = OnConflictStrategy.ABORT) suspend fun insert(s: SetRecord)
     @Update suspend fun update(s: SetRecord): Int
     @Query("DELETE FROM sets WHERE id = :id") suspend fun delete(id: String)
+    @Query("SELECT rowid FROM sets WHERE id = :id") suspend fun rowidOf(id: String): Long?
+    // Puts a deleted set back under its old row id, and so in its old place among the sets of its day.
+    @Query("INSERT INTO sets (rowid, id, date, exerciseId, weightGrams, reps, seconds, perSide, warmup) VALUES (:rowid, :id, :date, :exerciseId, :weightGrams, :reps, :seconds, :perSide, :warmup)")
+    suspend fun insertAt(rowid: Long, id: String, date: LocalDate, exerciseId: String, weightGrams: Long?, reps: Int?, seconds: Int?, perSide: Boolean, warmup: Boolean)
     @Query("DELETE FROM sets") suspend fun deleteAll()
     @Query("SELECT COUNT(*) FROM sets WHERE exerciseId = :exerciseId") suspend fun countFor(exerciseId: String): Int
 }
@@ -57,6 +61,9 @@ abstract class WorkoutDb : RoomDatabase() {
     }
 }
 
+// A deleted set with the row id that kept its place in the day.
+class DeletedSet(val set: SetRecord, val rowid: Long)
+
 class Records(private val db: WorkoutDb) {
     // A change to either table reads both in one transaction, so a set never arrives ahead of its exercise.
     val snapshots: Flow<Pair<List<SetRecord>, List<Exercise>>> = db.invalidationTracker.createFlow("sets", "exercises")
@@ -78,7 +85,17 @@ class Records(private val db: WorkoutDb) {
         else if (old == null) db.sets().insert(record)
         else need(old == record, R.string.err_already_saved)
     }
-    suspend fun delete(id: String) = db.sets().delete(id)
+    // Returns what undoing the delete needs, or null when the set was already gone.
+    suspend fun delete(id: String): DeletedSet? = db.withTransaction {
+        val set = db.sets().find(id) ?: return@withTransaction null
+        val rowid = db.sets().rowidOf(id)!!
+        db.sets().delete(id)
+        DeletedSet(set, rowid)
+    }
+    suspend fun undelete(d: DeletedSet) = db.withTransaction {
+        Rules.validate(d.set, db.exercises().all().associateBy { it.id }::get)
+        with(d.set) { db.sets().insertAt(d.rowid, id, date, exerciseId, weightGrams, reps, seconds, perSide, warmup) }
+    }
     // Adds or renames. The kind decides which fields a set holds, so it is fixed once created.
     suspend fun saveExercise(e: Exercise) = db.withTransaction {
         Rules.customExercise(e)

@@ -37,9 +37,9 @@ class LocalizationTest {
         val timed = row.copy(exerciseId = "plank", weightGrams = null, reps = null, seconds = 75, perSide = false)
         assertEquals("1 min 15 s", timed.summary(Kind.TIME).resolve(en))
         assertEquals("1分 15秒", timed.summary(Kind.TIME).resolve(ja))
-        assertEquals("1 set", plural(R.plurals.count_sets, 1).resolve(en))
-        assertEquals("2 sets", plural(R.plurals.count_sets, 2).resolve(en))
-        assertEquals("2 セット", plural(R.plurals.count_sets, 2).resolve(ja))
+        assertEquals("1 day", plural(R.plurals.count_days, 1).resolve(en))
+        assertEquals("2 days", plural(R.plurals.count_days, 2).resolve(en))
+        assertEquals("2日分", plural(R.plurals.count_days, 2).resolve(ja))
         assertEquals(Lang.JA, Lang.of(ja.configuration.locales[0])); assertEquals(Lang.EN, Lang.of(en.configuration.locales[0])); assertEquals(Lang.EN, Lang.of(Locale.FRENCH))
     }
 
@@ -72,14 +72,14 @@ class LocalizationTest {
     @Test fun englishAppFlow() {
         compose.waitUntil(15000) { compose.onAllNodesWithText("Loading records").fetchSemanticsNodes().isEmpty() }
         compose.onNodeWithText("Today's sets").assertExists()
-        compose.onNodeWithText("0 sets · 0 exercises").assertExists()
+        compose.awaitSetLines(0, "Set ")
         compose.onNodeWithText("+ Add exercise").performClick()
         compose.onAllNodes(hasText("Bench press") and hasAnyAncestor(isDialog())).onFirst().performClick()
         compose.onNodeWithText("Weight (kg)").performTextInput("40")
         compose.onNodeWithText("Save").performClick()
-        compose.waitUntil(15000) { compose.onAllNodesWithText("1 set · 1 exercise").fetchSemanticsNodes().isNotEmpty() }
+        compose.awaitSetLines(1, "Set ")
         compose.onNodeWithText("40 kg × 10 reps").assertExists()
-        compose.onNodeWithText("Set 1").assertExists()
+        compose.onNodeWithContentDescription("Set 1").assertExists()
         compose.onNodeWithText("Copy last set").assertExists()
         compose.onNodeWithText("History").performClick()
         compose.onNodeWithText("By exercise").performClick()

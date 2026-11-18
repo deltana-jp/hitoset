@@ -5,9 +5,6 @@
     <string name="tab_history">History</string>
     <string name="add_set">Add</string>
     <string name="loading_records">Loading records</string>
-    <string name="delete_set_title">Delete this set?</string>
-    <string name="delete_set_body">%1$s\n%2$s\nThis cannot be undone.</string>
-    <string name="delete_confirm">Delete</string>
     <string name="restore_body">All current records and added exercises will be replaced with those in the backup.</string>
     <string name="restore_confirm">Restore</string>
     <string name="error_title">Please check</string>
@@ -17,7 +14,6 @@
     <string name="day_summary">%1$s · %2$s</string>
     <string name="set_number">Set %1$d</string>
     <string name="warmup_suffix">" · Warm-up"</string>
-    <string name="edit">Edit</string>
     <string name="delete">Delete</string>
     <string name="duration_min_sec">%1$d min %2$d s</string>
     <string name="duration_sec">%1$d s</string>
@@ -41,10 +37,6 @@
     <string name="warmup">Warm-up</string>
     <string name="check_input">Please check your input</string>
     <string name="save">Save</string>
-    <string name="discard_title">Discard input and close?</string>
-    <string name="discard_body">Unsaved input will not be recorded.</string>
-    <string name="discard_confirm">Discard</string>
-    <string name="back_to_input">Keep editing</string>
     <string name="picker_title">Choose exercise</string>
     <string name="picker_search">Search exercises</string>
     <string name="picker_recent">Recently used</string>
@@ -75,22 +67,12 @@
     <string name="notice_edited">Updated</string>
     <string name="notice_saved">Recorded 1 set</string>
     <string name="notice_deleted">Deleted</string>
+    <string name="undo">Undo</string>
+    <string name="delete_set_action">Delete %1$s, set %2$d</string>
     <string name="notice_exported">Backup exported</string>
-    <plurals name="count_sets">
-        <item quantity="one">%d set</item>
-        <item quantity="other">%d sets</item>
-    </plurals>
-    <plurals name="count_exercises">
-        <item quantity="one">%d exercise</item>
-        <item quantity="other">%d exercises</item>
-    </plurals>
     <plurals name="restore_title">
         <item quantity="one">Restore %d set from the backup?</item>
         <item quantity="other">Restore %d sets from the backup?</item>
-    </plurals>
-    <plurals name="backup_stored">
-        <item quantity="one">%d set stored on this device. No login or network is used. Export regularly in case the device breaks or the app is removed.</item>
-        <item quantity="other">%d sets stored on this device. No login or network is used. Export regularly in case the device breaks or the app is removed.</item>
     </plurals>
     <plurals name="notice_restored">
         <item quantity="one">Restored %d set (identical records are not duplicated)</item>
@@ -98,8 +80,8 @@
     </plurals>
     <string name="tab_record">Log</string>
     <string name="settings">Settings</string>
-    <string name="settings_back">← Log</string>
-    <string name="history_back">← History</string>
+    <string name="settings_back">Back to log</string>
+    <string name="history_back">Back to history</string>
     <string name="backup_title">Backup</string>
     <string name="add_exercise">+ Add exercise</string>
     <string name="duplicate_set">Copy last set</string>
@@ -109,10 +91,10 @@
     <string name="list_separator">", "</string>
     <string name="summary_separator">" · "</string>
     <string name="exercise_count">%1$s %2$d</string>
-    <string name="empty_today">Nothing logged today yet. Start with “+ Add exercise” at the bottom right.</string>
-    <string name="empty_day_editing">Nothing logged on this day yet. Use “+ Add exercise” at the bottom right.</string>
+    <string name="empty_today">Nothing logged today yet.</string>
+    <string name="empty_day_editing">Nothing logged on this day yet.</string>
     <string name="empty_day">Nothing logged on this day.</string>
-    <string name="pick_date">Log a past day</string>
+    <string name="pick_date">Go to a date</string>
     <string name="history_empty">Days you log will appear here.</string>
     <string name="day_label">%1$s (%2$s)</string>
     <string name="edit_day">Edit day</string>
@@ -173,11 +155,6 @@
     <string name="err_seconds_part">Enter whole seconds from 0 to 59</string>
     <string name="history_by_day">By date</string>
     <string name="history_by_exercise">By exercise</string>
-    <string name="show_reference">Show all previous sets</string>
-    <string name="hide_reference">Collapse previous sets</string>
-    <string name="set_actions">Actions for set %1$d</string>
-    <string name="edit_hint">Tap a set to edit</string>
-    <string name="duplicate_source">Copy from %1$s, set %2$d: %3$s</string>
     <string name="decrease_value">Decrease %1$s by %2$s</string>
     <string name="increase_value">Increase %1$s by %2$s</string>
     <string name="edit_set_action">Edit %1$s, set %2$d</string>

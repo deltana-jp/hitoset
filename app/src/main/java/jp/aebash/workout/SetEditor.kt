@@ -38,7 +38,7 @@ import java.time.LocalDate
 }
 
 @Composable fun SetEditor(id: String, initialDate: LocalDate, ex: Exercise, existing: SetRecord?, editing: Boolean,
-    onClose: () -> Unit, onSave: (SetRecord) -> Unit, template: SetRecord? = null) {
+    onClose: () -> Unit, onSave: (SetRecord) -> Unit, template: SetRecord? = null, onDelete: (() -> Unit)? = null) {
     // A new set starts from the previous set of the same exercise; warm-up is never carried over.
     val from = existing ?: template
     var date by rememberSaveable(id) { mutableStateOf(initialDate) }
@@ -99,7 +99,12 @@ import java.time.LocalDate
                         error = null; errorField = null; onSave(record)
                     } catch (e: InvalidFieldException) { error = e.text.resolve(resources); errorField = e.field }
                 }, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) { Text(stringResource(R.string.save)) }
-                TextButton(onClick = onClose, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(stringResource(R.string.cancel)) }
+                // A recorded set is deleted from here, beside cancel, so the day's list keeps one action per line.
+                Row(Modifier.fillMaxWidth()) {
+                    onDelete?.let { TextButton(onClick = it, modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                        colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)) { Text(stringResource(R.string.delete)) } }
+                    TextButton(onClick = onClose, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text(stringResource(R.string.cancel)) }
+                }
             }
         }
     }

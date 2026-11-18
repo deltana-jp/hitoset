@@ -2,6 +2,10 @@ package jp.aebash.workout
 
 import android.content.res.Resources
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -50,9 +54,6 @@ fun referenceSets(rows: List<SetRecord>, exerciseId: String, date: LocalDate): L
     return earlier.filter { it.date == last }
 }
 
-@Composable private fun dayCounts(sets: Int, exercises: Int) = stringResource(R.string.day_summary,
-    pluralStringResource(R.plurals.count_sets, sets, sets), pluralStringResource(R.plurals.count_exercises, exercises, exercises))
-
 /**
  * The sets of one day, grouped by exercise. Used for today (always editable, with recently used exercises
  * offered below) and for a past day opened from the history (editable only while its edit mode is on).
@@ -69,10 +70,7 @@ fun referenceSets(rows: List<SetRecord>, exerciseId: String, date: LocalDate): L
     }
     // The bottom space lets the last card scroll clear of the add-exercise FAB.
     LazyColumn(modifier.testTag("records"), verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(bottom = 88.dp)) {
-        item {
-            header()
-            Text(dayCounts(day.sumOf { it.sets.size }, day.size), modifier = Modifier.padding(vertical = 8.dp), style = MaterialTheme.typography.labelLarge)
-        }
+        item { header() }
         if (day.isEmpty()) item { Text(empty, modifier = Modifier.padding(vertical = 16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant) }
         items(day, key = { it.exercise.id }) { ExerciseCard(it, rows, date, editable, onAdd, onDuplicate, onEdit, onDelete, onProgress) }
         if (recent.isNotEmpty()) {
@@ -104,26 +102,27 @@ fun referenceSets(rows: List<SetRecord>, exerciseId: String, date: LocalDate): L
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.padding(end = 8.dp))
             }
-            if (editable && recorded) Text(stringResource(R.string.edit_hint), style = MaterialTheme.typography.bodySmall)
+            // One line per set: its number, then what was done. In edit mode the whole line opens the set, and a swipe
+            // to the left deletes it (offered back on the notice); screen readers get the delete as an action.
             item.sets.forEachIndexed { i, s ->
-                val actionLabel = stringResource(R.string.set_actions, i + 1)
-                val editLabel = stringResource(R.string.edit_set_action, item.exercise.label(), i + 1)
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f).heightIn(min = 48.dp).then(if (editable) Modifier.clickable(onClickLabel = editLabel) { onEdit(s) } else Modifier),
-                        verticalArrangement = Arrangement.Center) {
-                        Text(stringResource(R.string.set_number, i + 1) + if (s.warmup) stringResource(R.string.warmup_suffix) else "", style = MaterialTheme.typography.labelSmall)
-                        Text(s.summary(item.exercise.kind).str(), style = MaterialTheme.typography.titleMedium)
-                    }
+                if (i == 0) Spacer(Modifier.height(4.dp))
+                HorizontalDivider(Modifier.padding(end = 8.dp), color = MaterialTheme.colorScheme.outlineVariant)
+                key(s.id) {
                     if (editable) {
-                        var menu by remember { mutableStateOf(false) }
-                        Box {
-                            IconButton(onClick = { menu = true }) { Icon(painterResource(R.drawable.ic_more), contentDescription = actionLabel) }
-                            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                                DropdownMenuItem(text = { Text(stringResource(R.string.edit)) }, onClick = { menu = false; onEdit(s) })
-                                DropdownMenuItem(text = { Text(stringResource(R.string.delete)) }, onClick = { menu = false; onDelete(s) })
-                            }
-                        }
-                    }
+                        // Not the saveable rememberSwipeToDismissBoxState: a card that leaves with its last set would keep
+                        // the swiped state, and an undo that brings the set back would restore it and delete the set again.
+                        val threshold = SwipeToDismissBoxDefaults.positionalThreshold
+                        val swipe = remember { SwipeToDismissBoxState(SwipeToDismissBoxValue.Settled, threshold) }
+                        val deleteLabel = stringResource(R.string.delete_set_action, item.exercise.label(), i + 1)
+                        SwipeToDismissBox(swipe, enableDismissFromStartToEnd = false, onDismiss = { onDelete(s) },
+                            // Drawn only while a swipe is under way, and silent: screen readers delete through the line's action.
+                            backgroundContent = {
+                                if (swipe.dismissDirection == SwipeToDismissBoxValue.EndToStart) Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.errorContainer).padding(horizontal = 16.dp).clearAndSetSemantics { }, contentAlignment = Alignment.CenterEnd) {
+                                    Text(stringResource(R.string.delete), color = MaterialTheme.colorScheme.onErrorContainer, style = MaterialTheme.typography.labelLarge)
+                                }
+                            }) { SetLine(item, i, s, Modifier.background(CardDefaults.cardColors().containerColor)
+                                .semantics { customActions = listOf(CustomAccessibilityAction(deleteLabel) { onDelete(s); true }) }, onEdit) }
+                    } else SetLine(item, i, s, Modifier, null)
                 }
             }
             if (editable) {
@@ -139,15 +138,30 @@ fun referenceSets(rows: List<SetRecord>, exerciseId: String, date: LocalDate): L
     }
 }
 
+// A set as one line. onEdit is null where the day is read-only.
+@Composable private fun SetLine(item: DayExercise, i: Int, s: SetRecord, modifier: Modifier, onEdit: ((SetRecord) -> Unit)?) {
+    val numberLabel = stringResource(R.string.set_number, i + 1)
+    val editLabel = stringResource(R.string.edit_set_action, item.exercise.label(), i + 1)
+    Row(modifier.fillMaxWidth().heightIn(min = 48.dp).then(if (onEdit != null) Modifier.clickable(onClickLabel = editLabel) { onEdit(s) } else Modifier),
+        verticalAlignment = Alignment.CenterVertically) {
+        Text("${i + 1}", Modifier.width(32.dp).semantics { contentDescription = numberLabel },
+            style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(s.summary(item.exercise.kind).str(), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+        if (s.warmup) Text(stringResource(R.string.warmup), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = 8.dp))
+        if (onEdit != null) Icon(painterResource(R.drawable.ic_edit), contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = 12.dp).size(20.dp))
+    }
+}
+
 // Read-only list of recorded days, newest first.
-@Composable fun HistoryList(rows: List<SetRecord>, catalog: Map<String, Exercise>, enabled: Boolean, onPickDate: () -> Unit, onOpen: (LocalDate) -> Unit, modifier: Modifier = Modifier, state: androidx.compose.foundation.lazy.LazyListState = rememberLazyListState()) {
+@Composable fun HistoryList(rows: List<SetRecord>, catalog: Map<String, Exercise>, onOpen: (LocalDate) -> Unit, modifier: Modifier = Modifier, state: androidx.compose.foundation.lazy.LazyListState = rememberLazyListState()) {
     val days = remember(rows, catalog) {
         rows.groupBy { it.date }.toSortedMap(compareByDescending { it }).map { (date, sets) ->
             date to sets.groupBy { it.exerciseId }.map { (id, list) -> catalog.getValue(id) to list.size }
         }
     }
     LazyColumn(modifier.testTag("history"), state = state, verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(bottom = 12.dp)) {
-        item { TextButton(onClick = onPickDate, enabled = enabled, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.pick_date)) } }
         if (days.isEmpty()) item { Text(stringResource(R.string.history_empty), modifier = Modifier.padding(vertical = 16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant) }
         items(days, key = { it.first.toString() }) { (date, exercises) ->
             Card(onClick = { onOpen(date) }, modifier = Modifier.fillMaxWidth()) {

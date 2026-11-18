@@ -57,7 +57,7 @@ class DateBoundaryTest {
         await { vm.rows.size == 1 }
         assertEquals(ymd("2026-10-06"), vm.rows.single().date)
         compose.onNodeWithText("10/07").assertExists()
-        compose.onNodeWithText("0 セット · 0 種目").assertExists()
+        compose.awaitSetLines(0)
         add("30")
         compose.onNodeWithText("実施日  2026-10-07").assertExists()
         save()
@@ -73,7 +73,7 @@ class DateBoundaryTest {
         compose.onNodeWithText("2026-10-06（火）").performClick()
         compose.runOnIdle { instant = Instant.parse("2026-10-07T00:00:01Z") }
         pollDate()
-        compose.onNodeWithText("1 セット · 1 種目").assertExists()
+        compose.awaitSetLines(1)
         compose.onNodeWithText("＋ 種目を追加").assertDoesNotExist()
         compose.onNodeWithText("編集").performClick()
         add("30")
@@ -82,7 +82,7 @@ class DateBoundaryTest {
         assertEquals(listOf(ymd("2026-10-06"), ymd("2026-10-06")), vm.rows.map { it.date })
         compose.onNodeWithText("記録").performClick()
         compose.onNodeWithText("10/07").assertExists()
-        compose.onNodeWithText("0 セット · 0 種目").assertExists()
+        compose.awaitSetLines(0)
     }
 
     @Test fun timezoneChangesTodayInBothDirectionsWithoutRedatingDraftOrSavedRows() {
@@ -96,11 +96,11 @@ class DateBoundaryTest {
         save(); await { vm.rows.size == 1 }
         compose.onNodeWithText("10/06").assertExists()
         assertEquals(ymd("2026-10-07"), vm.rows.single().date)
-        compose.onNodeWithText("0 セット · 0 種目").assertExists()
+        compose.awaitSetLines(0)
         compose.runOnIdle { TimeZone.setDefault(TimeZone.getTimeZone("Asia/Tokyo")) }
         pollDate()
         compose.onNodeWithText("10/07").assertExists()
-        compose.onNodeWithText("1 セット · 1 種目").assertExists()
+        compose.awaitSetLines(1)
         assertEquals(ymd("2026-10-07"), vm.rows.single().date)
     }
 }

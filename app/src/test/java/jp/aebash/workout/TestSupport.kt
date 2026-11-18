@@ -25,3 +25,7 @@ fun SemanticsNodeInteractionsProvider.startSet(exercise: String = "ベンチプ�
     onNodeWithText("＋ 種目を追加").performClick()
     onAllNodes(hasText(exercise) and hasAnyAncestor(isDialog())).onFirst().performClick()
 }
+
+// Waits until the day on screen shows exactly this many set lines; each is read out by its number ("1 セット目", "Set 1").
+fun androidx.compose.ui.test.junit4.ComposeTestRule.awaitSetLines(count: Int, label: String = "セット目") =
+    waitUntil(15000) { onAllNodes(androidx.compose.ui.test.hasContentDescription(label, substring = true)).fetchSemanticsNodes().size == count }

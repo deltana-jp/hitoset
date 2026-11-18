@@ -23,9 +23,9 @@ export HITOSET_UPLOAD_KEY_PASSWORD=...
 ./gradlew testDebugUnitTest lintRelease bundleRelease
 ```
 
-成果物：`app/build/outputs/bundle/release/app-release.aab`、R8の対応表：`app/build/outputs/mapping/release/mapping.txt`（Play Consoleにも上げる）。
+成果物：`app/build/outputs/bundle/release/app-release.aab`、R8の対応表：`app/build/outputs/mapping/release/mapping.txt`。対応表もPlay Consoleに上げる。
 
-releaseはR8で縮小・難読化する。Robolectricテストはdebugで走るため、releaseの動作はAPKを実機に入れて確かめる（`assembleRelease` で同じ設定のAPKができる）。
+releaseはR8で縮小・難読化する。Robolectricテストはdebugで走るため、releaseの動作は実機で確かめる。`assembleRelease` で同じ設定のAPKができるので、それを実機に入れる。
 
 ## CI
 
@@ -38,12 +38,12 @@ releaseはR8で縮小・難読化する。Robolectricテストはdebugで走る�
 | `UPLOAD_KEY_ALIAS` | 鍵のエイリアス |
 | `UPLOAD_KEY_PASSWORD` | 鍵のパスワード |
 
-## 版を上げる
+## バージョンを上げる
 
 1. `app/build.gradle.kts` の `versionCode` を増やし、`versionName` を決める。
 2. mainへマージし、`git tag v<versionName>` をpushする。
 3. CIのAABとmapping.txtをPlay Consoleの内部テストへ上げ、実機で確かめてから本番へ昇格する。
 
-## 依存を足したとき
+## 依存ライブラリを足したとき
 
-`app/src/main/res/raw/licenses.txt` にライブラリと著作権者を追記する（設定 > オープンソースライセンスで表示）。Apache License 2.0以外のライブラリなら、そのライセンス本文も加える。
+`app/src/main/res/raw/licenses.txt` にライブラリと著作権者を追記する。追記した内容はアプリの「設定 > オープンソースライセンス」に表示される。Apache License 2.0以外のライブラリなら、そのライセンス本文も加える。

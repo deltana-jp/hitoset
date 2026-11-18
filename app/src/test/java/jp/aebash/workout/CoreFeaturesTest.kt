@@ -164,11 +164,12 @@ class CoreFeaturesFlowTest {
         compose.onNodeWithText("種目を選ぶ").assertDoesNotExist()
         compose.onNodeWithText("回数").performTextReplacement("7")
         compose.onNodeWithText("保存する").performClick()
-        shown("1 セット · 1 種目")
+        compose.awaitSetLines(1)
         compose.onNodeWithText("懸垂").assertExists()
         // The next set opens with the previous values.
         compose.waitUntil(15000) { compose.onAllNodes(hasText("追加") and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithText("追加").performScrollTo()
+        // Bring the card to the top so its buttons are clear of the add-exercise FAB.
+        compose.onNodeWithTag("records").performScrollToIndex(1)
         compose.onNodeWithText("1セット記録しました").assertIsDisplayed()
         compose.onNodeWithText("追加").performClick()
         compose.onNodeWithText("回数").assertTextContains("7")
@@ -185,6 +186,6 @@ class CoreFeaturesFlowTest {
         compose.onNodeWithText("種目名").performTextReplacement("チンニング")
         compose.onNodeWithText("種目を保存").performClick()
         gone("種目を編集")
-        compose.onAllNodesWithText("チンニング")[0].assertExists()
+        shown("チンニング")
     }
 }
