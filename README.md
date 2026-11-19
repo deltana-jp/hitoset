@@ -73,7 +73,7 @@ debugビルドは、Gitで管理しているこのアプリ専用の `signing/de
 
 この鍵とパスワードは公開前提の開発用で、誰でも同じ署名のAPKを作れる。自分でビルドしたAPKか、信頼できるソースから取得したAPKだけをインストールする。本番署名や他のアプリには絶対に流用せず、release用の秘密鍵はGitの管理外に別に保管する。releaseビルドにはこの鍵を設定していない。リリースの手順は [docs/RELEASE.md](docs/RELEASE.md)、プライバシーポリシーの原稿は [docs/privacy-policy.md](docs/privacy-policy.md) にある。
 
-実機をUSBで接続し、ローカルでビルドしたAPKをインストールする場合は `./gradlew installDebug`（Windowsは `.\gradlew.bat installDebug`）を実行する。`versionCode` はリポジトリで共通に管理し、配布するAPKを更新するときに増やす。端末に入っているアプリより `versionCode` が低いAPKは、通常インストールできない。debugビルドは普段使うアプリと同じなので、上書きすると同じ端末内DBを使う。作業中のブランチのAPKも普段の記録に影響するため、インストール前にJSONバックアップを取る。
+実機をUSBで接続し、ローカルでビルドしたAPKをインストールする場合は `./gradlew installDebug`（Windowsは `.\gradlew.bat installDebug`）を実行する。`versionCode` はv1リリースまで1に固定する。端末に入っているアプリより `versionCode` が低いAPKは通常インストールできないため、それ以前の版が入っている端末ではアンインストールしてから入れる。debugビルドは普段使うアプリと同じなので、上書きすると同じ端末内DBを使う。作業中のブランチのAPKも普段の記録に影響するため、インストール前にJSONバックアップを取る。
 
 成果物: `app/build/outputs/apk/debug/app-debug.apk`
 テスト: `app/build/reports/tests/testDebugUnitTest/index.html`
