@@ -21,6 +21,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -53,8 +54,12 @@ import java.time.LocalDate
                 Text(ex.label(), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                 Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     // A new set belongs to the day it was started from; only a correction can move a set to another day.
-                    if (editing) TextButton(onClick = datePicker) { Text(stringResource(R.string.editor_date, date.toString())) }
-                    else Text(stringResource(R.string.editor_date_fixed, date.toString()), color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 12.dp))
+                    if (editing) TextButton(onClick = datePicker) {
+                        Icon(painterResource(R.drawable.ic_calendar), contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))
+                        Spacer(Modifier.width(ButtonDefaults.IconSpacing))
+                        Text(stringResource(R.string.editor_date, dateText(date)))
+                    }
+                    else Text(stringResource(R.string.editor_date, dateText(date)), color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 12.dp))
                     // The kind says what the weight is: the load, which a weight exercise needs, or an optional
                     // added load on a bodyweight one, which comes after the reps it qualifies.
                     val repsInput = @Composable { NumberInput(stringResource(if (side) R.string.reps_per_side_label else R.string.reps_label), reps, { reps = it }, BigDecimal.ONE, false, error.takeIf { errorField == SetField.REPS }) }

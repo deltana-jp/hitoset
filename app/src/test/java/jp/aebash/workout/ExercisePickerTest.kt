@@ -44,4 +44,12 @@ class ExercisePickerTest {
         compose.onNodeWithText("最近つかった種目").assertDoesNotExist()
         compose.onNodeWithText("ベンチプレス").assertExists()
     }
+
+    // Exactly one kind and one body part is chosen, so each chip reads as a radio button, not a checkbox.
+    @Test fun kindAndGroupChipsReadAsRadioButtons() {
+        compose.setContent { HitoTheme { ExerciseEditor(builtIns, "custom-test", null, "新種目", false, {}, {}, {}) } }
+        listOf("重量×回数", "胸・肩").forEach {
+            compose.onNodeWithText(it).assert(SemanticsMatcher.expectValue(androidx.compose.ui.semantics.SemanticsProperties.Role, androidx.compose.ui.semantics.Role.RadioButton))
+        }
+    }
 }

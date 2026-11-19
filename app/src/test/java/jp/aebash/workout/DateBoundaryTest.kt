@@ -30,7 +30,7 @@ class DateBoundaryTest {
             compose.activity.setContent { HitoTheme { WorkoutApp(vm, now = { instant }) } }
         }
         await { vm.ready }
-        compose.onNodeWithText("10/06").assertExists()
+        compose.onNodeWithText(ja("2026-10-06", "2026-10-06")).assertExists()
     }
     @After fun restoreZone() { TimeZone.setDefault(originalZone) }
     private fun await(condition: () -> Boolean) = compose.waitUntil(15000) {
@@ -49,17 +49,17 @@ class DateBoundaryTest {
 
     @Test fun midnightUpdatesTodayButOpenDraftKeepsOriginalDate() {
         add()
-        compose.onNodeWithText("実施日  2026-10-06").assertExists()
+        compose.onNodeWithText("実施日  ${ja("2026-10-06", "2026-10-06")}").assertExists()
         compose.runOnIdle { instant = Instant.parse("2026-10-07T00:00:01Z") }
         pollDate()
-        compose.onNodeWithText("実施日  2026-10-06").assertExists()
+        compose.onNodeWithText("実施日  ${ja("2026-10-06", "2026-10-06")}").assertExists()
         save()
         await { vm.rows.size == 1 }
         assertEquals(ymd("2026-10-06"), vm.rows.single().date)
-        compose.onNodeWithText("10/07").assertExists()
+        compose.onNodeWithText(ja("2026-10-07", "2026-10-07")).assertExists()
         compose.awaitSetLines(0)
         add("30")
-        compose.onNodeWithText("実施日  2026-10-07").assertExists()
+        compose.onNodeWithText("実施日  ${ja("2026-10-07", "2026-10-07")}").assertExists()
         save()
         await { vm.rows.size == 2 }
         assertEquals(listOf(ymd("2026-10-07"), ymd("2026-10-06")), vm.rows.map { it.date })
@@ -70,36 +70,36 @@ class DateBoundaryTest {
         add(); save(); await { vm.rows.size == 1 }
         // A past day opened from the history stays that day, and input there goes to it, across midnight.
         compose.onNodeWithText("履歴").performClick()
-        compose.onNodeWithText("2026-10-06（火）").performClick()
+        compose.onNodeWithText(ja("2026-10-06", "2026-10-06", weekday = true)).performClick()
         compose.runOnIdle { instant = Instant.parse("2026-10-07T00:00:01Z") }
         pollDate()
         compose.awaitSetLines(1)
-        compose.onNodeWithText("＋ 種目を追加").assertDoesNotExist()
-        compose.onNodeWithText("編集").performClick()
+        compose.onNodeWithText("種目を追加").assertDoesNotExist()
+        compose.onNodeWithContentDescription("編集").performClick()
         add("30")
-        compose.onNodeWithText("実施日  2026-10-06").assertExists()
+        compose.onNodeWithText("実施日  ${ja("2026-10-06", "2026-10-06")}").assertExists()
         save(); await { vm.rows.size == 2 }
         assertEquals(listOf(ymd("2026-10-06"), ymd("2026-10-06")), vm.rows.map { it.date })
         compose.onNodeWithText("記録").performClick()
-        compose.onNodeWithText("10/07").assertExists()
+        compose.onNodeWithText(ja("2026-10-07", "2026-10-07")).assertExists()
         compose.awaitSetLines(0)
     }
 
     @Test fun timezoneChangesTodayInBothDirectionsWithoutRedatingDraftOrSavedRows() {
         compose.runOnIdle { instant = Instant.parse("2026-10-07T00:30:00Z") }
         pollDate()
-        compose.onNodeWithText("10/07").assertExists()
+        compose.onNodeWithText(ja("2026-10-07", "2026-10-07")).assertExists()
         add()
         compose.runOnIdle { TimeZone.setDefault(TimeZone.getTimeZone("America/Los_Angeles")) }
         pollDate()
-        compose.onNodeWithText("実施日  2026-10-07").assertExists()
+        compose.onNodeWithText("実施日  ${ja("2026-10-07", "2026-10-07")}").assertExists()
         save(); await { vm.rows.size == 1 }
-        compose.onNodeWithText("10/06").assertExists()
+        compose.onNodeWithText(ja("2026-10-06", "2026-10-06")).assertExists()
         assertEquals(ymd("2026-10-07"), vm.rows.single().date)
         compose.awaitSetLines(0)
         compose.runOnIdle { TimeZone.setDefault(TimeZone.getTimeZone("Asia/Tokyo")) }
         pollDate()
-        compose.onNodeWithText("10/07").assertExists()
+        compose.onNodeWithText(ja("2026-10-07", "2026-10-07")).assertExists()
         compose.awaitSetLines(1)
         assertEquals(ymd("2026-10-07"), vm.rows.single().date)
     }

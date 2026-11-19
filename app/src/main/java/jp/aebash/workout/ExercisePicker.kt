@@ -5,7 +5,11 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -14,11 +18,15 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 
@@ -31,7 +39,11 @@ import androidx.compose.ui.unit.dp
     AlertDialog(onDismissRequest = close, title = { Text(stringResource(R.string.picker_title)) }, text = {
         Column {
             OutlinedTextField(search, { search = it }, label = { Text(stringResource(R.string.picker_search)) }, singleLine = true)
-            TextButton(onClick = { onAdd(search.trim().take(40)) }) { Text(stringResource(R.string.picker_new_exercise)) }
+            TextButton(onClick = { onAdd(search.trim().take(40)) }) {
+                Icon(painterResource(R.drawable.ic_add), contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))
+                Spacer(Modifier.width(ButtonDefaults.IconSpacing))
+                Text(stringResource(R.string.picker_new_exercise))
+            }
             LazyColumn(Modifier.heightIn(max = 420.dp)) {
                 if (showRecent) {
                     item { PickerHeading(stringResource(R.string.picker_recent)) }
@@ -47,7 +59,7 @@ import androidx.compose.ui.unit.dp
 }
 @Composable private fun PickerHeading(text: String) {
     Text(text, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary,
-        modifier = Modifier.padding(start = 16.dp, top = 12.dp, bottom = 4.dp))
+        modifier = Modifier.padding(start = 16.dp, top = 12.dp, bottom = 4.dp).semantics { heading() })
 }
 @Composable private fun ExerciseRow(e: Exercise, onPick: (String) -> Unit, onEdit: (Exercise) -> Unit) {
     val editLabel = stringResource(R.string.edit_exercise_action, e.label())
@@ -91,9 +103,11 @@ import androidx.compose.ui.unit.dp
         dismissButton = { TextButton(onClick = close) { Text(stringResource(R.string.cancel)) } })
 
 }
-// Wraps instead of scrolling sideways, so no choice is hidden off the edge of the dialog.
+// Wraps instead of scrolling sideways, so no choice is hidden off the edge of the dialog. Exactly one is chosen,
+// so screen readers hear the chips as radio buttons in one group rather than as checkboxes.
 @Composable private fun <T> ChipRow(options: List<Pair<T, String>>, selected: T, enabled: Boolean, onSelect: (T) -> Unit) {
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        options.forEach { (key, label) -> FilterChip(selected = selected == key, onClick = { onSelect(key) }, enabled = enabled, label = { Text(label) }) }
+    FlowRow(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        options.forEach { (key, label) -> FilterChip(selected = selected == key, onClick = { onSelect(key) }, enabled = enabled, label = { Text(label) },
+            modifier = Modifier.semantics { role = Role.RadioButton }) }
     }
 }

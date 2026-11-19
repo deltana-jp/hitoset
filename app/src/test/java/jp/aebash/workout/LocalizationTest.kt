@@ -63,8 +63,11 @@ class LocalizationTest {
         val own = Exercise("custom-00000000-0000-0000-0000-000000000900", "懸垂", Kind.BODYWEIGHT, ExerciseGroup.OTHER)
         assertEquals(own.nameIn(Lang.JA), own.nameIn(Lang.EN))
         assertEquals("Other", ExerciseGroup.OTHER.label(Lang.EN)); assertEquals("その他", ExerciseGroup.OTHER.label(Lang.JA))
-        assertEquals("2026-10-31 (Sat)", dayLabel(ymd("2026-10-31"), resources(Locale.ENGLISH)))
-        assertEquals("2026-10-31（土）", dayLabel(ymd("2026-10-31"), resources(Locale.JAPANESE)))
+        // Dates follow the language and leave out the current year; the exact separators are the locale's to choose.
+        val today = ymd("2026-11-19")
+        dateText(ymd("2026-10-31"), today, Locale.JAPANESE, weekday = true).let { assertTrue(it, "10月31日" in it && "土" in it && "2026" !in it) }
+        dateText(ymd("2026-10-31"), today, Locale.ENGLISH, weekday = true).let { assertTrue(it, "Oct 31" in it && "Sat" in it && "2026" !in it) }
+        dateText(ymd("2025-10-31"), today, Locale.JAPANESE).let { assertTrue(it, "2025" in it && "10月31日" in it) }
         assertEquals("8 reps", Metric.MAX_REPS.text(8).resolve(resources(Locale.ENGLISH)))
         assertEquals("1 min 15 s", Metric.TOTAL_DURATION.text(75).resolve(resources(Locale.ENGLISH)))
     }
@@ -73,7 +76,7 @@ class LocalizationTest {
         compose.waitUntil(15000) { compose.onAllNodesWithText("Loading records").fetchSemanticsNodes().isEmpty() }
         compose.onNodeWithText("Today's sets").assertExists()
         compose.awaitSetLines(0, "Set ")
-        compose.onNodeWithText("+ Add exercise").performClick()
+        compose.onNodeWithText("Add exercise").performClick()
         compose.onAllNodes(hasText("Bench press") and hasAnyAncestor(isDialog())).onFirst().performClick()
         compose.onNodeWithText("Weight (kg)").performTextInput("40")
         compose.onNodeWithText("Save").performClick()
@@ -85,9 +88,9 @@ class LocalizationTest {
         compose.onNodeWithText("By exercise").performClick()
         compose.onNodeWithText("Bench press").performClick()
         compose.onNodeWithText("Personal best (Max weight)").assertExists()
-        compose.onNodeWithText("Close").performClick()
+        compose.onNodeWithContentDescription("Back").performClick()
         compose.onNodeWithText("Log").performClick()
-        compose.onNodeWithText("Settings").performClick()
+        compose.onNodeWithContentDescription("Settings").performClick()
         compose.onNodeWithText("Save backup").assertExists()
     }
 }

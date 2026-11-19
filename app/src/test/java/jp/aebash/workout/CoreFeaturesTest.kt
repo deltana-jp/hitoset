@@ -112,25 +112,25 @@ class ProgressScreenTest {
         val p = progress(rows, squat)
         assertEquals(Metric.MAX_REPS, p.metric)
         assertEquals(listOf(20L, 25L, 12L), p.points.map { it.value })
-        compose.setContent { HitoTheme { ProgressScreen(squat, rows) {} } }
+        compose.setContent { HitoTheme { ProgressContent(squat, rows) } }
         compose.onNodeWithText("自己ベスト（最大回数）").assertExists()
         compose.onAllNodes(hasText("推定1RM", substring = true)).assertCountEquals(0)
     }
     @Test fun screenShowsBestEstimateChartAndDays() {
         val rows = listOf(set(1, ymd("2026-11-03"), grams = 45000, reps = 6), set(2, ymd("2026-11-01"), grams = 40000, reps = 8))
-        compose.setContent { HitoTheme { ProgressScreen(bench, rows) {} } }
+        compose.setContent { HitoTheme { ProgressContent(bench, rows) } }
         compose.onNodeWithText("自己ベスト（最大重量）").assertExists()
         compose.onAllNodesWithText("45 kg").onFirst().assertExists()
-        compose.onNodeWithText("推定1RM 約 54 kg（2026-11-03 の 45 kg × 6 回から）").assertExists()
+        compose.onNodeWithText("推定1RM 約 54 kg（${ja("2026-11-03")} の 45 kg × 6 回から）").assertExists()
         compose.onNodeWithContentDescription("最大重量の推移。2日分。最初 40 kg、最新 45 kg、最高 45 kg").assertExists()
-        compose.onNodeWithText("2026-11-03 · 45 kg").assertExists()
+        compose.onNodeWithText("${ja("2026-11-03")} · 45 kg").assertExists()
         compose.onNodeWithTag("chart").performTouchInput { click(centerLeft) }
-        compose.onNodeWithText("2026-11-01 · 40 kg").assertExists()
+        compose.onNodeWithText("${ja("2026-11-01")} · 40 kg").assertExists()
         compose.onNodeWithTag("progress").performScrollToIndex(3)
         compose.onNodeWithText("2日分の記録").assertExists()
     }
     @Test fun oneDayExplainsTheMissingChart() {
-        compose.setContent { HitoTheme { ProgressScreen(bench, listOf(set(1, ymd("2026-11-01")))) {} } }
+        compose.setContent { HitoTheme { ProgressContent(bench, listOf(set(1, ymd("2026-11-01")))) } }
         compose.onNodeWithText("2日分の記録がたまると、ここに推移のグラフが出ます。").assertExists()
         compose.onNodeWithTag("chart").assertDoesNotExist()
     }
@@ -153,9 +153,9 @@ class CoreFeaturesFlowTest {
 
     @Test fun addExerciseRecordItAndSeeItsProgress() {
         gone("記録を読み込んでいます")
-        compose.onNodeWithText("＋ 種目を追加").performClick()
+        compose.onNodeWithText("種目を追加").performClick()
         compose.onNodeWithText("種目名で検索").performTextInput("懸垂")
-        compose.onNodeWithText("＋ 新しい種目を作る").performClick()
+        compose.onNodeWithText("新しい種目を作る").performClick()
         compose.onNodeWithText("自重×回数").performClick()
         compose.onNodeWithText("背中").performClick()
         compose.onNodeWithText("種目を保存").performClick()
@@ -169,7 +169,7 @@ class CoreFeaturesFlowTest {
         // The next set opens with the previous values.
         compose.waitUntil(15000) { compose.onAllNodes(hasText("追加") and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
         // Bring the card to the top so its buttons are clear of the add-exercise FAB.
-        compose.onNodeWithTag("records").performScrollToIndex(1)
+        compose.onNodeWithTag("records").performScrollToIndex(0)
         compose.onNodeWithText("1セット記録しました").assertIsDisplayed()
         compose.onNodeWithText("追加").performClick()
         compose.onNodeWithText("回数").assertTextContains("7")
@@ -178,9 +178,9 @@ class CoreFeaturesFlowTest {
         compose.onNodeWithText("推移").performScrollTo().performClick()
         compose.onNodeWithText("自己ベスト（最大回数）").assertExists()
         compose.onNodeWithText("7 回").assertExists()
-        compose.onNodeWithText("閉じる").performClick()
+        compose.onNodeWithContentDescription("戻る").performClick()
         // A recorded exercise can be renamed but not deleted.
-        compose.onNodeWithText("＋ 種目を追加").performClick()
+        compose.onNodeWithText("種目を追加").performClick()
         compose.onAllNodesWithText("編集")[0].performClick()
         compose.onNodeWithText("この種目を削除").assertIsNotEnabled()
         compose.onNodeWithText("種目名").performTextReplacement("チンニング")

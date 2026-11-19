@@ -118,7 +118,7 @@ class UiRecoveryTest {
         enterSet()
         compose.onNodeWithText("保存する").performClick()
         awaitSavedCount(1)
-        compose.onNodeWithTag("records").performScrollToIndex(1)
+        compose.onNodeWithTag("records").performScrollToIndex(0)
         compose.onNodeWithContentDescription("1 セット目").performScrollTo().performClick()
         compose.onNodeWithText("削除").performClick()
         awaitSavedCount(0)

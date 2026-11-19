@@ -24,7 +24,6 @@
     <string name="set_summary_per_side">%1$s × %2$d 回 / 片側</string>
     <string name="editor_edit">セットを編集</string>
     <string name="editor_add">セットを追加</string>
-    <string name="editor_date">"実施日  %1$s  ▾"</string>
     <string name="seconds_label">時間（秒）</string>
     <string name="seconds_name">秒数</string>
     <string name="seconds_hint">1分 = 60秒。</string>
@@ -44,7 +43,6 @@
     <string name="picker_all">すべての種目</string>
     <string name="export_json">バックアップを保存</string>
     <string name="restore_json">バックアップから復元</string>
-    <string name="restore_note">復元すると、今の記録と追加した種目はすべてバックアップの内容に置き換わります。</string>
     <string name="err_unknown_exercise">対応していない種目です</string>
     <string name="err_date_required">日付を選んでください</string>
     <string name="err_date_range">日付は1900〜2100年にしてください</string>
@@ -81,27 +79,27 @@
     <string name="settings">設定</string>
     <string name="settings_back">記録に戻る</string>
     <string name="history_back">履歴に戻る</string>
+    <string name="back">戻る</string>
     <string name="backup_title">バックアップ</string>
-    <string name="add_exercise">＋ 種目を追加</string>
+    <string name="add_exercise">種目を追加</string>
     <string name="duplicate_set">前のセットをコピー</string>
     <string name="progress">推移</string>
     <string name="recent_exercises">最近の種目</string>
     <string name="reference_sets">前回 %1$s：%2$s</string>
     <string name="list_separator">、</string>
     <string name="summary_separator">" ・ "</string>
-    <string name="exercise_count">%1$s %2$d</string>
+    <string name="exercise_count">%1$s ×%2$d</string>
     <string name="empty_today">今日の記録はまだありません。</string>
     <string name="empty_day_editing">この日の記録はまだありません。</string>
     <string name="empty_day">この日の記録はありません。</string>
     <string name="pick_date">日付を指定</string>
     <string name="history_empty">記録した日がここに並びます。</string>
-    <string name="day_label">%1$s（%2$s）</string>
     <string name="edit_day">編集</string>
     <string name="done">完了</string>
     <string name="exercises_empty">記録した種目がここに並びます。押すと推移を見られます。</string>
     <string name="exercise_last">最終 %1$s · %2$s</string>
-    <string name="editor_date_fixed">"実施日  %1$s"</string>
-    <string name="picker_new_exercise">＋ 新しい種目を作る</string>
+    <string name="editor_date">"実施日  %1$s"</string>
+    <string name="picker_new_exercise">新しい種目を作る</string>
     <string name="exercise_new_title">新しい種目を作る</string>
     <string name="exercise_edit_title">種目を編集</string>
     <string name="exercise_name">種目名</string>
@@ -125,7 +123,6 @@
     <string name="err_duplicate_exercise_id">種目IDが重複しています</string>
     <string name="notice_exercise_saved">種目を保存しました</string>
     <string name="notice_exercise_deleted">種目を削除しました</string>
-    <string name="progress_title">種目の推移</string>
     <string name="no_records_yet">まだ記録がありません。</string>
     <string name="best_title">自己ベスト（%1$s）</string>
     <string name="metric_max_weight">最大重量</string>

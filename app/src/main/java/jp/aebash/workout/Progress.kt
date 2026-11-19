@@ -5,7 +5,6 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -22,10 +21,9 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import java.time.LocalDate
 import kotlin.math.abs
 
@@ -73,39 +71,31 @@ fun estimateOneRepMax(sets: List<SetRecord>): Pair<Long, SetRecord>? =
         .map { (if (it.reps == 1) it.weightGrams!! else it.weightGrams!! * (30 + it.reps!!) / 30) to it }
         .maxByOrNull { it.first }
 
-@Composable fun ProgressScreen(ex: Exercise, rows: List<SetRecord>, close: () -> Unit) {
+// The progress of one exercise, a page of its own: its best, a chart once there are two days, then every day.
+@Composable fun ProgressContent(ex: Exercise, rows: List<SetRecord>, modifier: Modifier = Modifier) {
     val p = remember(ex, rows) { progress(rows, ex) }
-    Dialog(onDismissRequest = close, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Surface(Modifier.fillMaxWidth().fillMaxHeight(.94f).padding(8.dp), shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surface) {
-            Column(Modifier.padding(20.dp)) {
-                Text(stringResource(R.string.progress_title), style = MaterialTheme.typography.labelLarge)
-                Text(ex.label(), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-                LazyColumn(Modifier.weight(1f).testTag("progress"), verticalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(vertical = 12.dp)) {
-                    if (p.days.isEmpty()) item { Text(stringResource(R.string.no_records_yet)) }
-                    p.best?.let { best ->
-                        item {
-                            Text(stringResource(R.string.best_title, stringResource(p.metric.label)), style = MaterialTheme.typography.labelLarge)
-                            Text(p.metric.text(best.value!!).str(), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
-                            Text(best.date.toString(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            if (p.metric == Metric.MAX_WEIGHT) estimateOneRepMax(p.days.flatMap { it.sets })?.let { (grams, set) ->
-                                // Rounded down to 0.1 kg: an estimate should not look exact.
-                                Text(stringResource(R.string.estimated_max, kgText(grams / 100 * 100), set.date.toString(), kgText(set.weightGrams!!), set.reps ?: 0),
-                                    style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 4.dp))
-                            }
-                        }
-                    }
-                    if (p.points.size >= 2) item { ProgressChart(p.metric, p.points) }
-                    else if (p.days.isNotEmpty()) item { Text(stringResource(R.string.chart_needs_two_days), color = MaterialTheme.colorScheme.onSurfaceVariant) }
-                    if (p.days.isNotEmpty()) item { Text(pluralStringResource(R.plurals.days_recorded, p.days.size, p.days.size), style = MaterialTheme.typography.titleMedium) }
-                    items(p.days.asReversed(), key = { it.date.toString() }) { day ->
-                        Card(Modifier.fillMaxWidth()) { Column(Modifier.padding(12.dp)) {
-                            Text(day.date.toString(), style = MaterialTheme.typography.labelLarge)
-                            day.sets.forEach { Text(it.summary(ex.kind).str() + if (it.warmup) stringResource(R.string.warmup_suffix) else "") }
-                        } }
-                    }
+    LazyColumn(modifier.testTag("progress"), verticalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(vertical = 12.dp)) {
+        if (p.days.isEmpty()) item { Text(stringResource(R.string.no_records_yet)) }
+        p.best?.let { best ->
+            item {
+                Text(stringResource(R.string.best_title, stringResource(p.metric.label)), style = MaterialTheme.typography.labelLarge, modifier = Modifier.semantics { heading() })
+                Text(p.metric.text(best.value!!).str(), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+                Text(dateText(best.date), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (p.metric == Metric.MAX_WEIGHT) estimateOneRepMax(p.days.flatMap { it.sets })?.let { (grams, set) ->
+                    // Rounded down to 0.1 kg: an estimate should not look exact.
+                    Text(stringResource(R.string.estimated_max, kgText(grams / 100 * 100), dateText(set.date), kgText(set.weightGrams!!), set.reps ?: 0),
+                        style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 4.dp))
                 }
-                TextButton(onClick = close, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(stringResource(R.string.close)) }
             }
+        }
+        if (p.points.size >= 2) item { ProgressChart(p.metric, p.points) }
+        else if (p.days.isNotEmpty()) item { Text(stringResource(R.string.chart_needs_two_days), color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        if (p.days.isNotEmpty()) item { Text(pluralStringResource(R.plurals.days_recorded, p.days.size, p.days.size), style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() }) }
+        items(p.days.asReversed(), key = { it.date.toString() }) { day ->
+            Card(Modifier.fillMaxWidth()) { Column(Modifier.padding(12.dp)) {
+                Text(dateText(day.date), style = MaterialTheme.typography.labelLarge)
+                day.sets.forEach { Text(it.summary(ex.kind).str() + if (it.warmup) stringResource(R.string.warmup_suffix) else "") }
+            } }
         }
     }
 }
@@ -126,8 +116,8 @@ fun estimateOneRepMax(sets: List<SetRecord>): Pair<Long, SetRecord>? =
     val description = stringResource(R.string.chart_description, label, points.size,
         metric.text(values.first()).str(), metric.text(values.last()).str(), metric.text(high).str())
     Column(Modifier.fillMaxWidth().semantics { contentDescription = description }) {
-        Text(stringResource(R.string.chart_title, label), style = MaterialTheme.typography.labelLarge)
-        Text(stringResource(R.string.day_summary, points[picked].date.toString(), metric.text(values[picked]).str()), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+        Text(stringResource(R.string.chart_title, label), style = MaterialTheme.typography.labelLarge, modifier = Modifier.semantics { heading() })
+        Text(stringResource(R.string.day_summary, dateText(points[picked].date), metric.text(values[picked]).str()), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
         // The dates sit in the plot's own column, so each lines up with its end of the line.
         Row(Modifier.fillMaxWidth().padding(top = 8.dp)) {
             Column(Modifier.height(180.dp).padding(end = 8.dp), verticalArrangement = Arrangement.SpaceBetween, horizontalAlignment = Alignment.End) {
@@ -150,8 +140,8 @@ fun estimateOneRepMax(sets: List<SetRecord>): Pair<Long, SetRecord>? =
                 drawCircle(surface, 8.dp.toPx(), at[picked]); drawCircle(line, 6.dp.toPx(), at[picked])
             }
             Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text(points.first().date.toString(), style = MaterialTheme.typography.labelSmall, color = muted)
-                Text(points.last().date.toString(), style = MaterialTheme.typography.labelSmall, color = muted)
+                Text(dateText(points.first().date), style = MaterialTheme.typography.labelSmall, color = muted)
+                Text(dateText(points.last().date), style = MaterialTheme.typography.labelSmall, color = muted)
             }
             }
         }
