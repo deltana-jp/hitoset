@@ -8,7 +8,7 @@ import org.junit.Test
 
 class ModelTest {
     private fun row(date: LocalDate, exerciseId: String) =
-        SetRecord(UUID.randomUUID().toString(), date, exerciseId, null, 10, null, false, false)
+        SetRecord(UUID.randomUUID().toString(), date, exerciseId, null, 10, null, null, false)
     @Test fun decimalWeightExact() { assertEquals(22500L, Rules.gramsFromKg("22.5")); assertEquals(1001L, Rules.gramsFromKg("1.001")) }
     @Test fun invalidWeightRejected() { listOf("NaN", "-1", "0", "1.0001", "2001", "1e3").forEach { assertThrows(Exception::class.java) { Rules.gramsFromKg(it) } } }
     @Test fun decimalRepsRejected() { assertThrows(IllegalArgumentException::class.java) { Rules.positiveInt("1.5", 10000, R.string.reps_label) } }

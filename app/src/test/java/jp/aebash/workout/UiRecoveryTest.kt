@@ -18,7 +18,7 @@ import org.robolectric.annotation.Config
 
 /** Exercises the real ViewModel and Room connection behind the app's screens. */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [35], qualifiers = "ja")
+@Config(sdk = [35], qualifiers = "ja-h800dp")
 class UiRecoveryTest {
     @get:Rule val compose = createComposeRule()
     private lateinit var db: WorkoutDb
@@ -48,8 +48,7 @@ class UiRecoveryTest {
 
     private fun enterSet() {
         compose.startSet()
-        compose.onNodeWithText("重量（kg）").performTextInput("22.5")
-        compose.onNodeWithText("回数").performTextReplacement("8")
+        compose.enterValues("重量（kg）" to "22.5", "回数" to "8")
     }
 
     private fun awaitSavedCount(count: Int) {
@@ -67,7 +66,7 @@ class UiRecoveryTest {
         }
         try {
             enterSet()
-            compose.onNodeWithText("保存する").performClick()
+            compose.onNodeWithText("記録する").performClick()
             compose.waitUntil(15000) {
                 compose.onAllNodesWithText("完了できませんでした").fetchSemanticsNodes().isNotEmpty()
             }
@@ -78,17 +77,15 @@ class UiRecoveryTest {
             }
             assertEquals(0, countRows())
             compose.onNodeWithText("閉じる").performClick()
-            compose.onNodeWithText("重量（kg）").assertTextContains("22.5")
-            compose.onNodeWithText("回数").assertTextContains("8")
-            compose.onNodeWithText("保存する").assertIsEnabled()
-            compose.onNodeWithText("キャンセル").assertIsEnabled()
+            compose.onNodeWithText("22.5 kg").assertExists()
+            compose.onNodeWithContentDescription("回数 8").assertExists()
+            compose.waitUntil(15000) { compose.onAllNodes(hasText("記録する") and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
         } finally {
             database().let { it.execSQL("DROP TRIGGER IF EXISTS ui_recovery_fail_insert") }
         }
 
-        compose.onNodeWithText("保存する").performClick()
+        compose.onNodeWithText("記録する").performClick()
         awaitSavedCount(1)
-        compose.onNodeWithText("セットを追加").assertDoesNotExist()
         compose.runOnIdle {
             assertNull(vm.error)
             assertEquals(22500L, vm.rows.single().weightGrams)
@@ -104,22 +101,11 @@ class UiRecoveryTest {
         }
     }
 
-    @Test fun cancelDiscardsInputWithoutConfirmation() {
-        enterSet()
-        compose.onNodeWithText("キャンセル").performClick()
-        compose.onNodeWithText("入力に戻る").assertDoesNotExist()
-        compose.onNodeWithText("破棄する").assertDoesNotExist()
-        compose.onNodeWithText("セットを追加").assertDoesNotExist()
-        assertEquals(0, countRows())
-        compose.runOnIdle { assertTrue(vm.rows.isEmpty()) }
-    }
-
     @Test fun deleteRemovesPersistedSetWithoutConfirmation() {
         enterSet()
-        compose.onNodeWithText("保存する").performClick()
+        compose.onNodeWithText("記録する").performClick()
         awaitSavedCount(1)
-        compose.onNodeWithTag("records").performScrollToIndex(0)
-        compose.onNodeWithContentDescription("1 セット目").performScrollTo().performClick()
+        compose.onNodeWithContentDescription("1 セット目").performClick()
         compose.onNodeWithText("削除").performClick()
         awaitSavedCount(0)
         compose.onNodeWithText("このセットを削除？").assertDoesNotExist()

@@ -41,101 +41,31 @@ fun referenceSets(rows: List<SetRecord>, exerciseId: String, date: LocalDate): L
     return earlier.filter { it.date == last }
 }
 
-/**
- * The sets of one day, grouped by exercise. Used for today (always editable, with recently used exercises
- * offered below) and for a past day opened from the history (editable only while its edit mode is on).
- */
-@Composable fun DayContent(
-    rows: List<SetRecord>, catalog: Map<String, Exercise>, date: LocalDate, editable: Boolean, suggestRecent: Boolean, empty: String,
-    onAdd: (String) -> Unit, onDuplicate: (SetRecord) -> Unit, onEdit: (SetRecord) -> Unit, onDelete: (SetRecord) -> Unit,
-    onProgress: (String) -> Unit, modifier: Modifier = Modifier,
-) {
+// The sets of one day, grouped by exercise, for reading. Changes go through the record screen for that day.
+@Composable fun DayContent(rows: List<SetRecord>, catalog: Map<String, Exercise>, date: LocalDate, empty: String,
+    onProgress: (String) -> Unit, modifier: Modifier = Modifier) {
     val day = remember(rows, date, catalog) { dayExercises(rows, date, catalog) }
-    val recent = remember(rows, date, suggestRecent, catalog) {
-        if (!suggestRecent) emptyList()
-        else recentExercises(rows, catalog).filter { e -> day.none { it.exercise.id == e.id } }.map { DayExercise(it, emptyList(), referenceSets(rows, it.id, date)) }
-    }
-    // The bottom space lets the last card scroll clear of the add-exercise FAB.
-    LazyColumn(modifier.testTag("records"), verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(top = 8.dp, bottom = 88.dp)) {
+    LazyColumn(modifier.testTag("records"), verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(vertical = 8.dp)) {
         if (day.isEmpty()) item { Text(empty, modifier = Modifier.padding(vertical = 16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant) }
-        items(day, key = { it.exercise.id }) { ExerciseCard(it, rows, date, editable, onAdd, onDuplicate, onEdit, onDelete, onProgress) }
-        if (recent.isNotEmpty()) {
-            item { Text(stringResource(R.string.recent_exercises), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 12.dp).semantics { heading() }) }
-            items(recent, key = { "recent-${it.exercise.id}" }) { ExerciseCard(it, rows, date, editable, onAdd, onDuplicate, onEdit, onDelete, onProgress) }
-        }
+        items(day, key = { it.exercise.id }) { ExerciseCard(it, onProgress) }
     }
 }
 
-@Composable private fun ExerciseCard(
-    item: DayExercise, rows: List<SetRecord>, date: LocalDate, editable: Boolean,
-    onAdd: (String) -> Unit, onDuplicate: (SetRecord) -> Unit, onEdit: (SetRecord) -> Unit, onDelete: (SetRecord) -> Unit, onProgress: (String) -> Unit,
-) {
-    val recorded = item.sets.isNotEmpty()
-    Card(Modifier.fillMaxWidth(), colors = if (recorded) CardDefaults.cardColors() else CardDefaults.outlinedCardColors(),
-        border = if (recorded) null else CardDefaults.outlinedCardBorder()) {
+@Composable private fun ExerciseCard(item: DayExercise, onProgress: (String) -> Unit) {
+    Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(start = 16.dp, end = 8.dp, top = 4.dp, bottom = 12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(item.exercise.label(), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
                 val progressLabel = stringResource(R.string.view_exercise_progress, item.exercise.label())
                 TextButton(onClick = { onProgress(item.exercise.id) }, modifier = Modifier.semantics { contentDescription = progressLabel }) { Text(stringResource(R.string.progress)) }
             }
-            if (item.reference.isNotEmpty()) {
-                val separator = stringResource(R.string.list_separator)
-                val summaries = item.reference.map { it.summary(item.exercise.kind).str() }.joinToString(separator)
-                Text(stringResource(R.string.reference_sets, dateText(item.reference.first().date), summaries),
-                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(end = 8.dp))
-            }
-            // One line per set: its number, then what was done. In edit mode the whole line opens the set, and a swipe
-            // to the left deletes it (offered back on the notice); screen readers get the delete as an action.
+            val numbers = sideNumbers(item.sets)
             item.sets.forEachIndexed { i, s ->
                 if (i == 0) Spacer(Modifier.height(4.dp))
                 HorizontalDivider(Modifier.padding(end = 8.dp), color = MaterialTheme.colorScheme.outlineVariant)
-                key(s.id) {
-                    if (editable) {
-                        // Not the saveable rememberSwipeToDismissBoxState: a card that leaves with its last set would keep
-                        // the swiped state, and an undo that brings the set back would restore it and delete the set again.
-                        val threshold = SwipeToDismissBoxDefaults.positionalThreshold
-                        val swipe = remember { SwipeToDismissBoxState(SwipeToDismissBoxValue.Settled, threshold) }
-                        val deleteLabel = stringResource(R.string.delete_set_action, item.exercise.label(), i + 1)
-                        SwipeToDismissBox(swipe, enableDismissFromStartToEnd = false, onDismiss = { onDelete(s) },
-                            // Drawn only while a swipe is under way, and silent: screen readers delete through the line's action.
-                            backgroundContent = {
-                                if (swipe.dismissDirection == SwipeToDismissBoxValue.EndToStart) Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.errorContainer).padding(horizontal = 16.dp).clearAndSetSemantics { }, contentAlignment = Alignment.CenterEnd) {
-                                    Text(stringResource(R.string.delete), color = MaterialTheme.colorScheme.onErrorContainer, style = MaterialTheme.typography.labelLarge)
-                                }
-                            }) { SetLine(item, i, s, Modifier.background(CardDefaults.cardColors().containerColor)
-                                .semantics { customActions = listOf(CustomAccessibilityAction(deleteLabel) { onDelete(s); true }) }, onEdit) }
-                    } else SetLine(item, i, s, Modifier, null)
-                }
-            }
-            if (editable) {
-                // Copies the last set of this exercise: today's if there is one, else the last of the previous day.
-                val source = lastSet(rows, item.exercise.id, date)
-                Row(Modifier.padding(top = 8.dp, end = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onClick = { source?.let(onDuplicate) }, enabled = source != null, modifier = Modifier.weight(1f).heightIn(min = 48.dp),
-                        contentPadding = PaddingValues(horizontal = 12.dp)) { Text(stringResource(R.string.duplicate_set), maxLines = 1, overflow = TextOverflow.Ellipsis) }
-                    Button(onClick = { onAdd(item.exercise.id) }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text(stringResource(R.string.add_set)) }
-                }
+                SetRow(item.exercise, s, numbers[i], null)
             }
         }
-    }
-}
-
-// A set as one line. onEdit is null where the day is read-only.
-@Composable private fun SetLine(item: DayExercise, i: Int, s: SetRecord, modifier: Modifier, onEdit: ((SetRecord) -> Unit)?) {
-    val numberLabel = stringResource(R.string.set_number, i + 1)
-    val editLabel = stringResource(R.string.edit_set_action, item.exercise.label(), i + 1)
-    Row(modifier.fillMaxWidth().heightIn(min = 48.dp).then(if (onEdit != null) Modifier.clickable(onClickLabel = editLabel) { onEdit(s) } else Modifier),
-        verticalAlignment = Alignment.CenterVertically) {
-        Text("${i + 1}", Modifier.width(32.dp).semantics { contentDescription = numberLabel },
-            style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        // One step below the exercise name, so the name reads as the heading of its sets.
-        Text(s.summary(item.exercise.kind).str(), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-        if (s.warmup) Text(stringResource(R.string.warmup), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(horizontal = 8.dp))
-        if (onEdit != null) Icon(painterResource(R.drawable.ic_edit), contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(horizontal = 12.dp).size(20.dp))
     }
 }
 

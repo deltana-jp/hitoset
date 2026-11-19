@@ -21,7 +21,7 @@ class FileFlowTest {
         lateinit var vm: WorkoutViewModel
         compose.runOnIdle { vm = ViewModelProvider(compose.activity)[WorkoutViewModel::class.java] }
         compose.waitUntil(15000) { compose.onAllNodes(isRoot()).fetchSemanticsNodes(); vm.ready }
-        val row = SetRecord("00000000-0000-0000-0000-000000000001", ymd("2026-10-06"), "bench-press", 22500, 8, null, true, true)
+        val row = SetRecord("00000000-0000-0000-0000-000000000001", ymd("2026-10-06"), "bench-press", 22500, 8, null, null, true)
         compose.runOnIdle { vm.save(row, false) {} }
         compose.waitUntil(15000) { compose.onAllNodes(isRoot()).fetchSemanticsNodes(); !vm.isBackupRunning }
         assertNull(vm.error)

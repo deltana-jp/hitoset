@@ -6,9 +6,9 @@ import androidx.compose.runtime.*
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.*
-import java.util.UUID
 
-class WorkoutViewModel(app: Application, private val db: WorkoutDb = WorkoutDb.open(app)) : AndroidViewModel(app) {
+class WorkoutViewModel(app: Application, private val db: WorkoutDb = WorkoutDb.open(app),
+    private val saved: androidx.lifecycle.SavedStateHandle = androidx.lifecycle.SavedStateHandle()) : AndroidViewModel(app) {
     private val records = Records(db)
     var rows by mutableStateOf<List<SetRecord>>(emptyList()); private set
     // The exercises by id, read together with the rows, so every set shown has its exercise.
@@ -20,7 +20,28 @@ class WorkoutViewModel(app: Application, private val db: WorkoutDb = WorkoutDb.o
     var error by mutableStateOf<UiText?>(null); private set
     var notice by mutableStateOf<UiText?>(null); private set
     var pendingImport by mutableStateOf<BackupData?>(null); private set
-    private var lastDuplicate: Long? = null
+    var recording by mutableStateOf(false); private set
+    var pickerOffered = false
+    val drafts = mutableStateMapOf<Pair<String, Side?>, Draft>()
+    // The chosen exercise of each day and side of each exercise outlive the process, as a values sheet restored with it
+    // must still belong to them.
+    private val selectedSaved: HashMap<String, String> = saved["selected"] ?: HashMap()
+    private val sidesSaved: HashMap<String, String> = saved["sides"] ?: HashMap()
+    private val selectedState = mutableStateMapOf<java.time.LocalDate, String>().apply { selectedSaved.forEach { (d, id) -> put(java.time.LocalDate.parse(d), id) } }
+    private val sidesState = mutableStateMapOf<String, Side>().apply { sidesSaved.forEach { (id, s) -> put(id, Side.valueOf(s)) } }
+    val selected: Map<java.time.LocalDate, String> get() = selectedState
+    val sides: Map<String, Side> get() = sidesState
+    fun select(date: java.time.LocalDate, exerciseId: String) {
+        selectedState[date] = exerciseId
+        selectedSaved[date.toString()] = exerciseId; saved["selected"] = selectedSaved
+    }
+    fun chooseSide(exerciseId: String, side: Side) {
+        sidesState[exerciseId] = side
+        sidesSaved[exerciseId] = side.name; saved["sides"] = sidesSaved
+    }
+    private val prefs = app.getSharedPreferences("ui", android.content.Context.MODE_PRIVATE)
+    var recentCollapsed by mutableStateOf(prefs.getBoolean("recentCollapsed", false)); private set
+    fun toggleRecent() { recentCollapsed = !recentCollapsed; prefs.edit().putBoolean("recentCollapsed", recentCollapsed).apply() }
     init {
         viewModelScope.launch {
             try { records.snapshots.collect { (sets, exercises) -> catalog = exercises.associateBy { it.id }; rows = sets; ready = true } }
@@ -50,13 +71,11 @@ class WorkoutViewModel(app: Application, private val db: WorkoutDb = WorkoutDb.o
         announce(text(if (editing) R.string.notice_edited else R.string.notice_saved))
         done()
     }
-    // Each copy is a new set, so a double tap would make two; taps within 700ms are dropped. Returns whether it was taken.
-    fun duplicate(s: SetRecord, date: java.time.LocalDate): Boolean {
-        val now = android.os.SystemClock.elapsedRealtime()
-        if (lastDuplicate?.let { now - it < 700 } == true || !ready) return false
-        lastDuplicate = now
-        save(s.copy(id = UUID.randomUUID().toString(), date = date), false) {}
-        return true
+    // A tap while the last set is still being saved is dropped, so a double tap makes one set.
+    fun record(s: SetRecord) {
+        if (recording || !ready) return
+        recording = true
+        launchAction { try { records.save(s, false) } finally { recording = false } }
     }
     // The set the current notice can put back; it goes with that notice.
     var undoable by mutableStateOf<DeletedSet?>(null); private set

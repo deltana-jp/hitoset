@@ -3,7 +3,6 @@
 <resources>
     <string name="app_name">ひとセット</string>
     <string name="tab_history">履歴</string>
-    <string name="add_set">追加</string>
     <string name="loading_records">記録を読み込んでいます</string>
     <string name="restore_body">今の記録と追加した種目をすべてバックアップの内容に置き換えます。</string>
     <string name="restore_confirm">復元する</string>
@@ -21,9 +20,7 @@
     <string name="weight_kg">%1$s kg</string>
     <string name="weight_bodyweight">自重</string>
     <string name="set_summary">%1$s × %2$d 回</string>
-    <string name="set_summary_per_side">%1$s × %2$d 回 / 片側</string>
     <string name="editor_edit">セットを編集</string>
-    <string name="editor_add">セットを追加</string>
     <string name="seconds_label">時間（秒）</string>
     <string name="seconds_name">秒数</string>
     <string name="seconds_hint">1分 = 60秒。</string>
@@ -32,8 +29,6 @@
     <string name="added_weight_label">加重（kg・任意）</string>
     <string name="weight_added">自重＋%1$s kg</string>
     <string name="reps_label">回数</string>
-    <string name="per_side">左右それぞれ</string>
-    <string name="reps_per_side_label">回数（片側）</string>
     <string name="warmup">ウォームアップ</string>
     <string name="check_input">入力を確認してください</string>
     <string name="save">保存する</string>
@@ -67,7 +62,6 @@
     <string name="notice_saved">1セット記録しました</string>
     <string name="notice_deleted">削除しました</string>
     <string name="undo">元に戻す</string>
-    <string name="delete_set_action">%1$sの%2$dセット目を削除</string>
     <string name="notice_exported">バックアップを書き出しました</string>
     <plurals name="restore_title">
         <item quantity="other">バックアップから%d件のセットを復元しますか？</item>
@@ -81,16 +75,12 @@
     <string name="history_back">履歴に戻る</string>
     <string name="back">戻る</string>
     <string name="backup_title">バックアップ</string>
-    <string name="add_exercise">種目を追加</string>
-    <string name="duplicate_set">前のセットをコピー</string>
     <string name="progress">推移</string>
     <string name="recent_exercises">最近の種目</string>
     <string name="reference_sets">前回 %1$s：%2$s</string>
     <string name="list_separator">、</string>
     <string name="summary_separator">" ・ "</string>
     <string name="exercise_count">%1$s ×%2$d</string>
-    <string name="empty_today">今日の記録はまだありません。</string>
-    <string name="empty_day_editing">この日の記録はまだありません。</string>
     <string name="empty_day">この日の記録はありません。</string>
     <string name="pick_date">日付を指定</string>
     <string name="history_empty">記録した日がここに並びます。</string>
@@ -159,4 +149,25 @@
     <string name="about_version">バージョン %1$s</string>
     <string name="about_privacy">記録はこの端末の中だけに保存します。アプリは通信の権限を持たず、どこにもデータを送りません。</string>
     <string name="about_licenses">オープンソースライセンス</string>
+    <string name="side_left">左</string>
+    <string name="side_right">右</string>
+    <string name="err_side">左右の指定が種目と合っていません</string>
+    <string name="other_exercises">ほかの種目</string>
+    <string name="record_no_sets">まだ記録していません。</string>
+    <string name="record_no_sets_short">未記録</string>
+    <plurals name="set_count">
+        <item quantity="other">%dセット</item>
+    </plurals>
+    <string name="side_set_count">%1$s %2$s</string>
+    <string name="unit_kg">kg</string>
+    <string name="unit_sec">秒</string>
+    <string name="unit_min">分</string>
+    <string name="unit_reps">回</string>
+    <string name="record">記録する</string>
+    <string name="record_side">%1$sを記録</string>
+    <string name="exercise_unilateral_new">左右別に記録する（あとから変更できません）</string>
+    <string name="exercise_unilateral_fixed">左右別に記録する（変更できません）</string>
+    <string name="change_values">値を変える</string>
+    <string name="values_title">%1$sの値</string>
+    <string name="apply">決定</string>
 </resources>

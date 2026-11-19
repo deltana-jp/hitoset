@@ -12,17 +12,17 @@ class SetFormTest {
         assertThrows(InvalidFieldException::class.java) { read(form, exerciseId) }.field
 
     @Test fun weightSetReadsLoadAndReps() {
-        val s = read(SetForm(ymd("2026-10-06"), weight = "22.5", reps = "8", perSide = true, warmup = true), "bench-press")
-        assertEquals(SetRecord(id, ymd("2026-10-06"), "bench-press", 22_500, 8, null, true, true), s)
+        val s = read(SetForm(ymd("2026-10-06"), weight = "22.5", reps = "8", warmup = true), "bench-press")
+        assertEquals(SetRecord(id, ymd("2026-10-06"), "bench-press", 22_500, 8, null, null, true), s)
     }
     @Test fun bodyweightTreatsEmptyOrZeroAsNoAddedLoad() {
         assertNull(read(SetForm(ymd("2026-10-06"), weight = "", reps = "12"), "push-up").weightGrams)
         assertNull(read(SetForm(ymd("2026-10-06"), weight = "0.0", reps = "12"), "push-up").weightGrams)
         assertEquals(5_000L, read(SetForm(ymd("2026-10-06"), weight = "5", reps = "12"), "push-up").weightGrams)
     }
-    @Test fun holdReadsSecondsAndDropsPerSide() {
-        val s = read(SetForm(ymd("2026-10-06"), weight = "9", reps = "9", seconds = "45", perSide = true), "plank")
-        assertEquals(45, s.seconds); assertNull(s.reps); assertNull(s.weightGrams); assertFalse(s.perSide)
+    @Test fun holdReadsSeconds() {
+        val s = read(SetForm(ymd("2026-10-06"), weight = "9", reps = "9", seconds = "45"), "plank")
+        assertEquals(45, s.seconds); assertNull(s.reps); assertNull(s.weightGrams)
     }
     @Test fun cardioAddsMinutesAndSecondsAndHasNoWarmup() {
         val s = read(SetForm(ymd("2026-10-06"), minutes = "12", cardioSeconds = "30", warmup = true), "treadmill")

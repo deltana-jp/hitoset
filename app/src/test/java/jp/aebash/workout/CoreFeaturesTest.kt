@@ -22,7 +22,7 @@ private fun Exercise.named(name: String) = copy(name = name)
 private val pullUp = custom(900, "懸垂", Kind.BODYWEIGHT, ExerciseGroup.BACK)
 private fun set(n: Int, date: LocalDate, exerciseId: String = "bench-press", grams: Long? = 40000, reps: Int? = 8,
     seconds: Int? = null, warmup: Boolean = false) =
-    SetRecord(id(n), date, exerciseId, grams, reps, seconds, false, warmup)
+    SetRecord(id(n), date, exerciseId, grams, reps, seconds, null, warmup)
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [26, 35], qualifiers = "ja")
@@ -134,18 +134,10 @@ class ProgressScreenTest {
         compose.onNodeWithText("2日分の記録がたまると、ここに推移のグラフが出ます。").assertExists()
         compose.onNodeWithTag("chart").assertDoesNotExist()
     }
-
-    @Test fun newSetStartsFromThePreviousOneWithoutItsWarmupFlag() {
-        var saved: SetRecord? = null
-        val previous = set(9, ymd("2026-11-01"), grams = 42500, reps = 6, warmup = true)
-        compose.setContent { HitoTheme { SetEditor(id(1), ymd("2026-11-02"), builtIn("bench-press"), null, false, {}, { saved = it }, template = previous) } }
-        compose.onNodeWithText("保存する").performClick()
-        assertEquals(SetRecord(id(1), ymd("2026-11-02"), "bench-press", 42500, 6, null, false, false), saved)
-    }
 }
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [35], qualifiers = "ja")
+@Config(sdk = [35], qualifiers = "ja-h800dp")
 class CoreFeaturesFlowTest {
     @get:Rule val compose = createAndroidComposeRule<MainActivity>()
     private fun shown(text: String) = compose.waitUntil(15000) { compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() }
@@ -153,34 +145,26 @@ class CoreFeaturesFlowTest {
 
     @Test fun addExerciseRecordItAndSeeItsProgress() {
         gone("記録を読み込んでいます")
-        compose.onNodeWithText("種目を追加").performClick()
+        compose.openPicker()
         compose.onNodeWithText("種目名で検索").performTextInput("懸垂")
         compose.onNodeWithText("新しい種目を作る").performClick()
         compose.onNodeWithText("自重×回数").performClick()
         compose.onNodeWithText("背中").performClick()
         compose.onNodeWithText("種目を保存").performClick()
-        // Saving goes straight on to the first set of the new exercise.
-        shown("セットを追加")
+        // Saving goes straight on to recording the new exercise.
+        shown("記録する")
         compose.onNodeWithText("種目を選ぶ").assertDoesNotExist()
-        compose.onNodeWithText("回数").performTextReplacement("7")
-        compose.onNodeWithText("保存する").performClick()
+        compose.enterValues("回数" to "7")
+        compose.onNodeWithText("記録する").performClick()
         compose.awaitSetLines(1)
-        compose.onNodeWithText("懸垂").assertExists()
-        // The next set opens with the previous values.
-        compose.waitUntil(15000) { compose.onAllNodes(hasText("追加") and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
-        // Bring the card to the top so its buttons are clear of the add-exercise FAB.
-        compose.onNodeWithTag("records").performScrollToIndex(0)
-        compose.onNodeWithText("1セット記録しました").assertIsDisplayed()
-        compose.onNodeWithText("追加").performClick()
-        compose.onNodeWithText("回数").assertTextContains("7")
-        compose.onNodeWithText("キャンセル").performClick()
-        compose.onNodeWithText("破棄する").assertDoesNotExist()
-        compose.onNodeWithText("推移").performScrollTo().performClick()
+        compose.onAllNodesWithText("懸垂")[0].assertExists()
+        compose.onNodeWithContentDescription("回数 7").assertExists()
+        compose.onNodeWithText("推移").performClick()
         compose.onNodeWithText("自己ベスト（最大回数）").assertExists()
         compose.onNodeWithText("7 回").assertExists()
         compose.onNodeWithContentDescription("戻る").performClick()
         // A recorded exercise can be renamed but not deleted.
-        compose.onNodeWithText("種目を追加").performClick()
+        compose.onNodeWithText("ほかの種目").performClick()
         compose.onAllNodesWithText("編集")[0].performClick()
         compose.onNodeWithText("この種目を削除").assertIsNotEnabled()
         compose.onNodeWithText("種目名").performTextReplacement("チンニング")

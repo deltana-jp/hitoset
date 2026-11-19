@@ -24,8 +24,7 @@ enum class Kind(@StringRes val label: Int) {
     WEIGHT(R.string.kind_weight), BODYWEIGHT(R.string.kind_bodyweight), TIME(R.string.kind_time), CARDIO(R.string.kind_cardio);
     // Measured in seconds rather than reps.
     val timed get() = this == TIME || this == CARDIO
-    // Only a set counted in reps can be done one side at a time.
-    val allowsPerSide get() = !timed
+    val allowsUnilateral get() = this != CARDIO
     // A warm-up walk is still walking: cardio counts every minute, so it has no warm-up sets.
     val allowsWarmup get() = this != CARDIO
 }
@@ -34,13 +33,15 @@ enum class Kind(@StringRes val label: Int) {
 // used in every language. Both names of a built-in are searchable whatever the display language.
 @Serializable
 @Entity(tableName = "exercises")
-data class Exercise(@PrimaryKey val id: String, val name: String, val kind: Kind, val group: ExerciseGroup, val en: String? = null) {
+data class Exercise(@PrimaryKey val id: String, val name: String, val kind: Kind, val group: ExerciseGroup, val en: String? = null, val unilateral: Boolean = false) {
     fun nameIn(lang: Lang) = if (lang == Lang.EN) en ?: name else name
     val names get() = listOfNotNull(name, en)
     fun matches(query: String) = (names + group.ja + group.en).any { it.contains(query.trim(), ignoreCase = true) }
     val custom get() = id.startsWith("custom-")
 }
 // Every name shown by any of the exercises, in either language.
+enum class Side(@StringRes val label: Int) { LEFT(R.string.side_left), RIGHT(R.string.side_right) }
+
 fun Iterable<Exercise>.names() = flatMapTo(HashSet()) { it.names }
 fun Iterable<Exercise>.nameTaken(name: String, exceptId: String) = any { it.id != exceptId && name in it.names }
 object Exercises {
@@ -50,21 +51,26 @@ object Exercises {
         Exercise("chest-press", "チェストプレス", Kind.WEIGHT, ExerciseGroup.CHEST_SHOULDERS, "Chest press"),
         Exercise("push-up", "腕立て伏せ", Kind.BODYWEIGHT, ExerciseGroup.CHEST_SHOULDERS, "Push-up"),
         Exercise("side-raise", "サイドレイズ", Kind.WEIGHT, ExerciseGroup.CHEST_SHOULDERS, "Lateral raise"),
+        Exercise("one-arm-side-raise", "ワンハンドサイドレイズ", Kind.WEIGHT, ExerciseGroup.CHEST_SHOULDERS, "One-arm lateral raise", unilateral = true),
         Exercise("shoulder-press", "ショルダープレス", Kind.WEIGHT, ExerciseGroup.CHEST_SHOULDERS, "Shoulder press"),
         Exercise("lat-pulldown", "ラットプルダウン", Kind.WEIGHT, ExerciseGroup.BACK, "Lat pulldown"),
         Exercise("vertical-row", "バーティカルロウ", Kind.WEIGHT, ExerciseGroup.BACK, "Vertical row"),
-        Exercise("one-arm-dumbbell-row", "ワンハンドダンベルロウ", Kind.WEIGHT, ExerciseGroup.BACK, "One-arm dumbbell row"),
+        Exercise("one-arm-dumbbell-row", "ワンハンドダンベルロウ", Kind.WEIGHT, ExerciseGroup.BACK, "One-arm dumbbell row", unilateral = true),
         Exercise("dumbbell-curl", "ダンベルカール", Kind.WEIGHT, ExerciseGroup.ARMS, "Dumbbell curl"),
+        Exercise("one-arm-dumbbell-curl", "ワンハンドダンベルカール", Kind.WEIGHT, ExerciseGroup.ARMS, "One-arm dumbbell curl", unilateral = true),
         Exercise("incline-dumbbell-curl", "インクラインダンベルカール", Kind.WEIGHT, ExerciseGroup.ARMS, "Incline dumbbell curl"),
         Exercise("barbell-curl", "バーベルカール", Kind.WEIGHT, ExerciseGroup.ARMS, "Barbell curl"),
         Exercise("barbell-squat", "バーベルスクワット", Kind.WEIGHT, ExerciseGroup.LEGS, "Barbell squat"),
         Exercise("bodyweight-squat", "パラレルスクワット", Kind.BODYWEIGHT, ExerciseGroup.LEGS, "Parallel squat"),
+        Exercise("bulgarian-split-squat", "ブルガリアンスクワット", Kind.BODYWEIGHT, ExerciseGroup.LEGS, "Bulgarian split squat", unilateral = true),
         Exercise("deadlift", "デッドリフト", Kind.WEIGHT, ExerciseGroup.LEGS, "Deadlift"),
         Exercise("leg-press", "レッグプレス", Kind.WEIGHT, ExerciseGroup.LEGS, "Leg press"),
         Exercise("leg-extension", "レッグエクステンション", Kind.WEIGHT, ExerciseGroup.LEGS, "Leg extension"),
         Exercise("seated-leg-curl", "シーテッドレッグカール", Kind.WEIGHT, ExerciseGroup.LEGS, "Seated leg curl"),
         Exercise("calf-raise", "カーフレイズ", Kind.WEIGHT, ExerciseGroup.LEGS, "Calf raise"),
+        Exercise("single-leg-calf-raise", "片脚カーフレイズ", Kind.WEIGHT, ExerciseGroup.LEGS, "Single-leg calf raise", unilateral = true),
         Exercise("plank", "プランク", Kind.TIME, ExerciseGroup.CORE, "Plank"),
+        Exercise("side-plank", "サイドプランク", Kind.TIME, ExerciseGroup.CORE, "Side plank", unilateral = true),
         Exercise("crunch", "腹筋", Kind.BODYWEIGHT, ExerciseGroup.CORE, "Crunch"),
         Exercise("treadmill", "トレッドミル", Kind.CARDIO, ExerciseGroup.CARDIO, "Treadmill"),
         Exercise("pool-walking", "プールウォーキング", Kind.CARDIO, ExerciseGroup.CARDIO, "Pool walking"),
@@ -76,10 +82,10 @@ object Exercises {
 
 // rows here and below are in the database's order: newest day first, each day in the order its sets were added.
 
-// The set a new entry starts from: the last one of that exercise on or before the date.
-fun lastSet(rows: List<SetRecord>, exerciseId: String, date: LocalDate): SetRecord? {
-    val earlier = rows.filter { it.exerciseId == exerciseId && it.date <= date }
-    return earlier.lastOrNull { it.date == earlier.first().date }
+// The newest set of that exercise and side, whatever its date.
+fun lastSet(rows: List<SetRecord>, exerciseId: String, side: Side?): SetRecord? {
+    val sets = rows.filter { it.exerciseId == exerciseId && it.side == side }
+    return sets.lastOrNull { it.date == sets.first().date }
 }
 
 // Exercises already recorded, most recently used first.
@@ -104,7 +110,7 @@ data class SetRecord(
     val weightGrams: Long?,
     val reps: Int?,
     val seconds: Int?,
-    val perSide: Boolean,
+    val side: Side?,
     val warmup: Boolean
 )
 
@@ -136,6 +142,7 @@ object Rules {
     fun customExercise(e: Exercise): Exercise {
         need(e.custom, R.string.err_exercise_id)
         need(e.en == null && e.name == e.name.trim() && e.name.length in 1..40 && e.name.none { it.isISOControl() }, R.string.err_exercise_name)
+        need(!e.unilateral || e.kind.allowsUnilateral, R.string.err_time_fields)
         return e
     }
     // find looks up the exercise to check against: stored data uses the database's or the file's, a form its own.
@@ -150,7 +157,7 @@ object Rules {
         }
         if (ex.kind.timed) need(s.seconds != null && s.seconds in 1..86400 && s.reps == null, R.string.err_time)
         else need(s.reps != null && s.reps in 1..10000 && s.seconds == null, R.string.err_reps)
-        need(!s.perSide || ex.kind.allowsPerSide, R.string.err_time_fields)
+        need((s.side != null) == ex.unilateral, R.string.err_side)
         need(!s.warmup || ex.kind.allowsWarmup, R.string.err_time_fields)
         return s
     }
@@ -166,5 +173,5 @@ fun SetRecord.summary(kind: Kind): UiText = if (seconds != null) durationText(se
         bodyweight -> text(R.string.weight_added, kgText(weightGrams))
         else -> text(R.string.weight_kg, kgText(weightGrams))
     }
-    text(if (perSide) R.string.set_summary_per_side else R.string.set_summary, weight, reps ?: 0)
+    text(R.string.set_summary, weight, reps ?: 0)
 }

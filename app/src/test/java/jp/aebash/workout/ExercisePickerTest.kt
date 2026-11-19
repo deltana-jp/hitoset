@@ -16,7 +16,7 @@ import java.util.UUID
 class ExercisePickerTest {
     @get:Rule val compose = createComposeRule()
     private fun row(date: LocalDate, exerciseId: String) =
-        SetRecord(UUID.randomUUID().toString(), date, exerciseId, null, 10, null, false, false)
+        SetRecord(UUID.randomUUID().toString(), date, exerciseId, null, 10, null, null, false)
 
     @Test fun exerciseDraftClosesWithoutConfirmation() {
         var closed = false

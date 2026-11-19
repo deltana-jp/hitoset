@@ -7,6 +7,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -44,8 +45,8 @@ class Progress(val metric: Metric, val days: List<DayStat>) {
     val best = points.maxByOrNull { it.value!! }
 }
 // days are oldest first.
-fun progress(rows: List<SetRecord>, ex: Exercise): Progress {
-    val sets = rows.filter { it.exerciseId == ex.id }
+fun progress(rows: List<SetRecord>, ex: Exercise, side: Side? = null): Progress {
+    val sets = rows.filter { it.exerciseId == ex.id && it.side == side }
     // The exercise's kind decides, not single sets: one weighted set must not hide every bodyweight day.
     val metric = when (ex.kind) {
         Kind.TIME -> Metric.LONGEST_DURATION
@@ -72,9 +73,16 @@ fun estimateOneRepMax(sets: List<SetRecord>): Pair<Long, SetRecord>? =
         .maxByOrNull { it.first }
 
 // The progress of one exercise, a page of its own: its best, a chart once there are two days, then every day.
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable fun ProgressContent(ex: Exercise, rows: List<SetRecord>, modifier: Modifier = Modifier) {
-    val p = remember(ex, rows) { progress(rows, ex) }
+    var side by rememberSaveable(ex.id) { mutableStateOf(if (ex.unilateral) Side.LEFT else null) }
+    val p = remember(ex, rows, side) { progress(rows, ex, side) }
     LazyColumn(modifier.testTag("progress"), verticalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(vertical = 12.dp)) {
+        side?.let { current -> item { SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+            Side.entries.forEachIndexed { i, s ->
+                SegmentedButton(selected = current == s, onClick = { side = s }, shape = SegmentedButtonDefaults.itemShape(i, Side.entries.size)) { Text(stringResource(s.label)) }
+            }
+        } } }
         if (p.days.isEmpty()) item { Text(stringResource(R.string.no_records_yet)) }
         p.best?.let { best ->
             item {

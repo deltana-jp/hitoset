@@ -11,61 +11,51 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [35], qualifiers = "ja")
+@Config(sdk = [35], qualifiers = "ja-h800dp")
 class AppFlowTest {
     @get:Rule val compose = createAndroidComposeRule<MainActivity>()
     private fun shown(text: String) = compose.waitUntil(15000) { compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() }
     private fun gone(text: String) = compose.waitUntil(15000) { compose.onAllNodesWithText(text).fetchSemanticsNodes().isEmpty() }
     private fun enabled(text: String) = compose.waitUntil(15000) { compose.onAllNodes(hasText(text) and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
 
+    private val vm get() = androidx.lifecycle.ViewModelProvider(compose.activity)[WorkoutViewModel::class.java]
+    private fun awaitRows(n: Int) = compose.waitUntil(15000) { compose.onAllNodes(isRoot()).fetchSemanticsNodes(); vm.rows.size == n }
+
     @Test fun recordTodayThenReadAndEditItFromTheHistory() {
         gone("記録を読み込んでいます")
-        // 記録: today's input, grouped under the exercise.
-        compose.onNodeWithText("今日の記録はまだありません。").assertExists()
+        shown("種目名で検索") // Nothing recorded yet, so the picker opens by itself.
         compose.startSet()
-        compose.onNodeWithText("実施日", substring = true).assertHasNoClickAction()
-        compose.onNodeWithText("重量（kg）").performTextInput("40")
-        compose.onNodeWithText("保存する").performClick()
+        compose.enterValues("重量（kg）" to "40", "回数" to "10")
+        compose.onNodeWithText("記録する").performClick()
         compose.awaitSetLines(1)
-        enabled("前のセットをコピー")
-        val repeat = compose.onNodeWithText("前のセットをコピー").performScrollTo()
-        val notice = compose.onNodeWithText("1セット記録しました").assertIsDisplayed()
-        org.junit.Assert.assertFalse("保存通知が複製ボタンに重ならないこと",
-            notice.fetchSemanticsNode().boundsInRoot.overlaps(repeat.fetchSemanticsNode().boundsInRoot))
-        repeat.performClick()
-        compose.onNodeWithTag("records").performScrollToIndex(0)
+        // The values stay, so the same set is one more tap.
+        enabled("記録する")
+        compose.onNodeWithText("記録する").performClick()
         compose.awaitSetLines(2)
-        compose.onNodeWithContentDescription("2 セット目").assertExists()
         compose.onAllNodesWithText("40 kg × 10 回").assertCountEquals(2)
+        compose.onNodeWithText("1セット記録しました").assertDoesNotExist()
 
         // 履歴: a list of days; a day opens read-only.
         compose.onNodeWithText("履歴").performClick()
-        compose.onNodeWithText("種目を追加").assertDoesNotExist()
         compose.onNodeWithText("ベンチプレス ×2").assertExists()
         // The day the app saved under, not a second reading of the clock that could fall after midnight.
-        val day = androidx.lifecycle.ViewModelProvider(compose.activity)[WorkoutViewModel::class.java].rows.first().date
+        val day = vm.rows.first().date
         compose.onNodeWithText(dateText(day, day, java.util.Locale.JAPANESE, weekday = true)).performClick()
         compose.awaitSetLines(2)
         compose.onNodeWithContentDescription("1 セット目").assertHasNoClickAction()
-        compose.onAllNodesWithText("追加").assertCountEquals(0)
-        compose.onNodeWithText("種目を追加").assertDoesNotExist()
+        compose.onNodeWithText("記録する").assertDoesNotExist()
 
-        // Its edit mode is where the past is changed.
+        // Its edit mode is the record screen for that day.
         compose.onNodeWithContentDescription("編集").performClick()
-        compose.onNodeWithText("種目を追加").assertExists()
-        compose.onNodeWithContentDescription("1 セット目").performScrollTo()
-        compose.onNodeWithText("1セット記録しました").assertIsDisplayed()
+        compose.onNodeWithText("記録する").assertExists()
         compose.onNodeWithContentDescription("1 セット目").performClick()
         compose.onNodeWithText("実施日", substring = true).assertHasClickAction()
         compose.onNodeWithText("回数").performTextReplacement("8")
         compose.onNodeWithText("保存する").performClick()
         shown("40 kg × 8 回")
         // A set is deleted from its editor.
-        compose.onNodeWithTag("records").performScrollToIndex(0)
         compose.onNodeWithContentDescription("1 セット目").performClick()
         compose.onNodeWithText("削除").performClick()
-        gone("削除する")
-        compose.onNodeWithTag("records").performScrollToIndex(0)
         compose.awaitSetLines(1)
         compose.onNodeWithText("40 kg × 10 回").assertExists()
         compose.onNodeWithContentDescription("完了").performClick()
@@ -95,74 +85,52 @@ class AppFlowTest {
         compose.onNodeWithTag("records").assertExists()
     }
 
-    // The new exercise reaches the screen only through the database, and its first set opens once it has.
-    @Test fun aNewExerciseOpensItsFirstSet() {
+    // The new exercise reaches the screen only through the database, and is then the one being recorded.
+    @Test fun aNewExerciseIsReadyForInput() {
         gone("記録を読み込んでいます")
-        compose.onNodeWithText("種目を追加").performClick()
+        compose.openPicker()
         compose.onNodeWithText("新しい種目を作る").performClick()
         compose.onNodeWithText("種目名").performTextInput("懸垂")
         compose.onNodeWithText("自重×回数").performClick()
         compose.onNodeWithText("種目を保存").performClick()
-        shown("保存する")
-        compose.onNodeWithText("回数").performTextReplacement("5")
-        compose.onNodeWithText("保存する").performClick()
+        shown("記録する")
+        compose.enterValues("回数" to "5")
+        compose.onNodeWithText("記録する").performClick()
         compose.awaitSetLines(1)
-        compose.onNodeWithText("懸垂", substring = true).assertExists()
+        compose.onAllNodesWithText("懸垂", substring = true)[0].assertExists()
     }
 
-    @Test fun recentExerciseIsOfferedOnAnEmptyDayAndADayWithoutRecordsOpensForInput() {
+    @Test fun recentExerciseStartsFromLastTimeAndStaysOffered() {
         gone("記録を読み込んでいます")
-        val vm = androidx.lifecycle.ViewModelProvider(compose.activity)[WorkoutViewModel::class.java]
-        val past = SetRecord("00000000-0000-0000-0000-000000000001", ymd("2020-01-06"), "plank", null, null, 45, false, false)
+        val past = SetRecord("00000000-0000-0000-0000-000000000001", ymd("2020-01-06"), "plank", null, null, 45, null, false)
+        compose.closePicker()
         compose.runOnIdle { vm.save(past, false) {} }
-        // Nothing today, but the exercise used before is one tap away with what it was last time.
-        shown("最近の種目")
-        compose.awaitSetLines(0)
-        compose.onNodeWithTag("records").performScrollToNode(hasText("前回 ${ja("2020-01-06")}：45秒"))
-        compose.onNodeWithText("前回 ${ja("2020-01-06")}：45秒").assertIsDisplayed()
-        enabled("前のセットをコピー")
-        compose.onNodeWithText("前のセットをコピー").performScrollTo().performClick()
-        compose.waitUntil(15000) { compose.onAllNodes(isRoot()).fetchSemanticsNodes(); vm.rows.size == 2 }
-        compose.onNodeWithTag("records").performScrollToIndex(0)
+        shown("前回 ${ja("2020-01-06")}：45秒")
+        compose.onNodeWithText("45秒").assertExists()
+        enabled("記録する")
+        compose.onNodeWithText("記録する").performClick()
+        awaitRows(2)
         compose.awaitSetLines(1)
-        compose.onNodeWithText("最近の種目").assertDoesNotExist()
+        compose.onNodeWithText("最近の種目").assertExists()
         compose.runOnIdle { org.junit.Assert.assertNotEquals(ymd("2020-01-06"), vm.rows.first().date) }
         // A recorded day opens for reading.
         compose.onNodeWithText("履歴").performClick()
         compose.onNodeWithTag("history").performScrollToNode(hasText(ja("2020-01-06", weekday = true)))
         compose.onNodeWithText(ja("2020-01-06", weekday = true)).performClick()
         compose.onNodeWithContentDescription("編集").assertExists()
-        compose.onAllNodesWithText("追加").assertCountEquals(0)
+        compose.onNodeWithText("記録する").assertDoesNotExist()
     }
 
-    @OptIn(ExperimentalTestApi::class)
-    @Test fun aSwipedAwaySetComesBackInItsPlaceWithUndo() {
+    @Test fun aDeletedSetComesBackInItsPlaceWithUndo() {
         gone("記録を読み込んでいます")
-        val vm = androidx.lifecycle.ViewModelProvider(compose.activity)[WorkoutViewModel::class.java]
-        // Reading the screen on each check keeps the UI and the saved rows in step while waiting.
-        fun awaitRows(n: Int) = compose.waitUntil(15000) { compose.onAllNodes(isRoot()).fetchSemanticsNodes(); vm.rows.size == n }
         compose.startSet()
-        compose.onNodeWithText("重量（kg）").performTextInput("40")
-        compose.onNodeWithText("回数").performTextReplacement("1")
-        compose.onNodeWithText("保存する").performClick()
+        compose.enterValues("重量（kg）" to "40", "回数" to "1")
+        compose.onNodeWithText("記録する").performClick()
         awaitRows(1)
-        // Two more on the same day, the one the app saved under.
         val day = vm.rows.single()
         compose.runOnIdle { listOf(2, 3).forEach { vm.save(day.copy(id = "00000000-0000-0000-0000-00000000000$it", reps = it), false) {} } }
         awaitRows(3)
-        compose.onNodeWithTag("records").performScrollToIndex(0)
-        // A swipe to the left deletes the first set; the notice puts it back where it was.
-        compose.onNodeWithContentDescription("1 セット目").performTouchInput { swipeLeft(startX = right - 8f, endX = left, durationMillis = 200) }
-        awaitRows(2)
-        compose.onNodeWithText("元に戻す").performClick()
-        awaitRows(3)
-        compose.runOnIdle { org.junit.Assert.assertEquals(listOf(1, 2, 3), vm.rows.map { it.reps }) }
-        // Screen readers delete through the line's action; the editor deletes too, and both can be undone.
-        compose.onNodeWithContentDescription("2 セット目").performCustomAccessibilityActionWithLabel("ベンチプレスの2セット目を削除")
-        awaitRows(2)
-        compose.onNodeWithText("元に戻す").performClick()
-        awaitRows(3)
-        compose.onNodeWithContentDescription("3 セット目").performClick()
+        compose.onNodeWithContentDescription("1 セット目").performClick()
         compose.onNodeWithText("削除").performClick()
         awaitRows(2)
         compose.onNodeWithText("元に戻す").performClick()
@@ -170,30 +138,28 @@ class AppFlowTest {
         compose.runOnIdle { org.junit.Assert.assertEquals(listOf(1, 2, 3), vm.rows.map { it.reps }) }
     }
 
-    // The only set of an exercise takes its card with it; undo brings both back, and the line stays put.
-    @Test fun undoingTheOnlySetOfAnExerciseBringsItBackToStay() {
+    // Each side keeps its own count and values, and recording never switches the side.
+    @Test fun aOneSidedExerciseCountsEachSide() {
         gone("記録を読み込んでいます")
-        val vm = androidx.lifecycle.ViewModelProvider(compose.activity)[WorkoutViewModel::class.java]
-        fun awaitRows(n: Int) = compose.waitUntil(15000) { compose.onAllNodes(isRoot()).fetchSemanticsNodes(); vm.rows.size == n }
-        compose.startSet()
-        compose.onNodeWithText("重量（kg）").performTextInput("40")
-        compose.onNodeWithText("保存する").performClick()
+        compose.startSet("ワンハンドダンベルロウ")
+        compose.enterValues("重量（kg）" to "20", "回数" to "10")
+        compose.onNodeWithText("左を記録").performClick()
         awaitRows(1)
-        compose.onNodeWithTag("records").performScrollToIndex(0)
-        compose.onNodeWithContentDescription("1 セット目").performTouchInput { swipeLeft(startX = right - 8f, endX = left, durationMillis = 200) }
-        awaitRows(0)
-        compose.onNodeWithText("元に戻す").performClick()
-        awaitRows(1)
-        compose.mainClock.advanceTimeBy(2000)
-        awaitRows(1)
-        compose.onNodeWithTag("records").performScrollToIndex(0)
-        compose.onNodeWithContentDescription("1 セット目").assertIsDisplayed()
-        compose.onNodeWithText("40 kg × 10 回").assertIsDisplayed()
+        enabled("左を記録")
+        compose.onNodeWithText("左を記録").performClick()
+        awaitRows(2)
+        compose.onNodeWithText("右").performClick()
+        compose.enterValues("重量（kg）" to "18", "回数" to "8")
+        compose.onNodeWithText("右を記録").performClick()
+        awaitRows(3)
+        shown("左 2セット ・ 右 1セット")
+        compose.runOnIdle { org.junit.Assert.assertEquals(listOf(Side.LEFT, Side.LEFT, Side.RIGHT), vm.rows.map { it.side }) }
     }
 
     // The record tab is the start: Back from the history goes there, and only there does Back leave the app.
     @Test fun backFromHistoryReturnsToTheRecordTab() {
         gone("記録を読み込んでいます")
+        compose.closePicker()
         compose.onNodeWithText("履歴").performClick()
         shown("記録した日がここに並びます。")
         compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
@@ -205,8 +171,8 @@ class AppFlowTest {
     @Test fun datePickerReopensAboveTheSetEditorAfterRecreation() {
         gone("記録を読み込んでいます")
         compose.startSet()
-        compose.onNodeWithText("重量（kg）").performTextInput("40")
-        compose.onNodeWithText("保存する").performClick()
+        compose.enterValues("重量（kg）" to "40", "回数" to "10")
+        compose.onNodeWithText("記録する").performClick()
         compose.awaitSetLines(1)
         compose.onNodeWithContentDescription("1 セット目").performClick()
         compose.onNodeWithText("実施日", substring = true).performClick()
@@ -222,32 +188,28 @@ class AppFlowTest {
         org.junit.Assert.assertTrue("日付ピッカーが編集画面より上にあること: " + roots.map { it.take(3) }, picker > editor && editor >= 0)
     }
 
-    // Progress is a page above the screen it came from: Back returns there, scrolled where it was.
-    @Test fun backFromProgressReturnsToTheScrolledRecordList() {
+    // Progress is a page above the screen it came from: Back returns there with the same exercise.
+    @Test fun backFromProgressReturnsToTheSameExercise() {
         gone("記録を読み込んでいます")
-        val vm = androidx.lifecycle.ViewModelProvider(compose.activity)[WorkoutViewModel::class.java]
         val today = LocalDate.now()
-        val ids = listOf("bench-press", "incline-dumbbell-press", "chest-press", "plank", "treadmill", "bodyweight-squat")
+        val ids = listOf("bench-press", "plank", "bodyweight-squat")
+        compose.closePicker()
         compose.runOnUiThread {
             ids.forEachIndexed { i, id -> val ex = builtIn(id)
                 vm.save(SetRecord("00000000-0000-0000-0000-00000000000$i", today, id, if (ex.kind == Kind.WEIGHT) 40000 else null,
-                    if (ex.kind.timed) null else 10, if (ex.kind.timed) 60 else null, false, false), false) {} }
+                    if (ex.kind.timed) null else 10, if (ex.kind.timed) 60 else null, null, false), false) {} }
         }
-        // The list composes only what is on screen, so wait on the saved rows rather than on set lines.
-        compose.waitUntil(15000) { compose.onAllNodes(isRoot()).fetchSemanticsNodes(); vm.error != null || vm.rows.size == ids.size }
-        compose.runOnIdle { org.junit.Assert.assertNull(vm.error); org.junit.Assert.assertEquals(ids.size, vm.rows.size) }
+        awaitRows(ids.size)
         val last = builtIn(ids.last()).nameIn(Lang.JA)
-        compose.onNodeWithTag("records").performScrollToIndex(ids.lastIndex)
-        compose.onAllNodesWithText(builtIn(ids.first()).nameIn(Lang.JA)).assertCountEquals(0) // scrolled out of the list
         compose.onNodeWithContentDescription("${last}の推移を見る").performClick()
         shown("自己ベスト（最大回数）")
         compose.onNodeWithContentDescription("戻る").performClick()
-        compose.onNodeWithText(last).assertIsDisplayed()
-        compose.onAllNodesWithText(builtIn(ids.first()).nameIn(Lang.JA)).assertCountEquals(0) // scrolled out of the list
+        compose.onNodeWithContentDescription("${last}の推移を見る").assertIsDisplayed()
     }
     // The top bar's title is a heading, and the history's two views are one choice of two.
     @Test fun titlesAreHeadingsAndHistoryViewsAreOneChoice() {
         gone("記録を読み込んでいます")
+        compose.closePicker()
         compose.onNodeWithText("今日の記録").assert(SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsProperties.Heading))
         compose.onNodeWithText("履歴").performClick()
         listOf("日付別", "種目別").forEach {

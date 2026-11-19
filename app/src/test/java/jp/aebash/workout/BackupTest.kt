@@ -13,20 +13,20 @@ class BackupTest {
 
     private val fixture = """
         {"format":"hitoset","version":1,"exercises":[],"sets":[
-          {"id":"00000000-0000-0000-0000-000000000001","date":"2026-10-06","exerciseId":"bench-press","weightGrams":22500,"reps":8,"seconds":null,"perSide":true,"warmup":true},
-          {"id":"00000000-0000-0000-0000-000000000002","date":"2026-10-06","exerciseId":"bodyweight-squat","weightGrams":null,"reps":12,"seconds":null,"perSide":false,"warmup":false},
-          {"id":"00000000-0000-0000-0000-000000000003","date":"2026-10-06","exerciseId":"plank","weightGrams":null,"reps":null,"seconds":45,"perSide":false,"warmup":true},
-          {"id":"00000000-0000-0000-0000-000000000004","date":"2026-10-06","exerciseId":"treadmill","weightGrams":null,"reps":null,"seconds":600,"perSide":false,"warmup":false},
-          {"id":"00000000-0000-0000-0000-000000000005","date":"2026-10-06","exerciseId":"push-up","weightGrams":10000,"reps":10,"seconds":null,"perSide":false,"warmup":false}
+          {"id":"00000000-0000-0000-0000-000000000001","date":"2026-10-06","exerciseId":"bench-press","weightGrams":22500,"reps":8,"seconds":null,"side":null,"warmup":true},
+          {"id":"00000000-0000-0000-0000-000000000002","date":"2026-10-06","exerciseId":"bodyweight-squat","weightGrams":null,"reps":12,"seconds":null,"side":null,"warmup":false},
+          {"id":"00000000-0000-0000-0000-000000000003","date":"2026-10-06","exerciseId":"plank","weightGrams":null,"reps":null,"seconds":45,"side":null,"warmup":true},
+          {"id":"00000000-0000-0000-0000-000000000004","date":"2026-10-06","exerciseId":"treadmill","weightGrams":null,"reps":null,"seconds":600,"side":null,"warmup":false},
+          {"id":"00000000-0000-0000-0000-000000000005","date":"2026-10-06","exerciseId":"push-up","weightGrams":10000,"reps":10,"seconds":null,"side":null,"warmup":false}
         ]}
     """.trimIndent()
 
     private fun expected() = listOf(
-        SetRecord(id(1), day, "bench-press", 22500, 8, null, true, true),
-        SetRecord(id(2), day, "bodyweight-squat", null, 12, null, false, false),
-        SetRecord(id(3), day, "plank", null, null, 45, false, true),
-        SetRecord(id(4), day, "treadmill", null, null, 600, false, false),
-        SetRecord(id(5), day, "push-up", 10000, 10, null, false, false)
+        SetRecord(id(1), day, "bench-press", 22500, 8, null, null, true),
+        SetRecord(id(2), day, "bodyweight-squat", null, 12, null, null, false),
+        SetRecord(id(3), day, "plank", null, null, 45, null, true),
+        SetRecord(id(4), day, "treadmill", null, null, 600, null, false),
+        SetRecord(id(5), day, "push-up", 10000, 10, null, null, false)
     )
 
     @Test fun theFileReadsEveryFieldForAllFourKinds() {
@@ -36,7 +36,7 @@ class BackupTest {
         assertEquals(expected(), decodeSets(fixture + " \n\t"))
     }
     @Test fun addedExercisesTravelWithTheFile() {
-        val data = BackupData(listOf(SetRecord(id(1), day, pullUp.id, null, 8, null, false, false)), listOf(pullUp))
+        val data = BackupData(listOf(SetRecord(id(1), day, pullUp.id, null, 8, null, null, false)), listOf(pullUp))
         val decoded = Backup.decode(Backup.encode(data))
         assertEquals(data.sets, decoded.sets)
         assertEquals(data.customExercises, decoded.customExercises)
@@ -82,11 +82,11 @@ class BackupTest {
             // and a cardio minute is never a warm-up.
             fixture.replace("\"weightGrams\":22500", "\"weightGrams\":null"),
             fixture.replace("\"plank\",\"weightGrams\":null", "\"plank\",\"weightGrams\":1000"),
-            fixture.replace("\"seconds\":600,\"perSide\":false,\"warmup\":false", "\"seconds\":600,\"perSide\":false,\"warmup\":true")
+            fixture.replace("\"seconds\":600,\"side\":null,\"warmup\":false", "\"seconds\":600,\"side\":null,\"warmup\":true")
         ).forEach(::rejects)
     }
     @Test fun setsAndExercisesAreCheckedAgainstEachOther() {
-        fun file(exercises: String, exerciseId: String) = """{"format":"hitoset","version":1,"exercises":[$exercises],"sets":[{"id":"${id(1)}","date":"2026-11-01","exerciseId":"$exerciseId","weightGrams":null,"reps":8,"seconds":null,"perSide":false,"warmup":false}]}"""
+        fun file(exercises: String, exerciseId: String) = """{"format":"hitoset","version":1,"exercises":[$exercises],"sets":[{"id":"${id(1)}","date":"2026-11-01","exerciseId":"$exerciseId","weightGrams":null,"reps":8,"seconds":null,"side":null,"warmup":false}]}"""
         assertEquals(pullUp.id, decodeSets(file(pullUpJson, pullUp.id)).single().exerciseId)
         assertEquals("push-up", decodeSets(file("", "push-up")).single().exerciseId)
         rejects(file("", pullUp.id))

@@ -3,7 +3,6 @@
 <resources>
     <string name="app_name">HitoSet</string>
     <string name="tab_history">History</string>
-    <string name="add_set">Add</string>
     <string name="loading_records">Loading records</string>
     <string name="restore_body">All current records and added exercises will be replaced with those in the backup.</string>
     <string name="restore_confirm">Restore</string>
@@ -21,9 +20,7 @@
     <string name="weight_kg">%1$s kg</string>
     <string name="weight_bodyweight">Bodyweight</string>
     <string name="set_summary">%1$s × %2$d reps</string>
-    <string name="set_summary_per_side">%1$s × %2$d reps / per side</string>
     <string name="editor_edit">Edit set</string>
-    <string name="editor_add">Add set</string>
     <string name="seconds_label">Time (seconds)</string>
     <string name="seconds_name">Seconds</string>
     <string name="seconds_hint">1 min = 60 s.</string>
@@ -32,8 +29,6 @@
     <string name="added_weight_label">Added weight (kg, optional)</string>
     <string name="weight_added">Bodyweight + %1$s kg</string>
     <string name="reps_label">Reps</string>
-    <string name="per_side">Each side</string>
-    <string name="reps_per_side_label">Reps per side</string>
     <string name="warmup">Warm-up</string>
     <string name="check_input">Please check your input</string>
     <string name="save">Save</string>
@@ -67,7 +62,6 @@
     <string name="notice_saved">Recorded 1 set</string>
     <string name="notice_deleted">Deleted</string>
     <string name="undo">Undo</string>
-    <string name="delete_set_action">Delete %1$s, set %2$d</string>
     <string name="notice_exported">Backup exported</string>
     <plurals name="restore_title">
         <item quantity="one">Restore %d set from the backup?</item>
@@ -83,16 +77,12 @@
     <string name="history_back">Back to history</string>
     <string name="back">Back</string>
     <string name="backup_title">Backup</string>
-    <string name="add_exercise">Add exercise</string>
-    <string name="duplicate_set">Copy last set</string>
     <string name="progress">Progress</string>
     <string name="recent_exercises">Recent exercises</string>
     <string name="reference_sets">Last time %1$s: %2$s</string>
     <string name="list_separator">", "</string>
     <string name="summary_separator">" · "</string>
     <string name="exercise_count">%1$s ×%2$d</string>
-    <string name="empty_today">Nothing logged today yet.</string>
-    <string name="empty_day_editing">Nothing logged on this day yet.</string>
     <string name="empty_day">Nothing logged on this day.</string>
     <string name="pick_date">Go to a date</string>
     <string name="history_empty">Days you log will appear here.</string>
@@ -164,4 +154,26 @@
     <string name="about_version">Version %1$s</string>
     <string name="about_privacy">Your records stay on this device. The app has no network access and sends no data anywhere.</string>
     <string name="about_licenses">Open source licenses</string>
+    <string name="side_left">Left</string>
+    <string name="side_right">Right</string>
+    <string name="err_side">The side does not match the exercise</string>
+    <string name="other_exercises">Other exercises</string>
+    <string name="record_no_sets">No sets yet.</string>
+    <string name="record_no_sets_short">Not yet</string>
+    <plurals name="set_count">
+        <item quantity="one">%d set</item>
+        <item quantity="other">%d sets</item>
+    </plurals>
+    <string name="side_set_count">%1$s %2$s</string>
+    <string name="unit_kg">kg</string>
+    <string name="unit_sec">s</string>
+    <string name="unit_min">min</string>
+    <string name="unit_reps">reps</string>
+    <string name="record">Record</string>
+    <string name="record_side">Record %1$s</string>
+    <string name="exercise_unilateral_new">Record each side separately (cannot be changed later)</string>
+    <string name="exercise_unilateral_fixed">Record each side separately (cannot be changed)</string>
+    <string name="change_values">Change values</string>
+    <string name="values_title">%1$s</string>
+    <string name="apply">Apply</string>
 </resources>

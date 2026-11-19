@@ -4,6 +4,9 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.Alignment
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.padding
@@ -36,6 +39,7 @@ import androidx.compose.ui.unit.dp
     var search by rememberSaveable { mutableStateOf("") }
     // Recorded exercises come first while browsing; a search covers every exercise in both languages without duplicates.
     val showRecent = search.isBlank() && recent.isNotEmpty()
+
     AlertDialog(onDismissRequest = close, title = { Text(stringResource(R.string.picker_title)) }, text = {
         Column {
             OutlinedTextField(search, { search = it }, label = { Text(stringResource(R.string.picker_search)) }, singleLine = true)
@@ -75,6 +79,7 @@ import androidx.compose.ui.unit.dp
     var name by rememberSaveable(id) { mutableStateOf(existing?.name ?: initialName) }
     var kind by rememberSaveable(id) { mutableStateOf(existing?.kind ?: Kind.WEIGHT) }
     var group by rememberSaveable(id) { mutableStateOf(existing?.group ?: ExerciseGroup.CHEST_SHOULDERS) }
+    var unilateral by rememberSaveable(id) { mutableStateOf(existing?.unilateral ?: false) }
     var error by rememberSaveable(id) { mutableStateOf<String?>(null) }
     val nameFocus = remember { FocusRequester() }
     LaunchedEffect(error) { if (error != null) nameFocus.requestFocus() }
@@ -86,6 +91,11 @@ import androidx.compose.ui.unit.dp
                 isError = error != null, supportingText = error?.let { { Text(it) } })
             Text(stringResource(if (existing == null) R.string.exercise_kind_new else R.string.exercise_kind_fixed), style = MaterialTheme.typography.labelLarge)
             ChipRow(Kind.entries.map { it to stringResource(it.label) }, kind, existing == null) { kind = it }
+            if (kind.allowsUnilateral) Row(Modifier.heightIn(min = 48.dp).toggleable(unilateral, enabled = existing == null, role = Role.Switch) { unilateral = it },
+                verticalAlignment = Alignment.CenterVertically) {
+                Text(stringResource(if (existing == null) R.string.exercise_unilateral_new else R.string.exercise_unilateral_fixed), Modifier.weight(1f))
+                Switch(unilateral, onCheckedChange = null, enabled = existing == null)
+            }
             Text(stringResource(R.string.exercise_group), style = MaterialTheme.typography.labelLarge)
             ChipRow(ExerciseGroup.entries.map { it to it.text() }, group, true) { group = it }
             if (existing != null) {
@@ -95,7 +105,7 @@ import androidx.compose.ui.unit.dp
         }
     }, confirmButton = { TextButton(onClick = {
         try {
-            val e = Rules.customExercise(Exercise(id, name.trim(), kind, group))
+            val e = Rules.customExercise(Exercise(id, name.trim(), kind, group, unilateral = unilateral && kind.allowsUnilateral))
             need(!catalog.values.nameTaken(e.name, id), R.string.err_exercise_name_taken)
             error = null; onSave(e)
         } catch (e: RuntimeException) { error = e.inputText().resolve(resources) }

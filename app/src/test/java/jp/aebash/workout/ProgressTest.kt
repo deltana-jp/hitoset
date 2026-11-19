@@ -9,14 +9,13 @@ class ProgressTest {
     private fun id(n: Int) = "00000000-0000-0000-0000-%012d".format(n)
     private fun set(n: Int, date: LocalDate, exerciseId: String = "bench-press", grams: Long? = 40000, reps: Int? = 8,
         seconds: Int? = null, warmup: Boolean = false) =
-        SetRecord(id(n), date, exerciseId, grams, reps, seconds, false, warmup)
+        SetRecord(id(n), date, exerciseId, grams, reps, seconds, null, warmup)
     private val bench = builtIn("bench-press")
 
-    @Test fun lastSetIsTheNewestOnOrBeforeTheDate() {
-        val rows = listOf(set(1, ymd("2026-11-03")), set(2, ymd("2026-11-01")), set(3, ymd("2026-11-01")), set(4, ymd("2026-11-01"), "plank", null, null, 30))
-        assertEquals(id(3), lastSet(rows, "bench-press", ymd("2026-11-02"))?.id)
-        assertEquals(id(1), lastSet(rows, "bench-press", ymd("2026-11-03"))?.id)
-        assertNull(lastSet(rows, "bench-press", ymd("2026-10-31")))
+    @Test fun lastSetIsTheNewestWhateverTheDate() {
+        val rows = listOf(set(1, ymd("2026-11-03")), set(2, ymd("2026-11-03")), set(3, ymd("2026-11-01")), set(4, ymd("2026-11-01"), "plank", null, null, 30))
+        assertEquals(id(2), lastSet(rows, "bench-press", null)?.id)
+        assertNull(lastSet(rows, "deadlift", null))
     }
     @Test fun weightProgressIgnoresWarmupsAndKeepsDaysOldestFirst() {
         val rows = listOf(set(1, ymd("2026-11-03"), grams = 45000), set(2, ymd("2026-11-01"), grams = 60000, warmup = true),

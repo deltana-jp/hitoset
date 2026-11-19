@@ -21,8 +21,8 @@ interface SetDao {
     @Query("DELETE FROM sets WHERE id = :id") suspend fun delete(id: String)
     @Query("SELECT rowid FROM sets WHERE id = :id") suspend fun rowidOf(id: String): Long?
     // Puts a deleted set back under its old row id, and so in its old place among the sets of its day.
-    @Query("INSERT INTO sets (rowid, id, date, exerciseId, weightGrams, reps, seconds, perSide, warmup) VALUES (:rowid, :id, :date, :exerciseId, :weightGrams, :reps, :seconds, :perSide, :warmup)")
-    suspend fun insertAt(rowid: Long, id: String, date: LocalDate, exerciseId: String, weightGrams: Long?, reps: Int?, seconds: Int?, perSide: Boolean, warmup: Boolean)
+    @Query("INSERT INTO sets (rowid, id, date, exerciseId, weightGrams, reps, seconds, side, warmup) VALUES (:rowid, :id, :date, :exerciseId, :weightGrams, :reps, :seconds, :side, :warmup)")
+    suspend fun insertAt(rowid: Long, id: String, date: LocalDate, exerciseId: String, weightGrams: Long?, reps: Int?, seconds: Int?, side: Side?, warmup: Boolean)
     @Query("DELETE FROM sets") suspend fun deleteAll()
     @Query("SELECT COUNT(*) FROM sets WHERE exerciseId = :exerciseId") suspend fun countFor(exerciseId: String): Int
 }
@@ -55,8 +55,8 @@ abstract class WorkoutDb : RoomDatabase() {
                 })
                 .build()
         private fun seed(db: SupportSQLiteDatabase) = Exercises.builtIn.forEach { e ->
-            db.execSQL("INSERT INTO exercises (id, name, kind, `group`, en) VALUES (?, ?, ?, ?, ?)",
-                arrayOf(e.id, e.name, e.kind.name, e.group.name, e.en))
+            db.execSQL("INSERT INTO exercises (id, name, kind, `group`, en, unilateral) VALUES (?, ?, ?, ?, ?, ?)",
+                arrayOf<Any?>(e.id, e.name, e.kind.name, e.group.name, e.en, if (e.unilateral) 1 else 0))
         }
     }
 }
@@ -94,14 +94,14 @@ class Records(private val db: WorkoutDb) {
     }
     suspend fun undelete(d: DeletedSet) = db.withTransaction {
         Rules.validate(d.set, db.exercises().all().associateBy { it.id }::get)
-        with(d.set) { db.sets().insertAt(d.rowid, id, date, exerciseId, weightGrams, reps, seconds, perSide, warmup) }
+        with(d.set) { db.sets().insertAt(d.rowid, id, date, exerciseId, weightGrams, reps, seconds, side, warmup) }
     }
     // Adds or renames. The kind decides which fields a set holds, so it is fixed once created.
     suspend fun saveExercise(e: Exercise) = db.withTransaction {
         Rules.customExercise(e)
         val all = db.exercises().all()
         val old = all.find { it.id == e.id }
-        need(old == null || old.kind == e.kind, R.string.err_kind_fixed)
+        need(old == null || old.kind == e.kind && old.unilateral == e.unilateral, R.string.err_kind_fixed)
         need(!all.nameTaken(e.name, e.id), R.string.err_exercise_name_taken)
         db.exercises().put(e)
     }

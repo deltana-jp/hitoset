@@ -30,18 +30,19 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import java.time.LocalDate
 
-@Composable fun SetEditor(id: String, initialDate: LocalDate, ex: Exercise, existing: SetRecord?, editing: Boolean,
-    onClose: () -> Unit, onSave: (SetRecord) -> Unit, template: SetRecord? = null, onDelete: (() -> Unit)? = null) {
-    // A new set starts from the previous set of the same exercise; warm-up is never carried over.
-    val from = existing ?: template
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable fun SetEditor(ex: Exercise, existing: SetRecord, onClose: () -> Unit, onSave: (SetRecord) -> Unit, onDelete: () -> Unit) {
+    val id = existing.id
+    val initialDate = existing.date
+    val from = existing
     var date by rememberSaveable(id) { mutableStateOf(initialDate) }
-    var weight by rememberSaveable(id) { mutableStateOf(from?.weightGrams?.let(::kgText) ?: "") }
-    var reps by rememberSaveable(id) { mutableStateOf(from?.reps?.toString() ?: "10") }
-    var seconds by rememberSaveable(id) { mutableStateOf(from?.seconds?.toString() ?: "30") }
-    var minutes by rememberSaveable(id) { mutableStateOf(((from?.seconds ?: 600) / 60).toString()) }
-    var cardioSeconds by rememberSaveable(id) { mutableStateOf(((from?.seconds ?: 600) % 60).toString()) }
-    var side by rememberSaveable(id) { mutableStateOf(from?.perSide ?: false) }
-    var warmup by rememberSaveable(id) { mutableStateOf(existing?.warmup ?: false) }
+    var weight by rememberSaveable(id) { mutableStateOf(from.weightGrams?.let(::kgText) ?: "") }
+    var reps by rememberSaveable(id) { mutableStateOf(from.reps?.toString() ?: "10") }
+    var seconds by rememberSaveable(id) { mutableStateOf(from.seconds?.toString() ?: "30") }
+    var minutes by rememberSaveable(id) { mutableStateOf(((from.seconds ?: 600) / 60).toString()) }
+    var cardioSeconds by rememberSaveable(id) { mutableStateOf(((from.seconds ?: 600) % 60).toString()) }
+    var side by rememberSaveable(id) { mutableStateOf(from.side) }
+    var warmup by rememberSaveable(id) { mutableStateOf(existing.warmup) }
     var error by rememberSaveable(id) { mutableStateOf<String?>(null) }
     var errorField by rememberSaveable(id) { mutableStateOf<SetField?>(null) }
     val resources = LocalContext.current.resources
@@ -50,19 +51,22 @@ import java.time.LocalDate
         val datePicker = rememberDatePicker(date) { date = it }
         Surface(Modifier.fillMaxWidth().fillMaxHeight(.94f).imePadding().padding(8.dp), shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surface) {
             Column(Modifier.padding(20.dp)) {
-                Text(stringResource(if (editing) R.string.editor_edit else R.string.editor_add), style = MaterialTheme.typography.labelLarge)
+                Text(stringResource(R.string.editor_edit), style = MaterialTheme.typography.labelLarge)
                 Text(ex.label(), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                 Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    // A new set belongs to the day it was started from; only a correction can move a set to another day.
-                    if (editing) TextButton(onClick = datePicker) {
+                    TextButton(onClick = datePicker) {
                         Icon(painterResource(R.drawable.ic_calendar), contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))
                         Spacer(Modifier.width(ButtonDefaults.IconSpacing))
                         Text(stringResource(R.string.editor_date, dateText(date)))
                     }
-                    else Text(stringResource(R.string.editor_date, dateText(date)), color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 12.dp))
+                    side?.let { current -> SingleChoiceSegmentedButtonRow {
+                        Side.entries.forEachIndexed { i, s ->
+                            SegmentedButton(selected = current == s, onClick = { side = s }, shape = SegmentedButtonDefaults.itemShape(i, Side.entries.size)) { Text(stringResource(s.label)) }
+                        }
+                    } }
                     // The kind says what the weight is: the load, which a weight exercise needs, or an optional
                     // added load on a bodyweight one, which comes after the reps it qualifies.
-                    val repsInput = @Composable { NumberInput(stringResource(if (side) R.string.reps_per_side_label else R.string.reps_label), reps, { reps = it }, BigDecimal.ONE, false, error.takeIf { errorField == SetField.REPS }) }
+                    val repsInput = @Composable { NumberInput(stringResource(R.string.reps_label), reps, { reps = it }, BigDecimal.ONE, false, error.takeIf { errorField == SetField.REPS }) }
                     when (ex.kind) {
                         Kind.WEIGHT -> {
                             NumberInput(stringResource(R.string.weight_label), weight, { weight = it }, BigDecimal("2.5"), true, error.takeIf { errorField == SetField.WEIGHT })
@@ -83,11 +87,7 @@ import java.time.LocalDate
                             NumberInput(stringResource(R.string.seconds_label), cardioSeconds, { cardioSeconds = it }, BigDecimal.ONE, false, error.takeIf { errorField == SetField.CARDIO_SECONDS })
                         }
                     }
-                    // The flags follow the inputs, side by side when the line is wide enough.
-                    if (ex.kind.allowsPerSide || ex.kind.allowsWarmup) FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                        if (ex.kind.allowsPerSide) LabeledCheckbox(stringResource(R.string.per_side), side) { side = it }
-                        if (ex.kind.allowsWarmup) LabeledCheckbox(stringResource(R.string.warmup), warmup) { warmup = it }
-                    }
+                    if (ex.kind.allowsWarmup) LabeledCheckbox(stringResource(R.string.warmup), warmup) { warmup = it }
 
                 }
                 if (errorField == SetField.OTHER) error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
@@ -99,8 +99,8 @@ import java.time.LocalDate
                 }, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) { Text(stringResource(R.string.save)) }
                 // A recorded set is deleted from here, beside cancel, so the day's list keeps one action per line.
                 Row(Modifier.fillMaxWidth()) {
-                    onDelete?.let { TextButton(onClick = it, modifier = Modifier.weight(1f).heightIn(min = 48.dp),
-                        colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)) { Text(stringResource(R.string.delete)) } }
+                    TextButton(onClick = onDelete, modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                        colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)) { Text(stringResource(R.string.delete)) }
                     TextButton(onClick = onClose, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text(stringResource(R.string.cancel)) }
                 }
             }

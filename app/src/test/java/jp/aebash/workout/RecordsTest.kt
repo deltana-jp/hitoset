@@ -19,11 +19,11 @@ class RecordsTest {
     private lateinit var db: WorkoutDb
     private lateinit var records: Records
     private val context: Context get() = ApplicationProvider.getApplicationContext()
-    private fun sample(date: LocalDate = ymd("2026-10-06")) = SetRecord(UUID.randomUUID().toString(), date, "bench-press", 22500, 10, null, false, false)
+    private fun sample(date: LocalDate = ymd("2026-10-06")) = SetRecord(UUID.randomUUID().toString(), date, "bench-press", 22500, 10, null, null, false)
     @Before fun setup() { db = WorkoutDb.open(context, null); records = Records(db) }
     @After fun close() { db.close() }
     @Test fun seedKindsAndIds() = runBlocking {
-        assertEquals(26, Exercises.builtIn.map { it.id }.distinct().size)
+        assertEquals(31, Exercises.builtIn.map { it.id }.distinct().size)
         assertEquals(Exercises.builtIn, records.allExercises())
     }
     @Test fun theKindDecidesWhetherAWeightIsNeeded() = runBlocking {
