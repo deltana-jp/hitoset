@@ -54,7 +54,7 @@ JSONバックアップの形式は言語に依存しない。追加した種目�
 
 ## ビルド
 
-JDK 17以上、Android SDK platform 36 / build-tools 35.0.0を用意する。
+JDK 17以上、Android SDK platform 37 / build-tools 37.0.0を用意する。
 `local.properties` に `sdk.dir=/path/to/android-sdk` を書くか、`ANDROID_HOME` を設定する。
 
 ```sh
@@ -65,7 +65,7 @@ CIはないので、mainに入れる前に手元でこのコマンドを通す�
 
 - AGP 8.13.2 / Gradle 8.13 / Kotlin・Compose compiler plugin 2.2.21
 - Compose BOM 2025.10.01 / Activity 1.11.0 / Lifecycle 2.9.4 / Room 2.8.3 / kotlinx.serialization 1.9.0
-- target/compile SDK 36、min SDK 26
+- target/compile SDK 37、min SDK 26
 - Room schema v1を `app/schemas` に出力。DBはセットと種目の2テーブル。
 - 初回ビルドとRobolectricテストはGoogle Maven/Maven Central等から依存ライブラリを取得する。
 

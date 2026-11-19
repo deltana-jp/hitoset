@@ -1,6 +1,6 @@
 This app includes the following open source software, distributed under the Apache License, Version 2.0:
 
-- Android Jetpack (AndroidX): Activity, Annotation, Arch Core, Autofill, Collection, Compose, Concurrent, Core, CustomView, Emoji2, Graphics, Interpolator, Lifecycle, ProfileInstaller, Room, SavedState, SQLite, Startup, Tracing, VersionedParcelable
+- Android Jetpack (AndroidX): Activity, Annotation, Arch Core, Autofill, Collection, Compose, Concurrent, Core, CustomView, Emoji2, Graphics, Interpolator, Lifecycle, NavigationEvent, ProfileInstaller, Room, SavedState, SQLite, Startup, Tracing, VersionedParcelable, Window
   Copyright The Android Open Source Project
 - Kotlin Standard Library, kotlinx.coroutines, kotlinx.serialization, JetBrains Java Annotations
   Copyright JetBrains s.r.o. and Kotlin Programming Language contributors

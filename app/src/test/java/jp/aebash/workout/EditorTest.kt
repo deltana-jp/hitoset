@@ -3,7 +3,7 @@ package jp.aebash.workout
 import java.time.LocalDate
 
 import androidx.compose.ui.test.*
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.junit4.v2.createComposeRule
 import org.junit.*
 import org.junit.Assert.*
 import org.junit.runner.RunWith
@@ -24,7 +24,7 @@ class EditorTest {
         compose.onNodeWithText("左右それぞれ").performScrollTo().assertIsOff().performClick().assertIsOn()
         compose.onNodeWithText("ウォームアップ").performScrollTo().assertIsOff().performClick().assertIsOn()
         compose.onNodeWithText("保存する").performClick()
-        compose.runOnIdle { assertTrue(saved!!.warmup); assertTrue(saved!!.perSide) }
+        compose.runOnIdle { assertTrue(saved!!.warmup); assertTrue(saved.perSide) }
     }
     @Test fun saveNumericalSet() {
         var saved: SetRecord? = null

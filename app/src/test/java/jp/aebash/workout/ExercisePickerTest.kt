@@ -3,7 +3,7 @@ package jp.aebash.workout
 import java.time.LocalDate
 
 import androidx.compose.ui.test.*
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.junit4.v2.createComposeRule
 import org.junit.*
 import org.junit.Assert.*
 import org.junit.runner.RunWith
