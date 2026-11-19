@@ -1,7 +1,6 @@
 package jp.aebash.workout
 
 import java.math.BigDecimal
-import android.app.DatePickerDialog
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.ui.focus.FocusRequester
@@ -30,13 +29,6 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import java.time.LocalDate
 
-@Composable fun rememberDatePicker(value: LocalDate, onChange: (LocalDate) -> Unit): () -> Unit {
-    val context = LocalContext.current
-    return {
-        DatePickerDialog(context, { _, y, m, day -> onChange(LocalDate.of(y, m + 1, day)) }, value.year, value.monthValue - 1, value.dayOfMonth).show()
-    }
-}
-
 @Composable fun SetEditor(id: String, initialDate: LocalDate, ex: Exercise, existing: SetRecord?, editing: Boolean,
     onClose: () -> Unit, onSave: (SetRecord) -> Unit, template: SetRecord? = null, onDelete: (() -> Unit)? = null) {
     // A new set starts from the previous set of the same exercise; warm-up is never carried over.
@@ -51,9 +43,10 @@ import java.time.LocalDate
     var warmup by rememberSaveable(id) { mutableStateOf(existing?.warmup ?: false) }
     var error by rememberSaveable(id) { mutableStateOf<String?>(null) }
     var errorField by rememberSaveable(id) { mutableStateOf<SetField?>(null) }
-    val datePicker = rememberDatePicker(date) { date = it }
     val resources = LocalContext.current.resources
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        // Inside the editor's window, so a picker restored with the activity opens after the editor and stays on top.
+        val datePicker = rememberDatePicker(date) { date = it }
         Surface(Modifier.fillMaxWidth().fillMaxHeight(.94f).imePadding().padding(8.dp), shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surface) {
             Column(Modifier.padding(20.dp)) {
                 Text(stringResource(if (editing) R.string.editor_edit else R.string.editor_add), style = MaterialTheme.typography.labelLarge)

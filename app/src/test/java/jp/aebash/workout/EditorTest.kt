@@ -127,4 +127,21 @@ class EditorTest {
         compose.setContent { HitoTheme { SetEditor("00000000-0000-0000-0000-000000000001", ymd("2026-10-06"), builtIn("treadmill"), null, false, {}, {}) } }
         compose.onNodeWithText("ウォームアップ").assertDoesNotExist()
     }
+
+    // Restoring saved state keeps the picker open with the day picked so far, and OK then hands back that day.
+    @Test fun datePickerKeepsItsPickAcrossRestore() {
+        var picked: LocalDate? = null
+        val restoration = androidx.compose.ui.test.junit4.StateRestorationTester(compose)
+        restoration.setContent { HitoTheme {
+            val open = rememberDatePicker(ymd("2026-10-06")) { picked = it }
+            androidx.compose.material3.TextButton(onClick = open) { androidx.compose.material3.Text("日付を選ぶ") }
+        } }
+        compose.onNodeWithText("日付を選ぶ").performClick()
+        compose.onNode(hasText("10日", substring = true) and hasClickAction()).performClick()
+        restoration.emulateSavedInstanceStateRestore()
+        compose.onNodeWithText("OK").performClick()
+        compose.runOnIdle { assertEquals(ymd("2026-10-10"), picked) }
+        compose.onNodeWithText("OK").assertDoesNotExist()
+    }
+
 }

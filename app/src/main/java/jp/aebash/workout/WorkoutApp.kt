@@ -76,6 +76,8 @@ data class ExerciseDraft(val id: String, val name: String) : java.io.Serializabl
     val inputDay = when { settings -> null; tab == 0 -> today; detail?.editing == true -> detail.date; else -> null }
     BackHandler(settings) { settings = false }
     BackHandler(detail != null) { openDay = null }
+    // The record tab is where the app starts, so it is also the last screen before Back leaves the app.
+    BackHandler(tab == 1 && detail == null && !settings) { tab = 0 }
     Scaffold(
         floatingActionButton = {
             if (inputDay != null && vm.ready) ExtendedFloatingActionButton(onClick = { pickerDate = inputDay }) { Text(stringResource(R.string.add_exercise)) }

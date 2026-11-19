@@ -116,6 +116,8 @@ object DateSerializer : KSerializer<LocalDate> {
 }
 
 object Rules {
+    // The years a set may be dated in; the date picker offers the same span.
+    val years = 1900..2100
     fun date(value: String): LocalDate = runCatching { LocalDate.parse(value) }.getOrNull() ?: fail(R.string.err_date_required)
     // Kilograms as typed, to exact grams.
     fun gramsFromKg(value: String): Long {
@@ -138,7 +140,7 @@ object Rules {
     }
     // find looks up the exercise to check against: stored data uses the database's or the file's, a form its own.
     fun validate(s: SetRecord, find: (String) -> Exercise?): SetRecord {
-        need(s.date.year in 1900..2100, R.string.err_date_range)
+        need(s.date.year in years, R.string.err_date_range)
         val ex = find(s.exerciseId) ?: fail(R.string.err_unknown_exercise)
         if (s.weightGrams != null) need(s.weightGrams in 1..2_000_000, R.string.err_weight)
         when (ex.kind) {

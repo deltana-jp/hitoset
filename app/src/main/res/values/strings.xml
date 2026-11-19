@@ -10,6 +10,7 @@
     <string name="error_title">Please check</string>
     <string name="close">Close</string>
     <string name="cancel">Cancel</string>
+    <string name="ok">OK</string>
     <string name="today_records">Today\'s sets</string>
     <string name="day_summary">%1$s · %2$s</string>
     <string name="set_number">Set %1$d</string>

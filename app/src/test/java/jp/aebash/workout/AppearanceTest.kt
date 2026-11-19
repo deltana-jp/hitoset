@@ -43,6 +43,20 @@ class AppearanceTest {
         compose.runOnIdle { assertEquals(Color(0xFF101418), colors.surface); dark.value = false }
         compose.runOnIdle { assertEquals(Color(0xFFF7F9FF), colors.surface) }
     }
+
+    // The snackbar draws on the inverse colors: its undo is the other mode's sky blue, readable on its surface.
+    @Test fun snackbarUndoIsSkyBlueAndReadableInBothModes() {
+        val dark = mutableStateOf(false)
+        lateinit var colors: ColorScheme
+        compose.setContent { HitoTheme(darkTheme = dark.value) { colors = MaterialTheme.colorScheme; Text("通知") } }
+        fun check(otherPrimary: Color) {
+            assertEquals(otherPrimary, colors.inversePrimary)
+            assertTrue(ColorUtils.calculateContrast(colors.inversePrimary.toArgb(), colors.inverseSurface.toArgb()) >= 4.5)
+            assertTrue(ColorUtils.calculateContrast(colors.inverseOnSurface.toArgb(), colors.inverseSurface.toArgb()) >= 4.5)
+        }
+        compose.runOnIdle { check(Color(0xFF9CCBFB)); dark.value = true }
+        compose.runOnIdle { check(Color(0xFF1F6293)) }
+    }
 }
 
 @RunWith(RobolectricTestRunner::class)
@@ -77,6 +91,6 @@ class PlatformThemeTest {
         assertTrue(context.theme.resolveAttribute(android.R.attr.isLightTheme, value, true))
         return value.data != 0
     }
-    @Test fun nativeDatePickerUsesLightThemeInDayMode() { assertTrue(nativeThemeIsLight(false)) }
-    @Test fun nativeDatePickerUsesDarkThemeInNightMode() { assertFalse(nativeThemeIsLight(true)) }
+    @Test fun platformThemeIsLightInDayMode() { assertTrue(nativeThemeIsLight(false)) }
+    @Test fun platformThemeIsDarkInNightMode() { assertFalse(nativeThemeIsLight(true)) }
 }

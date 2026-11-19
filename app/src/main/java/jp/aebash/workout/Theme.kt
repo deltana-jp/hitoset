@@ -7,7 +7,8 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 
-// Sky blue in both modes. Every role is set so no Material default hue shows through.
+// Sky blue in both modes. The roles the app's components draw with are set, so no default purple shows through,
+// e.g. on the snackbar's undo (inverse colors). Error keeps Material's red, to stand apart from ordinary actions.
 private val LightColors = lightColorScheme(
     primary = Color(0xFF1F6293), onPrimary = Color.White,
     primaryContainer = Color(0xFFCFE5FF), onPrimaryContainer = Color(0xFF001D33),
@@ -22,7 +23,9 @@ private val LightColors = lightColorScheme(
     surfaceDim = Color(0xFFD7DAE0), surfaceBright = Color(0xFFF7F9FF),
     surfaceContainerLowest = Color.White, surfaceContainerLow = Color(0xFFF1F4FA),
     surfaceContainer = Color(0xFFEAF0F8), surfaceContainerHigh = Color(0xFFE5EAF2),
-    surfaceContainerHighest = Color(0xFFE0E9F4)
+    surfaceContainerHighest = Color(0xFFE0E9F4),
+    inverseSurface = Color(0xFF2D3135), inverseOnSurface = Color(0xFFEEF1F7),
+    inversePrimary = Color(0xFF9CCBFB), surfaceTint = Color(0xFF1F6293)
 )
 private val DarkColors = darkColorScheme(
     primary = Color(0xFF9CCBFB), onPrimary = Color(0xFF003354),
@@ -38,7 +41,9 @@ private val DarkColors = darkColorScheme(
     surfaceDim = Color(0xFF101418), surfaceBright = Color(0xFF36393E),
     surfaceContainerLowest = Color(0xFF0B0E12), surfaceContainerLow = Color(0xFF181C20),
     surfaceContainer = Color(0xFF1C2024), surfaceContainerHigh = Color(0xFF262A2F),
-    surfaceContainerHighest = Color(0xFF31353A)
+    surfaceContainerHighest = Color(0xFF31353A),
+    inverseSurface = Color(0xFFE0E2E8), inverseOnSurface = Color(0xFF2D3135),
+    inversePrimary = Color(0xFF1F6293), surfaceTint = Color(0xFF9CCBFB)
 )
 
 @Composable fun HitoTheme(darkTheme: Boolean = isSystemInDarkTheme(), content: @Composable () -> Unit) {

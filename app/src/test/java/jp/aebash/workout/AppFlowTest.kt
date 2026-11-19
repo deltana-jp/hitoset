@@ -188,4 +188,35 @@ class AppFlowTest {
         compose.onNodeWithContentDescription("1 セット目").assertIsDisplayed()
         compose.onNodeWithText("40 kg × 10 回").assertIsDisplayed()
     }
+
+    // The record tab is the start: Back from the history goes there, and only there does Back leave the app.
+    @Test fun backFromHistoryReturnsToTheRecordTab() {
+        gone("記録を読み込んでいます")
+        compose.onNodeWithText("履歴").performClick()
+        shown("記録した日がここに並びます。")
+        compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
+        shown("今日の記録")
+        compose.runOnIdle { org.junit.Assert.assertFalse(compose.activity.onBackPressedDispatcher.hasEnabledCallbacks()) }
+    }
+
+    // Recreated while a set's date is being changed, the picker must come back above the editor, not hidden under it.
+    @Test fun datePickerReopensAboveTheSetEditorAfterRecreation() {
+        gone("記録を読み込んでいます")
+        compose.startSet()
+        compose.onNodeWithText("重量（kg）").performTextInput("40")
+        compose.onNodeWithText("保存する").performClick()
+        compose.awaitSetLines(1)
+        compose.onNodeWithContentDescription("1 セット目").performClick()
+        compose.onNodeWithText("実施日", substring = true).performClick()
+        shown("OK")
+        compose.activityRule.scenario.recreate()
+        shown("OK")
+        fun texts(n: androidx.compose.ui.semantics.SemanticsNode): List<String> =
+            n.config.getOrElse(androidx.compose.ui.semantics.SemanticsProperties.Text) { emptyList() }.map { it.text } + n.children.flatMap(::texts)
+        // Windows are listed in the order they were added, so a later one is drawn above an earlier one.
+        val roots = compose.onAllNodes(isRoot()).fetchSemanticsNodes().map(::texts)
+        val picker = roots.indexOfFirst { "OK" in it }
+        val editor = roots.indexOfFirst { "保存する" in it }
+        org.junit.Assert.assertTrue("日付ピッカーが編集画面より上にあること: " + roots.map { it.take(3) }, picker > editor && editor >= 0)
+    }
 }
