@@ -81,7 +81,7 @@ interface ExerciseDao {
     @Query("DELETE FROM exercises WHERE id = :id")
     suspend fun delete(id: String)
 
-    @Query("DELETE FROM exercises WHERE id LIKE 'custom-%'")
+    @Query("DELETE FROM exercises WHERE id LIKE '$CUSTOM_ID_PREFIX%'")
     suspend fun deleteCustom()
 }
 

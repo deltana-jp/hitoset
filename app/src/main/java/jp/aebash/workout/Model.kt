@@ -27,6 +27,8 @@ enum class Kind(@StringRes val label: Int) {
     val allowsWarmup get() = this != CARDIO
 }
 
+const val CUSTOM_ID_PREFIX = "custom-"
+
 // Every exercise is a row, the built-in ones included: they are put in when the database is created.
 // name is the Japanese name of a built-in exercise, which also has en; one the user added has a single name,
 // used in every language. Both names of a built-in are searchable whatever the display language.
@@ -42,7 +44,7 @@ data class Exercise(
     fun nameIn(lang: Lang) = if (lang == Lang.EN) en ?: name else name
     val names get() = listOfNotNull(name, en)
     fun matches(query: String) = names.any { it.contains(query.trim(), ignoreCase = true) }
-    val custom get() = id.startsWith("custom-")
+    val custom get() = id.startsWith(CUSTOM_ID_PREFIX)
 }
 
 enum class Side(@StringRes val label: Int) { LEFT(R.string.side_left), RIGHT(R.string.side_right) }

@@ -88,7 +88,12 @@ class LocalizationTest {
     }
 
     @Test fun addedExerciseKeepsItsOneNameInEveryLanguage() {
-        val own = Exercise("custom-00000000-0000-0000-0000-000000000900", "懸垂", Kind.BODYWEIGHT)
+        val own =
+            Exercise(
+                "${CUSTOM_ID_PREFIX}00000000-0000-0000-0000-000000000900",
+                "懸垂",
+                Kind.BODYWEIGHT
+            )
         assertEquals(own.nameIn(Lang.JA), own.nameIn(Lang.EN))
         // Dates follow the language and leave out the current year; the exact separators are the locale's to choose.
         val today = ymd("2026-11-19")

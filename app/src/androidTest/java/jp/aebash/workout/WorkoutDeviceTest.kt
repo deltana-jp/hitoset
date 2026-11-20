@@ -84,7 +84,7 @@ class WorkoutDeviceTest {
         compose.onNodeWithContentDescription(app.getString(R.string.set_number, n))
 
     @Test fun recordRepeatEditAndDeleteWithNoticeClearOfRecordButton() {
-        val exercise = Exercise("custom-${id()}", "UI test bench", Kind.WEIGHT)
+        val exercise = Exercise("$CUSTOM_ID_PREFIX${id()}", "UI test bench", Kind.WEIGHT)
         launch(exercise = exercise)
         if (!pickerOpen()) compose.onNodeWithText(label(R.string.other_exercises)).performClick()
         compose.onNodeWithText(label(R.string.picker_search)).performTextInput(exercise.name)

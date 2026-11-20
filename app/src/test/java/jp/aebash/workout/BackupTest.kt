@@ -8,7 +8,7 @@ import org.junit.Test
 class BackupTest {
     private val day = ymd("2026-10-06")
     private fun id(n: Int) = "00000000-0000-0000-0000-${n.toString().padStart(12, '0')}"
-    private val pullUp = Exercise("custom-" + id(900), "懸垂", Kind.BODYWEIGHT)
+    private val pullUp = Exercise(CUSTOM_ID_PREFIX + id(900), "懸垂", Kind.BODYWEIGHT)
     private val pullUpJson = """{"id":"${pullUp.id}","name":"懸垂","kind":"BODYWEIGHT"}"""
     private fun rejects(text: String) {
         assertThrows(Exception::class.java) { Backup.decode(text) }

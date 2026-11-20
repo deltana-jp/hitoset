@@ -33,7 +33,8 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 private fun id(n: Int) = "00000000-0000-0000-0000-%012d".format(n)
-private fun custom(n: Int, name: String, kind: Kind) = Exercise("custom-" + id(n), name, kind)
+private fun custom(n: Int, name: String, kind: Kind) =
+    Exercise(CUSTOM_ID_PREFIX + id(n), name, kind)
 private fun Exercise.named(name: String) = copy(name = name)
 private val pullUp = custom(900, "懸垂", Kind.BODYWEIGHT)
 private fun set(

@@ -345,7 +345,9 @@ fun WorkoutApp(
                     pickerDate = null
                 },
                 onClose = { pickerDate = null },
-                onAdd = { exerciseDraft = ExerciseDraft("custom-${UUID.randomUUID()}", it) },
+                onAdd = {
+                    exerciseDraft = ExerciseDraft("$CUSTOM_ID_PREFIX${UUID.randomUUID()}", it)
+                },
                 onEdit = { exerciseDraft = ExerciseDraft(it.id, it.name) }
             )
         }
