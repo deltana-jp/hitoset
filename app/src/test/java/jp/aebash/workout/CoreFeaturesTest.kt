@@ -165,6 +165,7 @@ class CoreFeaturesFlowTest {
         compose.onNodeWithContentDescription("戻る").performClick()
         // A recorded exercise can be renamed but not deleted.
         compose.onNodeWithText("ほかの種目").performClick()
+        compose.onNodeWithText("種目名で検索").performTextInput("懸垂")
         compose.onAllNodesWithText("編集")[0].performClick()
         compose.onNodeWithText("この種目を削除").assertIsNotEnabled()
         compose.onNodeWithText("種目名").performTextReplacement("チンニング")

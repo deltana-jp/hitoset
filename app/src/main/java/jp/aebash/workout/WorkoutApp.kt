@@ -185,7 +185,7 @@ data class ExerciseDraft(val id: String, val name: String) : java.io.Serializabl
         }
     }
     pickerDate?.let { date ->
-        ExercisePicker(vm.catalog, recentExercises(vm.rows, vm.catalog), { vm.select(date, it); pickerDate = null }, { pickerDate = null },
+        ExercisePicker(vm.catalog, { vm.select(date, it); pickerDate = null }, { pickerDate = null },
             onAdd = { exerciseDraft = ExerciseDraft("custom-" + UUID.randomUUID(), it) },
             onEdit = { exerciseDraft = ExerciseDraft(it.id, it.name) })
     }

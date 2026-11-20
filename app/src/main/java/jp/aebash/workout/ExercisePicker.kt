@@ -23,7 +23,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.focus.FocusRequester
@@ -34,11 +33,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 
 // onAdd receives the current search text as a starting name. Only the user's own exercises can be edited.
-@Composable fun ExercisePicker(catalog: Map<String, Exercise>, recent: List<Exercise>, onPick: (String) -> Unit, close: () -> Unit,
+@Composable fun ExercisePicker(catalog: Map<String, Exercise>, onPick: (String) -> Unit, close: () -> Unit,
     onAdd: (String) -> Unit, onEdit: (Exercise) -> Unit) {
     var search by rememberSaveable { mutableStateOf("") }
-    // Recorded exercises come first while browsing; a search covers every exercise in both languages without duplicates.
-    val showRecent = search.isBlank() && recent.isNotEmpty()
 
     AlertDialog(onDismissRequest = close, title = { Text(stringResource(R.string.picker_title)) }, text = {
         Column {
@@ -49,11 +46,6 @@ import androidx.compose.ui.unit.dp
                 Text(stringResource(R.string.picker_new_exercise))
             }
             LazyColumn(Modifier.heightIn(max = 420.dp)) {
-                if (showRecent) {
-                    item { PickerHeading(stringResource(R.string.picker_recent)) }
-                    items(recent, key = { "recent-${it.id}" }) { e -> ExerciseRow(e, onPick, onEdit) }
-                    item { HorizontalDivider(); PickerHeading(stringResource(R.string.picker_all)) }
-                }
                 items(catalog.values.filter { it.matches(search) }, key = { it.id }) { e ->
                     ExerciseRow(e, onPick, onEdit)
                 }
@@ -61,15 +53,10 @@ import androidx.compose.ui.unit.dp
         }
     }, confirmButton = { TextButton(onClick = close) { Text(stringResource(R.string.close)) } })
 }
-@Composable private fun PickerHeading(text: String) {
-    Text(text, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary,
-        modifier = Modifier.padding(start = 16.dp, top = 12.dp, bottom = 4.dp).semantics { heading() })
-}
 @Composable private fun ExerciseRow(e: Exercise, onPick: (String) -> Unit, onEdit: (Exercise) -> Unit) {
     val editLabel = stringResource(R.string.edit_exercise_action, e.label())
     val pickLabel = stringResource(R.string.pick_exercise_action, e.label())
     ListItem(headlineContent = { Text(e.label()) },
-        supportingContent = { Text(if (e.custom) stringResource(R.string.exercise_own, e.group.text()) else e.group.text()) },
         trailingContent = if (e.custom) { { TextButton(onClick = { onEdit(e) }, modifier = Modifier.semantics { contentDescription = editLabel }) { Text(stringResource(R.string.exercise_modify)) } } } else null,
         modifier = Modifier.clickable(onClickLabel = pickLabel) { onPick(e.id) })
 }

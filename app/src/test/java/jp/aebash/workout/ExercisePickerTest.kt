@@ -26,23 +26,13 @@ class ExercisePickerTest {
         compose.onNodeWithText("入力に戻る").assertDoesNotExist()
         compose.runOnIdle { assertTrue(closed) }
     }
-    @Test fun recentSectionPicksInOneTap() {
+    @Test fun searchFiltersList() {
         var picked: String? = null
-        compose.setContent { HitoTheme { ExercisePicker(builtIns, listOf(builtIn("plank")), { picked = it }, {}, {}, {}) } }
-        compose.onNodeWithText("最近つかった種目").assertExists()
-        compose.onAllNodesWithText("プランク")[0].performClick()
-        compose.runOnIdle { assertEquals("plank", picked) }
-    }
-    @Test fun searchHidesRecentSection() {
-        compose.setContent { HitoTheme { ExercisePicker(builtIns, listOf(builtIn("plank")), {}, {}, {}, {}) } }
+        compose.setContent { HitoTheme { ExercisePicker(builtIns, { picked = it }, {}, {}, {}) } }
         compose.onNodeWithText("種目名で検索").performTextInput("ベンチ")
-        compose.onNodeWithText("最近つかった種目").assertDoesNotExist()
-        compose.onNodeWithText("ベンチプレス").assertExists()
-    }
-    @Test fun noRecordsShowsOnlyFullList() {
-        compose.setContent { HitoTheme { ExercisePicker(builtIns, emptyList(), {}, {}, {}, {}) } }
-        compose.onNodeWithText("最近つかった種目").assertDoesNotExist()
-        compose.onNodeWithText("ベンチプレス").assertExists()
+        compose.onNodeWithText("プランク").assertDoesNotExist()
+        compose.onNodeWithText("ベンチプレス").performClick()
+        compose.runOnIdle { assertEquals("bench-press", picked) }
     }
 
     // Exactly one kind and one body part is chosen, so each chip reads as a radio button, not a checkbox.

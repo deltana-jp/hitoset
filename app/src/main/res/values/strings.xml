@@ -34,8 +34,6 @@
     <string name="save">Save</string>
     <string name="picker_title">Choose exercise</string>
     <string name="picker_search">Search exercises</string>
-    <string name="picker_recent">Recently used</string>
-    <string name="picker_all">All exercises</string>
     <string name="export_json">Save backup</string>
     <string name="restore_json">Restore backup</string>
     <string name="err_unknown_exercise">Unsupported exercise</string>
@@ -106,7 +104,6 @@
     <string name="exercise_delete_blocked">An exercise with logged sets can’t be deleted.</string>
     <string name="exercise_save">Save exercise</string>
     <string name="exercise_modify">Edit</string>
-    <string name="exercise_own">%1$s · Custom</string>
     <string name="err_exercise_name_taken">An exercise with this name already exists</string>
     <string name="err_exercise_id">Invalid exercise ID</string>
     <string name="err_exercise_name">Enter an exercise name of 1 to 40 characters</string>

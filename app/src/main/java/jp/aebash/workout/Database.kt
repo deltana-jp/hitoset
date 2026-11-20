@@ -30,6 +30,8 @@ interface SetDao {
 interface ExerciseDao {
     // The built-in exercises first, in the order they were put in, then the added ones as they were added.
     @Query("SELECT * FROM exercises ORDER BY rowid") suspend fun all(): List<Exercise>
+    @Query("SELECT e.* FROM exercises e LEFT JOIN (SELECT exerciseId, MAX(rowid) AS lastRowid FROM sets GROUP BY exerciseId) s ON s.exerciseId = e.id ORDER BY s.lastRowid IS NULL, s.lastRowid DESC, e.rowid")
+    suspend fun byLastRecorded(): List<Exercise>
     @Insert(onConflict = OnConflictStrategy.ABORT) suspend fun insert(e: Exercise)
     // Not a REPLACE, which deletes the row first and so breaks the sets that refer to it.
     @Upsert suspend fun put(e: Exercise)
@@ -67,7 +69,7 @@ class DeletedSet(val set: SetRecord, val rowid: Long)
 class Records(private val db: WorkoutDb) {
     // A change to either table reads both in one transaction, so a set never arrives ahead of its exercise.
     val snapshots: Flow<Pair<List<SetRecord>, List<Exercise>>> = db.invalidationTracker.createFlow("sets", "exercises")
-        .map { db.withTransaction { db.sets().all() to db.exercises().all() } }
+        .map { db.withTransaction { db.sets().all() to db.exercises().byLastRecorded() } }
     suspend fun all() = db.sets().all()
     suspend fun allExercises() = db.exercises().all()
     // The built-in exercises come with the app, so a backup carries only the added ones.
