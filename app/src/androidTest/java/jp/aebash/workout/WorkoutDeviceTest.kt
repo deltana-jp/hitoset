@@ -63,35 +63,33 @@ class WorkoutDeviceTest {
         bitmap.recycle()
     }
 
-    @Test fun repeatAddEditAndDeleteWhileSaveNoticeIsVisible() {
+    private fun pickerOpen() = compose.onAllNodes(hasText(label(R.string.picker_search))).fetchSemanticsNodes().isNotEmpty()
+    private fun setRow(n: Int) = compose.onNodeWithContentDescription(app.getString(R.string.set_number, n))
+
+    @Test fun recordRepeatEditAndDeleteWithNoticeClearOfRecordButton() {
         val exercise = Exercise("custom-${id()}", "UI test bench", Kind.WEIGHT)
         launch(exercise = exercise)
-        compose.onNodeWithText(label(R.string.add_exercise)).performClick()
+        if (!pickerOpen()) compose.onNodeWithText(label(R.string.other_exercises)).performClick()
         compose.onNodeWithText(label(R.string.picker_search)).performTextInput(exercise.name)
-        compose.onNode(hasText(exercise.name) and !hasSetTextAction()).performClick()
-        compose.onNodeWithText(label(R.string.weight_label)).performTextInput("40")
-        compose.onNodeWithText(label(R.string.save)).performClick()
+        compose.onNode(hasText(exercise.name) and hasAnyAncestor(isDialog()) and !hasSetTextAction()).performClick()
+        compose.onNodeWithContentDescription(label(R.string.change_values)).performClick()
+        compose.onNodeWithText(label(R.string.weight_label)).performTextReplacement("40")
+        compose.onNodeWithText(label(R.string.reps_label)).performTextReplacement("10")
+        compose.onNodeWithText(label(R.string.apply)).performClick()
+        val record = compose.onNodeWithText(label(R.string.record))
+        record.performClick()
         compose.waitUntil(15000) { vm!!.rows.size == 1 }
-        val repeat = compose.onNodeWithText(label(R.string.duplicate_set)).performScrollTo()
-        val notice = compose.onNodeWithText(label(R.string.notice_saved)).assertIsDisplayed()
-        assertFalse(notice.fetchSemanticsNode().boundsInRoot.overlaps(repeat.fetchSemanticsNode().boundsInRoot))
-        capture("notice-visible")
-        repeat.performClick()
+        record.performClick()
         compose.waitUntil(15000) { vm!!.rows.size == 2 }
-        compose.onNodeWithText(label(R.string.add_set)).performScrollTo()
-        compose.onNodeWithText(label(R.string.notice_saved)).assertIsDisplayed()
-        compose.onNodeWithText(label(R.string.add_set)).performClick()
-        compose.onNodeWithText(label(R.string.reps_label)).assertTextContains("10")
-        compose.onNodeWithText(label(R.string.cancel)).performClick()
-        compose.onNodeWithContentDescription(app.getString(R.string.set_number, 1)).performScrollTo()
-        compose.onNodeWithText(label(R.string.notice_saved)).assertIsDisplayed()
-        compose.onNodeWithContentDescription(app.getString(R.string.set_number, 1)).performClick()
+        compose.runOnIdle { assertEquals(listOf(10, 10), vm!!.rows.map { it.reps }) }
+        setRow(1).performClick()
         compose.onNodeWithText(label(R.string.reps_label)).performTextReplacement("8")
         compose.onNodeWithText(label(R.string.save)).performClick()
         compose.waitUntil(15000) { vm!!.rows.any { it.reps == 8 } }
-        compose.onNodeWithContentDescription(app.getString(R.string.set_number, 1)).performScrollTo()
-        compose.onNodeWithText(label(R.string.notice_edited)).assertIsDisplayed()
-        compose.onNodeWithContentDescription(app.getString(R.string.set_number, 1)).performClick()
+        val notice = compose.onNodeWithText(label(R.string.notice_edited)).assertIsDisplayed()
+        assertFalse(notice.fetchSemanticsNode().boundsInRoot.overlaps(record.fetchSemanticsNode().boundsInRoot))
+        capture("notice-visible")
+        setRow(1).performClick()
         compose.onNodeWithText(label(R.string.delete)).performClick()
         compose.waitUntil(15000) { vm!!.rows.size == 1 }
         compose.runOnIdle { assertEquals(10, vm!!.rows.single().reps) }
@@ -99,9 +97,9 @@ class WorkoutDeviceTest {
 
     @Test fun cardioMinutesAndSecondsValidateAndSaveInDarkTheme() {
         var saved: SetRecord? = null
-        val draftId = id()
+        val existing = SetRecord(id(), date, "treadmill", null, null, 600, null, false)
         compose.setContent { HitoTheme(darkTheme = true) {
-            SetEditor(draftId, date, Exercises.builtIn.single { it.id == "treadmill" }, null, false, {}, { saved = it })
+            SetEditor(Exercises.builtIn.single { it.id == "treadmill" }, existing, {}, { saved = it }, {})
         } }
         compose.onNodeWithText(label(R.string.minutes_label)).performTextReplacement("30")
         compose.onNodeWithText(label(R.string.seconds_label)).performTextReplacement("60")
@@ -114,9 +112,9 @@ class WorkoutDeviceTest {
     }
 
     @Test fun backupIsWrittenToTheChosenFile() {
-        val good = SetRecord(id(), date, "bench-press", 40000, 10, null, false, false)
+        val good = SetRecord(id(), date, "bench-press", 40000, 10, null, null, false)
         launch(listOf(good))
-        compose.onNodeWithText(label(R.string.settings)).performClick()
+        compose.onNodeWithContentDescription(label(R.string.settings)).performClick()
         val file = File(app.cacheDir, "ui-backup-${id()}.json")
         Intents.init()
         try {
