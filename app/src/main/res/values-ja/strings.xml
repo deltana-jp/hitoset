@@ -34,8 +34,6 @@
     <string name="save">保存する</string>
     <string name="picker_title">種目を選ぶ</string>
     <string name="picker_search">種目名で検索</string>
-    <string name="picker_recent">最近つかった種目</string>
-    <string name="picker_all">すべての種目</string>
     <string name="export_json">バックアップを保存</string>
     <string name="restore_json">バックアップから復元</string>
     <string name="err_unknown_exercise">対応していない種目です</string>
@@ -99,12 +97,10 @@
     <string name="kind_bodyweight">自重×回数</string>
     <string name="kind_time">時間（キープ）</string>
     <string name="kind_cardio">時間（有酸素）</string>
-    <string name="exercise_group">部位</string>
     <string name="exercise_delete">この種目を削除</string>
     <string name="exercise_delete_blocked">記録がある種目は削除できません。</string>
     <string name="exercise_save">種目を保存</string>
     <string name="exercise_modify">編集</string>
-    <string name="exercise_own">%1$s · 追加した種目</string>
     <string name="err_exercise_name_taken">同じ名前の種目があります</string>
     <string name="err_exercise_id">種目IDが正しくありません</string>
     <string name="err_exercise_name">種目名は1〜40文字で入力してください</string>

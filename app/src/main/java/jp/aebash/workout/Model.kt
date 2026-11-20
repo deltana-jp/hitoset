@@ -14,11 +14,6 @@ import kotlinx.serialization.encoding.Encoder
 import java.math.BigDecimal
 import java.time.LocalDate
 
-enum class ExerciseGroup(val ja: String, val en: String) {
-    CHEST_SHOULDERS("胸・肩", "Chest & shoulders"), BACK("背中", "Back"), ARMS("腕", "Arms"),
-    LEGS("脚", "Legs"), CORE("体幹", "Core"), CARDIO("有酸素", "Cardio"), OTHER("その他", "Other");
-    fun label(lang: Lang) = if (lang == Lang.JA) ja else en
-}
 // How a set of the exercise is recorded; it decides which fields a set holds.
 enum class Kind(@StringRes val label: Int) {
     WEIGHT(R.string.kind_weight), BODYWEIGHT(R.string.kind_bodyweight), TIME(R.string.kind_time), CARDIO(R.string.kind_cardio);
@@ -33,10 +28,10 @@ enum class Kind(@StringRes val label: Int) {
 // used in every language. Both names of a built-in are searchable whatever the display language.
 @Serializable
 @Entity(tableName = "exercises")
-data class Exercise(@PrimaryKey val id: String, val name: String, val kind: Kind, val group: ExerciseGroup, val en: String? = null, val unilateral: Boolean = false) {
+data class Exercise(@PrimaryKey val id: String, val name: String, val kind: Kind, val en: String? = null, val unilateral: Boolean = false) {
     fun nameIn(lang: Lang) = if (lang == Lang.EN) en ?: name else name
     val names get() = listOfNotNull(name, en)
-    fun matches(query: String) = (names + group.ja + group.en).any { it.contains(query.trim(), ignoreCase = true) }
+    fun matches(query: String) = names.any { it.contains(query.trim(), ignoreCase = true) }
     val custom get() = id.startsWith("custom-")
 }
 // Every name shown by any of the exercises, in either language.
@@ -46,37 +41,37 @@ fun Iterable<Exercise>.names() = flatMapTo(HashSet()) { it.names }
 fun Iterable<Exercise>.nameTaken(name: String, exceptId: String) = any { it.id != exceptId && name in it.names }
 object Exercises {
     val builtIn = listOf(
-        Exercise("bench-press", "ベンチプレス", Kind.WEIGHT, ExerciseGroup.CHEST_SHOULDERS, "Bench press"),
-        Exercise("incline-dumbbell-press", "インクラインダンベルプレス", Kind.WEIGHT, ExerciseGroup.CHEST_SHOULDERS, "Incline dumbbell press"),
-        Exercise("chest-press", "チェストプレス", Kind.WEIGHT, ExerciseGroup.CHEST_SHOULDERS, "Chest press"),
-        Exercise("push-up", "腕立て伏せ", Kind.BODYWEIGHT, ExerciseGroup.CHEST_SHOULDERS, "Push-up"),
-        Exercise("side-raise", "サイドレイズ", Kind.WEIGHT, ExerciseGroup.CHEST_SHOULDERS, "Lateral raise"),
-        Exercise("one-arm-side-raise", "ワンハンドサイドレイズ", Kind.WEIGHT, ExerciseGroup.CHEST_SHOULDERS, "One-arm lateral raise", unilateral = true),
-        Exercise("shoulder-press", "ショルダープレス", Kind.WEIGHT, ExerciseGroup.CHEST_SHOULDERS, "Shoulder press"),
-        Exercise("lat-pulldown", "ラットプルダウン", Kind.WEIGHT, ExerciseGroup.BACK, "Lat pulldown"),
-        Exercise("vertical-row", "バーティカルロウ", Kind.WEIGHT, ExerciseGroup.BACK, "Vertical row"),
-        Exercise("one-arm-dumbbell-row", "ワンハンドダンベルロウ", Kind.WEIGHT, ExerciseGroup.BACK, "One-arm dumbbell row", unilateral = true),
-        Exercise("dumbbell-curl", "ダンベルカール", Kind.WEIGHT, ExerciseGroup.ARMS, "Dumbbell curl"),
-        Exercise("one-arm-dumbbell-curl", "ワンハンドダンベルカール", Kind.WEIGHT, ExerciseGroup.ARMS, "One-arm dumbbell curl", unilateral = true),
-        Exercise("incline-dumbbell-curl", "インクラインダンベルカール", Kind.WEIGHT, ExerciseGroup.ARMS, "Incline dumbbell curl"),
-        Exercise("barbell-curl", "バーベルカール", Kind.WEIGHT, ExerciseGroup.ARMS, "Barbell curl"),
-        Exercise("barbell-squat", "バーベルスクワット", Kind.WEIGHT, ExerciseGroup.LEGS, "Barbell squat"),
-        Exercise("bodyweight-squat", "パラレルスクワット", Kind.BODYWEIGHT, ExerciseGroup.LEGS, "Parallel squat"),
-        Exercise("bulgarian-split-squat", "ブルガリアンスクワット", Kind.BODYWEIGHT, ExerciseGroup.LEGS, "Bulgarian split squat", unilateral = true),
-        Exercise("deadlift", "デッドリフト", Kind.WEIGHT, ExerciseGroup.LEGS, "Deadlift"),
-        Exercise("leg-press", "レッグプレス", Kind.WEIGHT, ExerciseGroup.LEGS, "Leg press"),
-        Exercise("leg-extension", "レッグエクステンション", Kind.WEIGHT, ExerciseGroup.LEGS, "Leg extension"),
-        Exercise("seated-leg-curl", "シーテッドレッグカール", Kind.WEIGHT, ExerciseGroup.LEGS, "Seated leg curl"),
-        Exercise("calf-raise", "カーフレイズ", Kind.WEIGHT, ExerciseGroup.LEGS, "Calf raise"),
-        Exercise("single-leg-calf-raise", "片脚カーフレイズ", Kind.WEIGHT, ExerciseGroup.LEGS, "Single-leg calf raise", unilateral = true),
-        Exercise("plank", "プランク", Kind.TIME, ExerciseGroup.CORE, "Plank"),
-        Exercise("side-plank", "サイドプランク", Kind.TIME, ExerciseGroup.CORE, "Side plank", unilateral = true),
-        Exercise("crunch", "腹筋", Kind.BODYWEIGHT, ExerciseGroup.CORE, "Crunch"),
-        Exercise("treadmill", "トレッドミル", Kind.CARDIO, ExerciseGroup.CARDIO, "Treadmill"),
-        Exercise("pool-walking", "プールウォーキング", Kind.CARDIO, ExerciseGroup.CARDIO, "Pool walking"),
-        Exercise("bike", "バイク", Kind.CARDIO, ExerciseGroup.CARDIO, "Bike"),
-        Exercise("walking", "散歩", Kind.CARDIO, ExerciseGroup.CARDIO, "Walking"),
-        Exercise("breaststroke", "平泳ぎ", Kind.CARDIO, ExerciseGroup.CARDIO, "Breaststroke")
+        Exercise("bench-press", "ベンチプレス", Kind.WEIGHT, "Bench press"),
+        Exercise("incline-dumbbell-press", "インクラインダンベルプレス", Kind.WEIGHT, "Incline dumbbell press"),
+        Exercise("chest-press", "チェストプレス", Kind.WEIGHT, "Chest press"),
+        Exercise("push-up", "腕立て伏せ", Kind.BODYWEIGHT, "Push-up"),
+        Exercise("side-raise", "サイドレイズ", Kind.WEIGHT, "Lateral raise"),
+        Exercise("one-arm-side-raise", "ワンハンドサイドレイズ", Kind.WEIGHT, "One-arm lateral raise", unilateral = true),
+        Exercise("shoulder-press", "ショルダープレス", Kind.WEIGHT, "Shoulder press"),
+        Exercise("lat-pulldown", "ラットプルダウン", Kind.WEIGHT, "Lat pulldown"),
+        Exercise("vertical-row", "バーティカルロウ", Kind.WEIGHT, "Vertical row"),
+        Exercise("one-arm-dumbbell-row", "ワンハンドダンベルロウ", Kind.WEIGHT, "One-arm dumbbell row", unilateral = true),
+        Exercise("dumbbell-curl", "ダンベルカール", Kind.WEIGHT, "Dumbbell curl"),
+        Exercise("one-arm-dumbbell-curl", "ワンハンドダンベルカール", Kind.WEIGHT, "One-arm dumbbell curl", unilateral = true),
+        Exercise("incline-dumbbell-curl", "インクラインダンベルカール", Kind.WEIGHT, "Incline dumbbell curl"),
+        Exercise("barbell-curl", "バーベルカール", Kind.WEIGHT, "Barbell curl"),
+        Exercise("barbell-squat", "バーベルスクワット", Kind.WEIGHT, "Barbell squat"),
+        Exercise("bodyweight-squat", "パラレルスクワット", Kind.BODYWEIGHT, "Parallel squat"),
+        Exercise("bulgarian-split-squat", "ブルガリアンスクワット", Kind.BODYWEIGHT, "Bulgarian split squat", unilateral = true),
+        Exercise("deadlift", "デッドリフト", Kind.WEIGHT, "Deadlift"),
+        Exercise("leg-press", "レッグプレス", Kind.WEIGHT, "Leg press"),
+        Exercise("leg-extension", "レッグエクステンション", Kind.WEIGHT, "Leg extension"),
+        Exercise("seated-leg-curl", "シーテッドレッグカール", Kind.WEIGHT, "Seated leg curl"),
+        Exercise("calf-raise", "カーフレイズ", Kind.WEIGHT, "Calf raise"),
+        Exercise("single-leg-calf-raise", "片脚カーフレイズ", Kind.WEIGHT, "Single-leg calf raise", unilateral = true),
+        Exercise("plank", "プランク", Kind.TIME, "Plank"),
+        Exercise("side-plank", "サイドプランク", Kind.TIME, "Side plank", unilateral = true),
+        Exercise("crunch", "腹筋", Kind.BODYWEIGHT, "Crunch"),
+        Exercise("treadmill", "トレッドミル", Kind.CARDIO, "Treadmill"),
+        Exercise("pool-walking", "プールウォーキング", Kind.CARDIO, "Pool walking"),
+        Exercise("bike", "バイク", Kind.CARDIO, "Bike"),
+        Exercise("walking", "散歩", Kind.CARDIO, "Walking"),
+        Exercise("breaststroke", "平泳ぎ", Kind.CARDIO, "Breaststroke")
     )
 }
 

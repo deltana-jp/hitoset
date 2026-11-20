@@ -26,29 +26,19 @@ class ExercisePickerTest {
         compose.onNodeWithText("入力に戻る").assertDoesNotExist()
         compose.runOnIdle { assertTrue(closed) }
     }
-    @Test fun recentSectionPicksInOneTap() {
+    @Test fun searchFiltersList() {
         var picked: String? = null
-        compose.setContent { HitoTheme { ExercisePicker(builtIns, listOf(builtIn("plank")), { picked = it }, {}, {}, {}) } }
-        compose.onNodeWithText("最近つかった種目").assertExists()
-        compose.onAllNodesWithText("プランク")[0].performClick()
-        compose.runOnIdle { assertEquals("plank", picked) }
-    }
-    @Test fun searchHidesRecentSection() {
-        compose.setContent { HitoTheme { ExercisePicker(builtIns, listOf(builtIn("plank")), {}, {}, {}, {}) } }
+        compose.setContent { HitoTheme { ExercisePicker(Exercises.builtIn, { picked = it }, {}, {}, {}) } }
         compose.onNodeWithText("種目名で検索").performTextInput("ベンチ")
-        compose.onNodeWithText("最近つかった種目").assertDoesNotExist()
-        compose.onNodeWithText("ベンチプレス").assertExists()
-    }
-    @Test fun noRecordsShowsOnlyFullList() {
-        compose.setContent { HitoTheme { ExercisePicker(builtIns, emptyList(), {}, {}, {}, {}) } }
-        compose.onNodeWithText("最近つかった種目").assertDoesNotExist()
-        compose.onNodeWithText("ベンチプレス").assertExists()
+        compose.onNodeWithText("プランク").assertDoesNotExist()
+        compose.onNodeWithText("ベンチプレス").performClick()
+        compose.runOnIdle { assertEquals("bench-press", picked) }
     }
 
-    // Exactly one kind and one body part is chosen, so each chip reads as a radio button, not a checkbox.
-    @Test fun kindAndGroupChipsReadAsRadioButtons() {
+    // Exactly one kind is chosen, so each chip reads as a radio button, not a checkbox.
+    @Test fun kindChipsReadAsRadioButtons() {
         compose.setContent { HitoTheme { ExerciseEditor(builtIns, "custom-test", null, "新種目", false, {}, {}, {}) } }
-        listOf("重量×回数", "胸・肩").forEach {
+        listOf("重量×回数", "自重×回数").forEach {
             compose.onNodeWithText(it).assert(SemanticsMatcher.expectValue(androidx.compose.ui.semantics.SemanticsProperties.Role, androidx.compose.ui.semantics.Role.RadioButton))
         }
     }

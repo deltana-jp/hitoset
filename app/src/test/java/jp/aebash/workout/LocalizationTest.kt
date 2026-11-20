@@ -56,13 +56,12 @@ class LocalizationTest {
         assertEquals("ベンチプレス", bench.nameIn(Lang.JA))
         assertTrue(Exercises.builtIn.all { it.name.isNotBlank() && !it.en.isNullOrBlank() })
         assertEquals(Exercises.builtIn.size, Exercises.builtIn.map { it.en }.distinct().size)
-        assertTrue(bench.matches("bench") && bench.matches("ベンチ") && bench.matches("Chest") && bench.matches("胸"))
+        assertTrue(bench.matches("bench") && bench.matches("ベンチ"))
     }
 
     @Test fun addedExerciseKeepsItsOneNameInEveryLanguage() {
-        val own = Exercise("custom-00000000-0000-0000-0000-000000000900", "懸垂", Kind.BODYWEIGHT, ExerciseGroup.OTHER)
+        val own = Exercise("custom-00000000-0000-0000-0000-000000000900", "懸垂", Kind.BODYWEIGHT)
         assertEquals(own.nameIn(Lang.JA), own.nameIn(Lang.EN))
-        assertEquals("Other", ExerciseGroup.OTHER.label(Lang.EN)); assertEquals("その他", ExerciseGroup.OTHER.label(Lang.JA))
         // Dates follow the language and leave out the current year; the exact separators are the locale's to choose.
         val today = ymd("2026-11-19")
         dateText(ymd("2026-10-31"), today, Locale.JAPANESE, weekday = true).let { assertTrue(it, "10月31日" in it && "土" in it && "2026" !in it) }

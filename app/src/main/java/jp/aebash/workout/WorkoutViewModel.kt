@@ -13,6 +13,7 @@ class WorkoutViewModel(app: Application, private val db: WorkoutDb = WorkoutDb.o
     var rows by mutableStateOf<List<SetRecord>>(emptyList()); private set
     // The exercises by id, read together with the rows, so every set shown has its exercise.
     var catalog by mutableStateOf<Map<String, Exercise>>(emptyMap()); private set
+    var exercises by mutableStateOf<List<Exercise>>(emptyList()); private set
     var ready by mutableStateOf(false); private set
     // Set while a backup file is read or written or a restore runs, which take one at a time. Record edits are quick
     // and safe to repeat, so they run without it.
@@ -44,7 +45,7 @@ class WorkoutViewModel(app: Application, private val db: WorkoutDb = WorkoutDb.o
     fun toggleRecent() { recentCollapsed = !recentCollapsed; prefs.edit().putBoolean("recentCollapsed", recentCollapsed).apply() }
     init {
         viewModelScope.launch {
-            try { records.snapshots.collect { (sets, exercises) -> catalog = exercises.associateBy { it.id }; rows = sets; ready = true } }
+            try { records.snapshots.collect { (sets, ordered) -> exercises = ordered; catalog = ordered.associateBy { it.id }; rows = sets; ready = true } }
             catch (e: Exception) { if (e is CancellationException) throw e; error = text(R.string.err_load_records, e.uiText()) }
         }
     }

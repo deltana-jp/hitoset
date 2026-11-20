@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 1,
-    "identityHash": "630380ec5a89f73134083cf0a6ba2610",
+    "identityHash": "47f669e4a873fbbe7f7924b4f905e009",
     "entities": [
       {
         "tableName": "sets",
@@ -86,7 +86,7 @@
       },
       {
         "tableName": "exercises",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `name` TEXT NOT NULL, `kind` TEXT NOT NULL, `group` TEXT NOT NULL, `en` TEXT, `unilateral` INTEGER NOT NULL, PRIMARY KEY(`id`))",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `name` TEXT NOT NULL, `kind` TEXT NOT NULL, `en` TEXT, `unilateral` INTEGER NOT NULL, PRIMARY KEY(`id`))",
         "fields": [
           {
             "fieldPath": "id",
@@ -103,12 +103,6 @@
           {
             "fieldPath": "kind",
             "columnName": "kind",
-            "affinity": "TEXT",
-            "notNull": true
-          },
-          {
-            "fieldPath": "group",
-            "columnName": "group",
             "affinity": "TEXT",
             "notNull": true
           },
@@ -134,7 +128,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '630380ec5a89f73134083cf0a6ba2610')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '47f669e4a873fbbe7f7924b4f905e009')"
     ]
   }
 }
