@@ -57,25 +57,6 @@ import java.math.BigDecimal
 import java.time.LocalDate
 import java.util.UUID
 
-// The recent exercises leave out the day's own sets, so recording never reorders them; the day's other exercises follow.
-fun recordChoices(
-    rows: List<SetRecord>,
-    catalog: Map<String, Exercise>,
-    date: LocalDate
-): List<Exercise> {
-    val recent = recentExercises(rows.filter { it.date != date }, catalog)
-    val day = rows.filter {
-        it.date == date
-    }.map { it.exerciseId }.distinct().map(catalog::getValue)
-    return recent + day.filter { it !in recent }
-}
-
-// Each set's number within its side.
-fun sideNumbers(sets: List<SetRecord>): List<Int> {
-    val counts = mutableMapOf<Side?, Int>()
-    return sets.map { s -> (counts.getOrDefault(s.side, 0) + 1).also { counts[s.side] = it } }
-}
-
 @Composable fun RecordScreen(
     vm: WorkoutViewModel,
     date: LocalDate,
@@ -154,11 +135,7 @@ fun sideNumbers(sets: List<SetRecord>): List<Int> {
                     ExerciseHeader(
                         ex,
                         sets,
-                        referenceSets(
-                            rows.filter { it.side == side },
-                            ex.id,
-                            date
-                        ),
+                        referenceSets(rows.filter { it.side == side }, ex.id, date),
                         onProgress
                     )
                 }
@@ -255,11 +232,7 @@ fun sideNumbers(sets: List<SetRecord>): List<Int> {
                 fontWeight = FontWeight.Bold,
                 modifier = Modifier.weight(1f).semantics { heading() }
             )
-            val progressLabel = stringResource(R.string.view_exercise_progress, ex.label())
-            TextButton(
-                onClick = { onProgress(ex.id) },
-                modifier = Modifier.semantics { contentDescription = progressLabel }
-            ) { Text(stringResource(R.string.progress)) }
+            ProgressButton(ex, onProgress)
         }
         val count = if (ex.unilateral) {
             Side.entries.map { s ->
@@ -280,9 +253,7 @@ fun sideNumbers(sets: List<SetRecord>): List<Int> {
                 stringResource(
                     R.string.reference_sets,
                     dateText(reference.first().date),
-                    reference.map {
-                        it.summary(ex.kind).str()
-                    }.joinToString(separator)
+                    reference.map { it.summary(ex.kind).str() }.joinToString(separator)
                 ),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -341,12 +312,12 @@ fun sideNumbers(sets: List<SetRecord>): List<Int> {
 
 // What the dock shows of the values besides the reps; null while a value the kind needs is missing.
 @Composable private fun valueText(kind: Kind, d: Draft): String? = when (kind) {
-    Kind.WEIGHT -> d.weight.trim().takeIf {
-        it.isNotEmpty()
-    }?.let { stringResource(R.string.weight_kg, it) }
+    Kind.WEIGHT -> d.weight.trim().takeIf { it.isNotEmpty() }
+        ?.let { stringResource(R.string.weight_kg, it) }
 
     Kind.BODYWEIGHT -> d.weight.trim().takeIf {
-        it.isNotEmpty() && it.toBigDecimalOrNull()?.signum() != 0
+        it.isNotEmpty() &&
+            it.toBigDecimalOrNull()?.signum() != 0
     }
         ?.let { stringResource(R.string.weight_added, it) }
         ?: stringResource(R.string.weight_bodyweight)
@@ -414,15 +385,7 @@ private fun RecordDock(
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 if (side != null) {
-                    SingleChoiceSegmentedButtonRow(Modifier.width(120.dp)) {
-                        Side.entries.forEachIndexed { i, s ->
-                            SegmentedButton(
-                                selected = side == s,
-                                onClick = { vm.chooseSide(ex.id, s) },
-                                shape = SegmentedButtonDefaults.itemShape(i, Side.entries.size)
-                            ) { Text(stringResource(s.label)) }
-                        }
-                    }
+                    SideSelector(side, { vm.chooseSide(ex.id, it) }, Modifier.width(120.dp))
                 }
                 Button(
                     onClick = {
@@ -484,11 +447,9 @@ private fun ValuesSheet(
             Modifier.padding(horizontal = 20.dp).padding(bottom = 16.dp).imePadding(),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            val name =
-                side?.let {
-                    stringResource(R.string.side_set_count, ex.label(), stringResource(it.label))
-                }
-                    ?: ex.label()
+            val name = side?.let {
+                stringResource(R.string.side_set_count, ex.label(), stringResource(it.label))
+            } ?: ex.label()
             fun apply() {
                 try {
                     d.form(date, side).toRecord("check", ex)
@@ -508,74 +469,7 @@ private fun ValuesSheet(
                     Text(stringResource(R.string.apply))
                 }
             }
-            when (ex.kind) {
-                Kind.WEIGHT -> {
-                    NumberInput(
-                        stringResource(R.string.weight_label),
-                        d.weight,
-                        { d = d.copy(weight = it) },
-                        BigDecimal("2.5"),
-                        true,
-                        err(SetField.WEIGHT)
-                    )
-                    NumberInput(
-                        stringResource(R.string.reps_label),
-                        d.reps,
-                        { d = d.copy(reps = it) },
-                        BigDecimal.ONE,
-                        false,
-                        err(SetField.REPS)
-                    )
-                }
-
-                Kind.BODYWEIGHT -> {
-                    NumberInput(
-                        stringResource(R.string.reps_label),
-                        d.reps,
-                        { d = d.copy(reps = it) },
-                        BigDecimal.ONE,
-                        false,
-                        err(SetField.REPS)
-                    )
-                    NumberInput(
-                        stringResource(R.string.added_weight_label),
-                        d.weight,
-                        { d = d.copy(weight = it) },
-                        BigDecimal("2.5"),
-                        true,
-                        err(SetField.WEIGHT),
-                        zeroIsEmpty = true
-                    )
-                }
-
-                Kind.TIME -> NumberInput(
-                    stringResource(R.string.seconds_label),
-                    d.seconds,
-                    { d = d.copy(seconds = it) },
-                    BigDecimal(5),
-                    false,
-                    err(SetField.SECONDS)
-                )
-
-                Kind.CARDIO -> {
-                    NumberInput(
-                        stringResource(R.string.minutes_label),
-                        d.minutes,
-                        { d = d.copy(minutes = it) },
-                        BigDecimal.ONE,
-                        false,
-                        err(SetField.MINUTES)
-                    )
-                    NumberInput(
-                        stringResource(R.string.seconds_label),
-                        d.cardioSeconds,
-                        { d = d.copy(cardioSeconds = it) },
-                        BigDecimal.ONE,
-                        false,
-                        err(SetField.CARDIO_SECONDS)
-                    )
-                }
-            }
+            SetValueFields(ex.kind, d, { d = it }, ::err, secondsStep = BigDecimal(5))
             err(SetField.OTHER)?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         }
     }

@@ -12,9 +12,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
 import java.time.LocalDate
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 class WorkoutViewModel(
     app: Application,
@@ -22,6 +20,9 @@ class WorkoutViewModel(
     private val saved: SavedStateHandle = SavedStateHandle()
 ) : AndroidViewModel(app) {
     private val records = Records(db)
+    private val resolver get() = getApplication<Application>().contentResolver
+    private val prefs = app.getSharedPreferences("ui", Context.MODE_PRIVATE)
+
     var rows by mutableStateOf<List<SetRecord>>(emptyList())
         private set
 
@@ -33,20 +34,28 @@ class WorkoutViewModel(
     var ready by mutableStateOf(false)
         private set
 
-    // Set while a backup file is read or written or a restore runs, which take one at a time. Record edits are quick
-    // and safe to repeat, so they run without it.
-    var isBackupRunning by mutableStateOf(false)
-        private set
     var error by mutableStateOf<UiText?>(null)
         private set
     var notice by mutableStateOf<UiText?>(null)
         private set
-    var pendingImport by mutableStateOf<BackupData?>(null)
+
+    // The set the current notice can put back; it goes with that notice.
+    var undoable by mutableStateOf<DeletedSet?>(null)
         private set
     var recording by mutableStateOf(false)
         private set
+
+    // Set while a backup file is read or written or a restore runs, which take one at a time. Record edits are quick
+    // and safe to repeat, so they run without it.
+    var isBackupRunning by mutableStateOf(false)
+        private set
+    var pendingImport by mutableStateOf<BackupData?>(null)
+        private set
+
     var pickerOffered = false
     val drafts = mutableStateMapOf<Pair<String, Side?>, Draft>()
+    var recentCollapsed by mutableStateOf(prefs.getBoolean("recentCollapsed", false))
+        private set
 
     // The chosen exercise of each day and side of each exercise outlive the process, as a values sheet restored with it
     // must still belong to them.
@@ -60,23 +69,7 @@ class WorkoutViewModel(
     }
     val selected: Map<LocalDate, String> get() = selectedState
     val sides: Map<String, Side> get() = sidesState
-    fun select(date: LocalDate, exerciseId: String) {
-        selectedState[date] = exerciseId
-        selectedSaved[date.toString()] = exerciseId
-        saved["selected"] = selectedSaved
-    }
-    fun chooseSide(exerciseId: String, side: Side) {
-        sidesState[exerciseId] = side
-        sidesSaved[exerciseId] = side.name
-        saved["sides"] = sidesSaved
-    }
-    private val prefs = app.getSharedPreferences("ui", Context.MODE_PRIVATE)
-    var recentCollapsed by mutableStateOf(prefs.getBoolean("recentCollapsed", false))
-        private set
-    fun toggleRecent() {
-        recentCollapsed = !recentCollapsed
-        prefs.edit().putBoolean("recentCollapsed", recentCollapsed).apply()
-    }
+
     init {
         viewModelScope.launch {
             try {
@@ -92,6 +85,22 @@ class WorkoutViewModel(
             }
         }
     }
+
+    fun select(date: LocalDate, exerciseId: String) {
+        selectedState[date] = exerciseId
+        selectedSaved[date.toString()] = exerciseId
+        saved["selected"] = selectedSaved
+    }
+    fun chooseSide(exerciseId: String, side: Side) {
+        sidesState[exerciseId] = side
+        sidesSaved[exerciseId] = side.name
+        saved["sides"] = sidesSaved
+    }
+    fun toggleRecent() {
+        recentCollapsed = !recentCollapsed
+        prefs.edit().putBoolean("recentCollapsed", recentCollapsed).apply()
+    }
+
     fun clearError() {
         error = null
     }
@@ -115,22 +124,6 @@ class WorkoutViewModel(
             }
         }
     }
-    private fun launchBackupTask(action: suspend () -> Unit) {
-        if (isBackupRunning) return
-        isBackupRunning = true
-        launchAction {
-            try {
-                action()
-            } finally {
-                isBackupRunning = false
-            }
-        }
-    }
-    fun save(s: SetRecord, editing: Boolean, done: () -> Unit) = launchAction {
-        records.save(s, editing)
-        announce(text(if (editing) R.string.notice_edited else R.string.notice_saved))
-        done()
-    }
 
     // A tap while the last set is still being saved is dropped, so a double tap makes one set.
     fun record(s: SetRecord) {
@@ -144,10 +137,11 @@ class WorkoutViewModel(
             }
         }
     }
-
-    // The set the current notice can put back; it goes with that notice.
-    var undoable by mutableStateOf<DeletedSet?>(null)
-        private set
+    fun save(s: SetRecord, editing: Boolean, done: () -> Unit) = launchAction {
+        records.save(s, editing)
+        announce(text(if (editing) R.string.notice_edited else R.string.notice_saved))
+        done()
+    }
     fun delete(s: SetRecord, done: () -> Unit) = launchAction {
         val deleted = records.delete(s.id)
         announce(text(R.string.notice_deleted), deleted)
@@ -164,26 +158,24 @@ class WorkoutViewModel(
         announce(text(R.string.notice_exercise_deleted))
         done()
     }
-    fun export(uri: Uri) = launchBackupTask {
-        val json = records.backup().let { withContext(Dispatchers.Default) { Backup.encode(it) } }
-        withContext(Dispatchers.IO) {
-            val stream =
-                getApplication<Application>().contentResolver.openOutputStream(uri, "wt")
-                    ?: fail(R.string.err_open_file)
-            stream.use {
-                it.write(json.toByteArray(Charsets.UTF_8))
-                it.flush()
+
+    private fun launchBackupTask(action: suspend () -> Unit) {
+        if (isBackupRunning) return
+        isBackupRunning = true
+        launchAction {
+            try {
+                action()
+            } finally {
+                isBackupRunning = false
             }
         }
+    }
+    fun export(uri: Uri) = launchBackupTask {
+        Backup.save(resolver, uri, records.backup())
         announce(text(R.string.notice_exported))
     }
     fun previewImport(uri: Uri) = launchBackupTask {
-        pendingImport = withContext(Dispatchers.IO) {
-            val input =
-                getApplication<Application>().contentResolver.openInputStream(uri)
-                    ?: fail(R.string.err_open_file)
-            input.use { Backup.decode(Backup.read(it)) }
-        }
+        pendingImport = Backup.load(resolver, uri)
     }
     fun cancelImport() {
         if (!isBackupRunning) pendingImport = null
@@ -196,6 +188,7 @@ class WorkoutViewModel(
             announce(plural(R.plurals.notice_restored, count))
         }
     }
+
     override fun onCleared() {
         db.close()
     }

@@ -3,6 +3,8 @@ package jp.aebash.workout
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.annotation.DrawableRes
+import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.consumeWindowInsets
@@ -12,7 +14,6 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -22,9 +23,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -37,13 +35,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
@@ -70,6 +66,36 @@ data class OpenDay(val date: LocalDate, val editing: Boolean) : Serializable
 // The exercise being added or renamed; name is what the name field starts from.
 data class ExerciseDraft(val id: String, val name: String) : Serializable
 
+private enum class Tab(@StringRes val label: Int, @DrawableRes val icon: Int) {
+    RECORD(R.string.tab_record, R.drawable.ic_record),
+    HISTORY(R.string.tab_history, R.drawable.ic_history)
+}
+
+// What fills the window between the bars. Each has a key, so it keeps its own scroll position while another is shown.
+private sealed interface Screen {
+    val key: String
+
+    data class Progress(val exercise: Exercise) : Screen {
+        override val key get() = "progress-${exercise.id}"
+    }
+
+    data object Settings : Screen {
+        override val key = "settings"
+    }
+
+    data object Today : Screen {
+        override val key = "record"
+    }
+
+    data class Day(val day: OpenDay) : Screen {
+        override val key get() = "day-${day.date}"
+    }
+
+    data object History : Screen {
+        override val key = "history"
+    }
+}
+
 /**
  * Record today or browse history by date and exercise. Past days change only in edit mode.
  * Settings sit behind the header.
@@ -84,10 +110,6 @@ fun WorkoutApp(
 ) {
     // Resolve the current device zone on each poll; an open draft keeps the date it was started on.
     fun localToday() = now().atZone(ZoneId.systemDefault()).toLocalDate()
-    var tab by rememberSaveable { mutableIntStateOf(0) }
-    var historyMode by rememberSaveable { mutableIntStateOf(0) }
-    val dayListState = rememberLazyListState()
-    val exerciseListState = rememberLazyListState()
     var today by remember { mutableStateOf(localToday()) }
     LaunchedEffect(Unit) {
         while (true) {
@@ -95,13 +117,32 @@ fun WorkoutApp(
             delay(1000)
         }
     }
+    var tab by rememberSaveable { mutableStateOf(Tab.RECORD) }
     var settings by rememberSaveable { mutableStateOf(false) }
     var openDay by rememberSaveable { mutableStateOf<OpenDay?>(null) }
+    var progressId by rememberSaveable { mutableStateOf<String?>(null) }
     // The day the exercise being picked will be recorded on; null while the picker is closed.
     var pickerDate by rememberSaveable { mutableStateOf<LocalDate?>(null) }
-    var progressId by rememberSaveable { mutableStateOf<String?>(null) }
     var exerciseDraft by rememberSaveable { mutableStateOf<ExerciseDraft?>(null) }
     var editingSet by rememberSaveable { mutableStateOf<String?>(null) }
+
+    // The progress of an exercise is a page of its own above whichever screen opened it; it waits for the exercises to load.
+    val progressOf = progressId?.let(vm.catalog::get)
+    val detail = openDay.takeIf { tab == Tab.HISTORY && !settings }
+    val screen = when {
+        progressOf != null -> Screen.Progress(progressOf)
+        settings -> Screen.Settings
+        tab == Tab.RECORD -> Screen.Today
+        detail != null -> Screen.Day(detail)
+        else -> Screen.History
+    }
+    BackHandler(settings) { settings = false }
+    BackHandler(detail != null) { openDay = null }
+    // The record tab is where the app starts, so it is also the last screen before Back leaves the app.
+    BackHandler(screen == Screen.History) { tab = Tab.RECORD }
+    // Last, so it is handled first: the progress page sits above the screen it was opened from.
+    BackHandler(progressOf != null) { progressId = null }
+
     val snack = remember { SnackbarHostState() }
     val resources = LocalContext.current.resources
     // Keyed on the undo too, so a second delete with the same notice still offers its own way back.
@@ -118,24 +159,6 @@ fun WorkoutApp(
             if (result == SnackbarResult.ActionPerformed && undo != null) vm.undoDelete(undo)
         }
     }
-    val export =
-        rememberLauncherForActivityResult(
-            ActivityResultContracts.CreateDocument("application/json")
-        ) { it?.let(vm::export) }
-    val restore =
-        rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) {
-            it?.let(vm::previewImport)
-        }
-    // A day without records opens ready for input; one with records opens for reading like any other.
-    val pickDay = rememberDatePicker(today) { picked ->
-        openDay = OpenDay(picked, editing = vm.rows.none { it.date == picked })
-    }
-    fun openEditor(s: SetRecord) {
-        editingSet = s.id
-    }
-    // The progress of an exercise is a page of its own above whichever screen opened it; it waits for the exercises to load.
-    val progressOf = progressId?.let(vm.catalog::get)
-    val detail = openDay.takeIf { tab == 1 && !settings }
     // With nothing recorded yet there is nothing to choose from on the record screen, so the picker opens by itself, once.
     LaunchedEffect(vm.ready) {
         if (vm.ready && vm.rows.isEmpty() && !vm.pickerOffered) {
@@ -143,21 +166,18 @@ fun WorkoutApp(
             pickerDate = today
         }
     }
-    BackHandler(settings) { settings = false }
-    BackHandler(detail != null) { openDay = null }
-    // The record tab is where the app starts, so it is also the last screen before Back leaves the app.
-    BackHandler(tab == 1 && detail == null && !settings) { tab = 0 }
-    // Last, so it is handled first: the progress page sits above the screen it was opened from.
-    BackHandler(progressOf != null) { progressId = null }
-    // Each screen keeps its own scroll position while another is shown in its place.
-    val screens = rememberSaveableStateHolder()
-    val screen = when {
-        progressOf != null -> "progress-${progressOf.id}"
-        settings -> "settings"
-        tab == 0 -> "record"
-        detail != null -> "day-${detail.date}"
-        else -> "history"
+    val export = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/json")
+    ) { it?.let(vm::export) }
+    val restore = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) {
+        it?.let(vm::previewImport)
     }
+    // A day without records opens ready for input; one with records opens for reading like any other.
+    val pickDay = rememberDatePicker(today) { picked ->
+        openDay = OpenDay(picked, editing = vm.rows.none { it.date == picked })
+    }
+
+    val screens = rememberSaveableStateHolder()
     val topBarScroll = TopAppBarDefaults.pinnedScrollBehavior()
     // Dates on every screen leave out the year by the same today the app keeps current.
     CompositionLocalProvider(LocalToday provides today) {
@@ -167,12 +187,12 @@ fun WorkoutApp(
                 TopAppBar(
                     scrollBehavior = topBarScroll,
                     title = {
-                        val title = when {
-                            progressOf != null -> progressOf.label()
-                            settings -> stringResource(R.string.settings)
-                            tab == 0 -> stringResource(R.string.today_records)
-                            detail != null -> dateText(detail.date, weekday = true)
-                            else -> stringResource(R.string.tab_history)
+                        val title = when (screen) {
+                            is Screen.Progress -> screen.exercise.label()
+                            Screen.Settings -> stringResource(R.string.settings)
+                            Screen.Today -> stringResource(R.string.today_records)
+                            is Screen.Day -> dateText(screen.day.date, weekday = true)
+                            Screen.History -> stringResource(R.string.tab_history)
                         }
                         Text(
                             title,
@@ -182,61 +202,45 @@ fun WorkoutApp(
                         )
                     },
                     navigationIcon = {
-                        val back: Pair<Int, () -> Unit>? = when {
-                            progressOf != null -> R.string.back to { progressId = null }
-                            settings -> R.string.settings_back to { settings = false }
-                            detail != null -> R.string.history_back to { openDay = null }
-                            else -> null
-                        }
-                        back?.let { (label, onBack) ->
-                            IconButton(onClick = onBack) {
-                                Icon(
-                                    painterResource(R.drawable.ic_back),
-                                    contentDescription = stringResource(label)
-                                )
+                        when (screen) {
+                            is Screen.Progress -> BackButton(R.string.back) { progressId = null }
+
+                            Screen.Settings -> BackButton(R.string.settings_back) {
+                                settings = false
                             }
+
+                            is Screen.Day -> BackButton(R.string.history_back) { openDay = null }
+
+                            Screen.Today, Screen.History -> {}
                         }
                     },
                     actions = {
-                        when {
-                            progressOf != null || settings -> {}
+                        when (screen) {
+                            is Screen.Progress, Screen.Settings -> {}
 
-                            tab == 0 -> {
+                            Screen.Today -> {
                                 Text(dateText(today), style = MaterialTheme.typography.titleMedium)
-                                IconButton(onClick = {
+                                BarAction(R.drawable.ic_settings, R.string.settings) {
                                     settings = true
-                                }) {
-                                    Icon(
-                                        painterResource(R.drawable.ic_settings),
-                                        contentDescription = stringResource(R.string.settings)
-                                    )
                                 }
                             }
 
-                            detail != null -> IconButton(onClick = {
-                                openDay = detail.copy(editing = !detail.editing)
-                            }) {
-                                Icon(
-                                    painterResource(
-                                        if (detail.editing) {
-                                            R.drawable.ic_check
-                                        } else {
-                                            R.drawable.ic_edit
-                                        }
-                                    ),
-                                    contentDescription = stringResource(
-                                        if (detail.editing) R.string.done else R.string.edit_day
-                                    )
-                                )
+                            is Screen.Day -> {
+                                val editing = screen.day.editing
+                                BarAction(
+                                    if (editing) R.drawable.ic_check else R.drawable.ic_edit,
+                                    if (editing) R.string.done else R.string.edit_day
+                                ) { openDay = screen.day.copy(editing = !editing) }
                             }
 
                             // Opening a day by date is secondary to browsing, so it stays a bar action rather than a FAB.
-                            else -> IconButton(onClick = pickDay, enabled = vm.ready) {
-                                Icon(
-                                    painterResource(R.drawable.ic_calendar),
-                                    contentDescription = stringResource(R.string.pick_date)
+                            Screen.History ->
+                                BarAction(
+                                    R.drawable.ic_calendar,
+                                    R.string.pick_date,
+                                    vm.ready,
+                                    pickDay
                                 )
-                            }
                         }
                     }
                 )
@@ -248,34 +252,20 @@ fun WorkoutApp(
                     // Reserve space for notices so they cannot cover the scrollable record controls.
                     SnackbarHost(snack)
                     // Settings and progress are pages with their own way back, so the tabs step aside.
-                    if (!settings && progressOf == null) {
+                    if (screen !is Screen.Progress && screen != Screen.Settings) {
                         NavigationBar {
-                            listOf(R.string.tab_record, R.string.tab_history).forEachIndexed {
-                                    i,
-                                    label
-                                ->
+                            Tab.entries.forEach { t ->
                                 NavigationBarItem(
-                                    selected = tab == i,
+                                    selected = tab == t,
                                     onClick = {
                                         // Pressing history again leaves the open day, like any tab returning to its top.
-                                        if ((i == 1 && tab == 1) || i != 1) {
-                                            openDay = null
-                                        }
-                                        tab = i
+                                        if (t == Tab.RECORD || tab == Tab.HISTORY) openDay = null
+                                        tab = t
                                     },
                                     icon = {
-                                        Icon(
-                                            painterResource(
-                                                if (i == 0) {
-                                                    R.drawable.ic_record
-                                                } else {
-                                                    R.drawable.ic_history
-                                                }
-                                            ),
-                                            contentDescription = null
-                                        )
+                                        Icon(painterResource(t.icon), contentDescription = null)
                                     },
-                                    label = { Text(stringResource(label)) }
+                                    label = { Text(stringResource(t.label)) }
                                 )
                             }
                         }
@@ -286,24 +276,36 @@ fun WorkoutApp(
             // The side margin goes on each screen rather than here, as the settings list draws its rows edge to edge.
             val gutter = Modifier.padding(horizontal = 16.dp)
             Column(
-                Modifier.fillMaxSize().padding(
-                    padding
-                ).consumeWindowInsets(padding).imePadding().widthIn(max = 640.dp)
+                Modifier.fillMaxSize()
+                    .padding(padding)
+                    .consumeWindowInsets(padding)
+                    .imePadding()
+                    .widthIn(max = 640.dp)
             ) {
                 if (!vm.ready) {
                     LinearProgressIndicator(Modifier.fillMaxWidth())
                     Text(stringResource(R.string.loading_records), gutter)
                 }
                 if (vm.isBackupRunning) LinearProgressIndicator(Modifier.fillMaxWidth())
-                screens.SaveableStateProvider(screen) {
-                    when {
-                        progressOf != null -> ProgressContent(
-                            progressOf,
-                            vm.rows,
-                            Modifier.weight(1f).then(gutter)
-                        )
+                val body = Modifier.weight(1f).then(gutter)
 
-                        settings -> SettingsScreen(
+                @Composable fun Record(date: LocalDate) {
+                    if (vm.ready) {
+                        RecordScreen(
+                            vm,
+                            date,
+                            onPickOther = { pickerDate = date },
+                            onEdit = { editingSet = it.id },
+                            onProgress = { progressId = it },
+                            modifier = body
+                        )
+                    }
+                }
+                screens.SaveableStateProvider(screen.key) {
+                    when (screen) {
+                        is Screen.Progress -> ProgressContent(screen.exercise, vm.rows, body)
+
+                        Screen.Settings -> SettingsScreen(
                             vm.ready && !vm.isBackupRunning,
                             onExport = { export.launch("hitoset-$today.json") },
                             onRestore = {
@@ -317,70 +319,27 @@ fun WorkoutApp(
                             }
                         )
 
-                        tab == 0 -> if (vm.ready) {
-                            RecordScreen(
-                                vm,
-                                today,
-                                onPickOther = { pickerDate = today },
-                                onEdit = ::openEditor,
+                        Screen.Today -> Record(today)
+
+                        is Screen.Day -> if (screen.day.editing) {
+                            Record(screen.day.date)
+                        } else {
+                            DayContent(
+                                vm.rows,
+                                vm.catalog,
+                                screen.day.date,
                                 onProgress = { progressId = it },
-                                modifier = Modifier.weight(1f).then(gutter)
+                                modifier = body
                             )
                         }
 
-                        detail?.editing == true -> if (vm.ready) {
-                            RecordScreen(
-                                vm,
-                                detail.date,
-                                onPickOther = { pickerDate = detail.date },
-                                onEdit = ::openEditor,
-                                onProgress = { progressId = it },
-                                modifier = Modifier.weight(1f).then(gutter)
-                            )
-                        }
-
-                        detail != null -> DayContent(
+                        Screen.History -> HistoryContent(
                             vm.rows,
                             vm.catalog,
-                            detail.date,
-                            empty = stringResource(R.string.empty_day),
-                            onProgress = { progressId = it },
-                            modifier = Modifier.weight(1f).then(gutter)
+                            onOpenDay = { openDay = OpenDay(it, editing = false) },
+                            onOpenExercise = { progressId = it },
+                            modifier = body
                         )
-
-                        else -> {
-                            // One of two views of the same history, so a segmented button rather than filter chips.
-                            SingleChoiceSegmentedButtonRow(
-                                gutter.fillMaxWidth().padding(vertical = 8.dp)
-                            ) {
-                                val modes =
-                                    listOf(R.string.history_by_day, R.string.history_by_exercise)
-                                modes.forEachIndexed { index, label ->
-                                    SegmentedButton(
-                                        selected = historyMode == index,
-                                        onClick = { historyMode = index },
-                                        shape = SegmentedButtonDefaults.itemShape(index, modes.size)
-                                    ) { Text(stringResource(label)) }
-                                }
-                            }
-                            if (historyMode == 0) {
-                                HistoryList(
-                                    vm.rows,
-                                    vm.catalog,
-                                    onOpen = { openDay = OpenDay(it, editing = false) },
-                                    modifier = Modifier.weight(1f).then(gutter),
-                                    state = dayListState
-                                )
-                            } else {
-                                ExerciseList(
-                                    vm.rows,
-                                    vm.catalog,
-                                    onOpen = { progressId = it },
-                                    modifier = Modifier.weight(1f).then(gutter),
-                                    state = exerciseListState
-                                )
-                            }
-                        }
                     }
                 }
             }
@@ -388,11 +347,11 @@ fun WorkoutApp(
         pickerDate?.let { date ->
             ExercisePicker(
                 vm.exercises,
-                {
+                onPick = {
                     vm.select(date, it)
                     pickerDate = null
                 },
-                { pickerDate = null },
+                close = { pickerDate = null },
                 onAdd = { exerciseDraft = ExerciseDraft("custom-" + UUID.randomUUID(), it) },
                 onEdit = { exerciseDraft = ExerciseDraft(it.id, it.name) }
             )
@@ -404,10 +363,11 @@ fun WorkoutApp(
                 id,
                 existing,
                 name,
-                vm.rows.any { it.exerciseId == id },
+                used = vm.rows.any { it.exerciseId == id },
                 onSave = { e ->
                     vm.saveExercise(e) {
                         exerciseDraft = null
+                        // A new exercise made from the picker is the one picked.
                         if (existing == null) {
                             pickerDate?.let { date ->
                                 pickerDate = null
@@ -421,69 +381,79 @@ fun WorkoutApp(
             )
         }
         editingSet?.let { id ->
-            val existing = vm.rows.find { it.id == id }
-            if (vm.ready) {
-                existing?.let { s ->
-                    vm.catalog[s.exerciseId]?.let { ex ->
-                        SetEditor(
-                            ex,
-                            s,
-                            onClose = { editingSet = null },
-                            onSave = { vm.save(it, true) { editingSet = null } },
-                            onDelete = { vm.delete(s) { editingSet = null } }
-                        )
-                    }
-                }
+            val s = vm.rows.find { it.id == id }.takeIf { vm.ready }
+            val ex = s?.let { vm.catalog[it.exerciseId] }
+            if (s != null && ex != null) {
+                SetEditor(
+                    ex,
+                    s,
+                    onClose = { editingSet = null },
+                    onSave = { vm.save(it, true) { editingSet = null } },
+                    onDelete = { vm.delete(s) { editingSet = null } }
+                )
             }
         }
         vm.pendingImport?.let { data ->
-            AlertDialog(
-                onDismissRequest = vm::cancelImport,
-                title = {
-                    Text(
-                        pluralStringResource(
-                            R.plurals.restore_title,
-                            data.sets.size,
-                            data.sets.size
-                        )
-                    )
-                },
-                text = {
-                    Text(
-                        (
-                            if (data.customExercises.isEmpty()) {
-                                ""
-                            } else {
-                                pluralStringResource(
-                                    R.plurals.restore_includes_exercises,
-                                    data.customExercises.size,
-                                    data.customExercises.size
-                                )
-                            }
-                            ) + stringResource(R.string.restore_body)
-                    )
-                },
-                confirmButton = {
-                    TextButton(onClick = vm::restore, enabled = !vm.isBackupRunning) {
-                        Text(stringResource(R.string.restore_confirm))
-                    }
-                },
-                dismissButton = {
-                    TextButton(onClick = vm::cancelImport, enabled = !vm.isBackupRunning) {
-                        Text(stringResource(R.string.cancel))
-                    }
-                }
-            )
+            RestoreDialog(data, !vm.isBackupRunning, vm::restore, vm::cancelImport)
         }
-        vm.error?.let { message ->
-            AlertDialog(
-                onDismissRequest = vm::clearError,
-                title = { Text(stringResource(R.string.error_title)) },
-                text = { Text(message.str()) },
-                confirmButton = {
-                    TextButton(onClick = vm::clearError) { Text(stringResource(R.string.close)) }
-                }
-            )
-        }
+        vm.error?.let { message -> ErrorDialog(message, vm::clearError) }
     }
+}
+
+@Composable private fun BackButton(@StringRes label: Int, onBack: () -> Unit) {
+    BarAction(R.drawable.ic_back, label, onClick = onBack)
+}
+
+@Composable private fun BarAction(
+    @DrawableRes icon: Int,
+    @StringRes label: Int,
+    enabled: Boolean = true,
+    onClick: () -> Unit
+) {
+    IconButton(onClick = onClick, enabled = enabled) {
+        Icon(painterResource(icon), contentDescription = stringResource(label))
+    }
+}
+
+@Composable private fun RestoreDialog(
+    data: BackupData,
+    enabled: Boolean,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    val sets = data.sets.size
+    val exercises = data.customExercises.size
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(pluralStringResource(R.plurals.restore_title, sets, sets)) },
+        text = {
+            val includes = if (exercises == 0) {
+                ""
+            } else {
+                pluralStringResource(R.plurals.restore_includes_exercises, exercises, exercises)
+            }
+            Text(includes + stringResource(R.string.restore_body))
+        },
+        confirmButton = {
+            TextButton(onClick = onConfirm, enabled = enabled) {
+                Text(stringResource(R.string.restore_confirm))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss, enabled = enabled) {
+                Text(stringResource(R.string.cancel))
+            }
+        }
+    )
+}
+
+@Composable private fun ErrorDialog(message: UiText, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.error_title)) },
+        text = { Text(message.str()) },
+        confirmButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.close)) }
+        }
+    )
 }

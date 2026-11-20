@@ -19,6 +19,7 @@ import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -123,17 +124,7 @@ fun ProgressContent(ex: Exercise, rows: List<SetRecord>, modifier: Modifier = Mo
         contentPadding = PaddingValues(vertical = 12.dp)
     ) {
         side?.let { current ->
-            item {
-                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                    Side.entries.forEachIndexed { i, s ->
-                        SegmentedButton(
-                            selected = current == s,
-                            onClick = { side = s },
-                            shape = SegmentedButtonDefaults.itemShape(i, Side.entries.size)
-                        ) { Text(stringResource(s.label)) }
-                    }
-                }
-            }
+            item { SideSelector(current, { side = it }, Modifier.fillMaxWidth()) }
         }
         if (p.days.isEmpty()) item { Text(stringResource(R.string.no_records_yet)) }
         p.best?.let { best ->
@@ -204,6 +195,14 @@ fun ProgressContent(ex: Exercise, rows: List<SetRecord>, modifier: Modifier = Mo
             }
         }
     }
+}
+
+@Composable fun ProgressButton(ex: Exercise, onProgress: (String) -> Unit) {
+    val description = stringResource(R.string.view_exercise_progress, ex.label())
+    TextButton(
+        onClick = { onProgress(ex.id) },
+        modifier = Modifier.semantics { contentDescription = description }
+    ) { Text(stringResource(R.string.progress)) }
 }
 
 // One series, so no legend: the heading names it. Tap picks a day; the list below is the table view.

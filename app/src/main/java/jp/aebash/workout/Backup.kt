@@ -1,7 +1,11 @@
 package jp.aebash.workout
 
+import android.content.ContentResolver
+import android.net.Uri
 import java.io.ByteArrayOutputStream
 import java.io.InputStream
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
@@ -12,9 +16,7 @@ class BackupData(val sets: List<SetRecord>, val customExercises: List<Exercise>)
     init {
         customExercises.forEach(Rules::customExercise)
         need(
-            customExercises.map {
-                it.id
-            }.distinct().size == customExercises.size,
+            customExercises.map { it.id }.distinct().size == customExercises.size,
             R.string.err_duplicate_exercise_id
         )
         val catalog = (Exercises.builtIn + customExercises).associateBy { it.id }
@@ -40,6 +42,24 @@ object Backup {
     private const val FORMAT = "hitoset"
 
     private val json = Json
+
+    suspend fun save(resolver: ContentResolver, uri: Uri, data: BackupData) {
+        val text = withContext(Dispatchers.Default) { encode(data) }
+        withContext(Dispatchers.IO) {
+            val stream = resolver.openOutputStream(uri, "wt") ?: fail(R.string.err_open_file)
+            stream.use {
+                it.write(text.toByteArray(Charsets.UTF_8))
+                it.flush()
+            }
+        }
+    }
+
+    suspend fun load(resolver: ContentResolver, uri: Uri): BackupData =
+        withContext(Dispatchers.IO) {
+            val input = resolver.openInputStream(uri) ?: fail(R.string.err_open_file)
+            input.use { decode(read(it)) }
+        }
+
     fun encode(data: BackupData): String =
         json.encodeToString(BackupFile(FORMAT, VERSION, data.customExercises, data.sets))
     fun read(input: InputStream): String {

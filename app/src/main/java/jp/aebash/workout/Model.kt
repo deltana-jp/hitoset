@@ -47,97 +47,11 @@ data class Exercise(
     val custom get() = id.startsWith("custom-")
 }
 
-// Every name shown by any of the exercises, in either language.
 enum class Side(@StringRes val label: Int) { LEFT(R.string.side_left), RIGHT(R.string.side_right) }
 
-fun Iterable<Exercise>.names() = flatMapTo(HashSet()) { it.names }
 fun Iterable<Exercise>.nameTaken(name: String, exceptId: String) = any {
     it.id != exceptId && name in it.names
 }
-object Exercises {
-    val builtIn = listOf(
-        Exercise("bench-press", "ベンチプレス", Kind.WEIGHT, "Bench press"),
-        Exercise("incline-dumbbell-press", "インクラインダンベルプレス", Kind.WEIGHT, "Incline dumbbell press"),
-        Exercise("chest-press", "チェストプレス", Kind.WEIGHT, "Chest press"),
-        Exercise("push-up", "腕立て伏せ", Kind.BODYWEIGHT, "Push-up"),
-        Exercise("side-raise", "サイドレイズ", Kind.WEIGHT, "Lateral raise"),
-        Exercise(
-            "one-arm-side-raise",
-            "ワンハンドサイドレイズ",
-            Kind.WEIGHT,
-            "One-arm lateral raise",
-            unilateral = true
-        ),
-        Exercise("shoulder-press", "ショルダープレス", Kind.WEIGHT, "Shoulder press"),
-        Exercise("lat-pulldown", "ラットプルダウン", Kind.WEIGHT, "Lat pulldown"),
-        Exercise("vertical-row", "バーティカルロウ", Kind.WEIGHT, "Vertical row"),
-        Exercise(
-            "one-arm-dumbbell-row",
-            "ワンハンドダンベルロウ",
-            Kind.WEIGHT,
-            "One-arm dumbbell row",
-            unilateral = true
-        ),
-        Exercise("dumbbell-curl", "ダンベルカール", Kind.WEIGHT, "Dumbbell curl"),
-        Exercise(
-            "one-arm-dumbbell-curl",
-            "ワンハンドダンベルカール",
-            Kind.WEIGHT,
-            "One-arm dumbbell curl",
-            unilateral = true
-        ),
-        Exercise("incline-dumbbell-curl", "インクラインダンベルカール", Kind.WEIGHT, "Incline dumbbell curl"),
-        Exercise("barbell-curl", "バーベルカール", Kind.WEIGHT, "Barbell curl"),
-        Exercise("barbell-squat", "バーベルスクワット", Kind.WEIGHT, "Barbell squat"),
-        Exercise("bodyweight-squat", "パラレルスクワット", Kind.BODYWEIGHT, "Parallel squat"),
-        Exercise(
-            "bulgarian-split-squat",
-            "ブルガリアンスクワット",
-            Kind.BODYWEIGHT,
-            "Bulgarian split squat",
-            unilateral = true
-        ),
-        Exercise("deadlift", "デッドリフト", Kind.WEIGHT, "Deadlift"),
-        Exercise("leg-press", "レッグプレス", Kind.WEIGHT, "Leg press"),
-        Exercise("leg-extension", "レッグエクステンション", Kind.WEIGHT, "Leg extension"),
-        Exercise("seated-leg-curl", "シーテッドレッグカール", Kind.WEIGHT, "Seated leg curl"),
-        Exercise("calf-raise", "カーフレイズ", Kind.WEIGHT, "Calf raise"),
-        Exercise(
-            "single-leg-calf-raise",
-            "片脚カーフレイズ",
-            Kind.WEIGHT,
-            "Single-leg calf raise",
-            unilateral = true
-        ),
-        Exercise("plank", "プランク", Kind.TIME, "Plank"),
-        Exercise("side-plank", "サイドプランク", Kind.TIME, "Side plank", unilateral = true),
-        Exercise("crunch", "腹筋", Kind.BODYWEIGHT, "Crunch"),
-        Exercise("treadmill", "トレッドミル", Kind.CARDIO, "Treadmill"),
-        Exercise("pool-walking", "プールウォーキング", Kind.CARDIO, "Pool walking"),
-        Exercise("bike", "バイク", Kind.CARDIO, "Bike"),
-        Exercise("walking", "散歩", Kind.CARDIO, "Walking"),
-        Exercise("breaststroke", "平泳ぎ", Kind.CARDIO, "Breaststroke")
-    )
-}
-
-// rows here and below are in the database's order: newest day first, each day in the order its sets were added.
-
-// The newest set of that exercise and side, whatever its date.
-fun lastSet(rows: List<SetRecord>, exerciseId: String, side: Side?): SetRecord? {
-    val sets = rows.filter { it.exerciseId == exerciseId && it.side == side }
-    return sets.lastOrNull { it.date == sets.first().date }
-}
-
-// Exercises already recorded, most recently used first.
-fun recentExercises(
-    rows: List<SetRecord>,
-    catalog: Map<String, Exercise>,
-    limit: Int = 6
-): List<Exercise> = rows.asReversed().sortedByDescending { it.date }
-    .map { it.exerciseId }
-    .distinct()
-    .map(catalog::getValue)
-    .take(limit)
 
 // The database keeps every set to an exercise.
 @Entity(
@@ -173,58 +87,6 @@ object DateSerializer : KSerializer<LocalDate> {
     override fun deserialize(decoder: Decoder) = Rules.date(decoder.decodeString())
 }
 
-object Rules {
-    // The years a set may be dated in; the date picker offers the same span.
-    val years = 1900..2100
-    fun date(value: String): LocalDate =
-        runCatching { LocalDate.parse(value) }.getOrNull() ?: fail(R.string.err_date_required)
-
-    // Kilograms as typed, to exact grams.
-    fun gramsFromKg(value: String): Long {
-        need(value.isNotBlank(), R.string.err_weight_required)
-        need(Regex("[0-9]+(?:\\.[0-9]{1,3})?").matches(value.trim()), R.string.err_weight_format)
-        val result = BigDecimal(value.trim()).movePointRight(3).longValueExact()
-        need(result in 1..2_000_000, R.string.err_weight_range)
-        return result
-    }
-    fun positiveInt(value: String, max: Int, @StringRes label: Int): Int {
-        val number = value.trim().toIntOrNull()
-        need(number != null && number in 1..max, R.string.err_int_range, text(label), max)
-        return number
-    }
-
-    // Only an added exercise is ever checked: the built-in ones come with the app.
-    fun customExercise(e: Exercise): Exercise {
-        need(e.custom, R.string.err_exercise_id)
-        need(
-            e.en == null && e.name == e.name.trim() && e.name.length in 1..40 &&
-                e.name.none { it.isISOControl() },
-            R.string.err_exercise_name
-        )
-        need(!e.unilateral || e.kind.allowsUnilateral, R.string.err_time_fields)
-        return e
-    }
-
-    // find looks up the exercise to check against: stored data uses the database's or the file's, a form its own.
-    fun validate(s: SetRecord, find: (String) -> Exercise?): SetRecord {
-        need(s.date.year in years, R.string.err_date_range)
-        val ex = find(s.exerciseId) ?: fail(R.string.err_unknown_exercise)
-        if (s.weightGrams != null) need(s.weightGrams in 1..2_000_000, R.string.err_weight)
-        when (ex.kind) {
-            Kind.WEIGHT -> need(s.weightGrams != null, R.string.err_weight_required)
-            Kind.BODYWEIGHT -> {}
-            Kind.TIME, Kind.CARDIO -> need(s.weightGrams == null, R.string.err_weight_mismatch)
-        }
-        if (ex.kind.timed) {
-            need(s.seconds != null && s.seconds in 1..86400 && s.reps == null, R.string.err_time)
-        } else {
-            need(s.reps != null && s.reps in 1..10000 && s.seconds == null, R.string.err_reps)
-        }
-        need((s.side != null) == ex.unilateral, R.string.err_side)
-        need(!s.warmup || ex.kind.allowsWarmup, R.string.err_time_fields)
-        return s
-    }
-}
 fun kgText(grams: Long) = BigDecimal(grams).movePointLeft(3).stripTrailingZeros().toPlainString()
 fun durationText(seconds: Long): UiText = if (seconds >= 60) {
     text(R.string.duration_min_sec, seconds / 60, seconds % 60)

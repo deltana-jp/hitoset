@@ -68,20 +68,11 @@ fun SetEditor(
     onDelete: () -> Unit
 ) {
     val id = existing.id
-    val initialDate = existing.date
-    val from = existing
-    var date by rememberSaveable(id) { mutableStateOf(initialDate) }
-    var weight by rememberSaveable(id) { mutableStateOf(from.weightGrams?.let(::kgText) ?: "") }
-    var reps by rememberSaveable(id) { mutableStateOf(from.reps?.toString() ?: "10") }
-    var seconds by rememberSaveable(id) { mutableStateOf(from.seconds?.toString() ?: "30") }
-    var minutes by rememberSaveable(id) { mutableStateOf(((from.seconds ?: 600) / 60).toString()) }
-    var cardioSeconds by rememberSaveable(id) {
-        mutableStateOf(((from.seconds ?: 600) % 60).toString())
-    }
-    var side by rememberSaveable(id) { mutableStateOf(from.side) }
+    var date by rememberSaveable(id) { mutableStateOf(existing.date) }
+    var values by rememberSaveable(id) { mutableStateOf(Draft.of(existing)) }
+    var side by rememberSaveable(id) { mutableStateOf(existing.side) }
     var warmup by rememberSaveable(id) { mutableStateOf(existing.warmup) }
-    var error by rememberSaveable(id) { mutableStateOf<String?>(null) }
-    var errorField by rememberSaveable(id) { mutableStateOf<SetField?>(null) }
+    var error by rememberSaveable(id) { mutableStateOf<Pair<SetField, String>?>(null) }
     val resources = LocalContext.current.resources
     Dialog(
         onDismissRequest = onClose,
@@ -117,127 +108,37 @@ fun SetEditor(
                         Spacer(Modifier.width(ButtonDefaults.IconSpacing))
                         Text(stringResource(R.string.editor_date, dateText(date)))
                     }
-                    side?.let { current ->
-                        SingleChoiceSegmentedButtonRow {
-                            Side.entries.forEachIndexed { i, s ->
-                                SegmentedButton(
-                                    selected = current == s,
-                                    onClick = { side = s },
-                                    shape = SegmentedButtonDefaults.itemShape(
-                                        i,
-                                        Side.entries.size
-                                    )
-                                ) { Text(stringResource(s.label)) }
-                            }
-                        }
-                    }
-                    // The kind says what the weight is: the load, which a weight exercise needs, or an optional
-                    // added load on a bodyweight one, which comes after the reps it qualifies.
-                    val repsInput = @Composable {
-                        NumberInput(
-                            stringResource(R.string.reps_label),
-                            reps,
-                            { reps = it },
-                            BigDecimal.ONE,
-                            false,
-                            error.takeIf { errorField == SetField.REPS }
+                    side?.let { current -> SideSelector(current, { side = it }) }
+                    SetValueFields(
+                        ex.kind,
+                        values,
+                        { values = it },
+                        { f -> error?.takeIf { it.first == f }?.second },
+                        secondsStep = BigDecimal(30)
+                    )
+                    if (ex.kind == Kind.TIME) {
+                        Text(
+                            values.seconds.toIntOrNull()?.let {
+                                stringResource(R.string.seconds_hint_current, it / 60, it % 60)
+                            } ?: stringResource(R.string.seconds_hint),
+                            style = MaterialTheme.typography.bodySmall
                         )
-                    }
-                    when (ex.kind) {
-                        Kind.WEIGHT -> {
-                            NumberInput(
-                                stringResource(R.string.weight_label),
-                                weight,
-                                { weight = it },
-                                BigDecimal("2.5"),
-                                true,
-                                error.takeIf { errorField == SetField.WEIGHT }
-                            )
-                            repsInput()
-                        }
-
-                        Kind.BODYWEIGHT -> {
-                            repsInput()
-                            // Stepping down to nothing added is plain bodyweight, not a zero load. Typed text is left as
-                            // typed, so "0.5" can be entered through its leading zero.
-                            NumberInput(
-                                stringResource(R.string.added_weight_label),
-                                weight,
-                                { weight = it },
-                                BigDecimal("2.5"),
-                                true,
-                                error.takeIf { errorField == SetField.WEIGHT },
-                                zeroIsEmpty = true
-                            )
-                        }
-
-                        Kind.TIME -> {
-                            NumberInput(
-                                stringResource(R.string.seconds_label),
-                                seconds,
-                                { seconds = it },
-                                BigDecimal(30),
-                                false,
-                                error.takeIf { errorField == SetField.SECONDS }
-                            )
-                            Text(
-                                seconds.toIntOrNull()?.let {
-                                    stringResource(
-                                        R.string.seconds_hint_current,
-                                        it / 60,
-                                        it % 60
-                                    )
-                                }
-                                    ?: stringResource(R.string.seconds_hint),
-                                style = MaterialTheme.typography.bodySmall
-                            )
-                        }
-
-                        Kind.CARDIO -> {
-                            NumberInput(
-                                stringResource(R.string.minutes_label),
-                                minutes,
-                                { minutes = it },
-                                BigDecimal.ONE,
-                                false,
-                                error.takeIf { errorField == SetField.MINUTES }
-                            )
-                            NumberInput(
-                                stringResource(R.string.seconds_label),
-                                cardioSeconds,
-                                { cardioSeconds = it },
-                                BigDecimal.ONE,
-                                false,
-                                error.takeIf { errorField == SetField.CARDIO_SECONDS }
-                            )
-                        }
                     }
                     if (ex.kind.allowsWarmup) {
                         LabeledCheckbox(stringResource(R.string.warmup), warmup) { warmup = it }
                     }
                 }
-                if (errorField == SetField.OTHER) {
-                    error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                error?.takeIf { it.first == SetField.OTHER }?.let {
+                    Text(it.second, color = MaterialTheme.colorScheme.error)
                 }
                 Button(
                     onClick = {
                         try {
-                            val record = SetForm(
-                                date,
-                                weight,
-                                reps,
-                                seconds,
-                                minutes,
-                                cardioSeconds,
-                                side,
-                                warmup
-                            ).toRecord(id, ex)
+                            val record = values.form(date, side, warmup).toRecord(id, ex)
                             error = null
-                            errorField = null
                             onSave(record)
                         } catch (e: InvalidFieldException) {
-                            error = e.text.resolve(resources)
-                            errorField = e.field
+                            error = e.field to e.text.resolve(resources)
                         }
                     },
                     modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)
@@ -257,6 +158,97 @@ fun SetEditor(
                     ) { Text(stringResource(R.string.cancel)) }
                 }
             }
+        }
+    }
+}
+
+// The fields of a set's values that the kind reads. The kind says what the weight is: the load, which a weight
+// exercise needs, or an optional added load on a bodyweight one, which comes after the reps it qualifies.
+// secondsStep is what the buttons of a hold's seconds add or take away.
+@Composable fun SetValueFields(
+    kind: Kind,
+    values: Draft,
+    onChange: (Draft) -> Unit,
+    error: (SetField) -> String?,
+    secondsStep: BigDecimal
+) {
+    val kg = BigDecimal("2.5")
+
+    @Composable fun reps() = NumberInput(
+        stringResource(R.string.reps_label),
+        values.reps,
+        { onChange(values.copy(reps = it)) },
+        BigDecimal.ONE,
+        false,
+        error(SetField.REPS)
+    )
+    when (kind) {
+        Kind.WEIGHT -> {
+            NumberInput(
+                stringResource(R.string.weight_label),
+                values.weight,
+                { onChange(values.copy(weight = it)) },
+                kg,
+                true,
+                error(SetField.WEIGHT)
+            )
+            reps()
+        }
+
+        Kind.BODYWEIGHT -> {
+            reps()
+            // Stepping down to nothing added is plain bodyweight, not a zero load. Typed text is left as typed, so
+            // "0.5" can be entered through its leading zero.
+            NumberInput(
+                stringResource(R.string.added_weight_label),
+                values.weight,
+                { onChange(values.copy(weight = it)) },
+                kg,
+                true,
+                error(SetField.WEIGHT),
+                zeroIsEmpty = true
+            )
+        }
+
+        Kind.TIME -> NumberInput(
+            stringResource(R.string.seconds_label),
+            values.seconds,
+            { onChange(values.copy(seconds = it)) },
+            secondsStep,
+            false,
+            error(SetField.SECONDS)
+        )
+
+        Kind.CARDIO -> {
+            NumberInput(
+                stringResource(R.string.minutes_label),
+                values.minutes,
+                { onChange(values.copy(minutes = it)) },
+                BigDecimal.ONE,
+                false,
+                error(SetField.MINUTES)
+            )
+            NumberInput(
+                stringResource(R.string.seconds_label),
+                values.cardioSeconds,
+                { onChange(values.copy(cardioSeconds = it)) },
+                BigDecimal.ONE,
+                false,
+                error(SetField.CARDIO_SECONDS)
+            )
+        }
+    }
+}
+
+@Composable
+fun SideSelector(selected: Side, onSelect: (Side) -> Unit, modifier: Modifier = Modifier) {
+    SingleChoiceSegmentedButtonRow(modifier) {
+        Side.entries.forEachIndexed { i, s ->
+            SegmentedButton(
+                selected = selected == s,
+                onClick = { onSelect(s) },
+                shape = SegmentedButtonDefaults.itemShape(i, Side.entries.size)
+            ) { Text(stringResource(s.label)) }
         }
     }
 }
@@ -283,11 +275,7 @@ fun SetEditor(
     Column(Modifier.bringIntoViewRequester(bring)) {
         OutlinedTextField(
             value,
-            {
-                if (it.length <= 12) {
-                    update(it)
-                }
-            },
+            { if (it.length <= 12) update(it) },
             label = { Text(label) },
             singleLine = true,
             keyboardOptions = KeyboardOptions(
@@ -334,9 +322,8 @@ fun SetEditor(
 @Composable
 private fun LabeledCheckbox(label: String, checked: Boolean, update: (Boolean) -> Unit) {
     Row(
-        Modifier.heightIn(
-            min = 48.dp
-        ).toggleable(value = checked, role = Role.Checkbox, onValueChange = update),
+        Modifier.heightIn(min = 48.dp)
+            .toggleable(value = checked, role = Role.Checkbox, onValueChange = update),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Checkbox(checked, onCheckedChange = null, modifier = Modifier.clearAndSetSemantics { })
