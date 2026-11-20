@@ -31,7 +31,7 @@ class DateBoundaryTest {
         TimeZone.setDefault(TimeZone.getTimeZone("UTC"))
         compose.runOnIdle {
             vm = ViewModelProvider(compose.activity)[WorkoutViewModel::class.java]
-            vm.pickerOffered = true
+            vm.offerPicker()
             compose.activity.setContent { HitoTheme { WorkoutApp(vm, now = { instant }) } }
         }
         await { vm.ready }

@@ -52,8 +52,9 @@ class WorkoutViewModel(
     var pendingImport by mutableStateOf<BackupData?>(null)
         private set
 
-    var pickerOffered = false
-    val drafts = mutableStateMapOf<Pair<String, Side?>, Draft>()
+    private var pickerOffered = false
+    private val draftsState = mutableStateMapOf<Pair<String, Side?>, Draft>()
+    val drafts: Map<Pair<String, Side?>, Draft> get() = draftsState
     var recentCollapsed by mutableStateOf(prefs.getBoolean("recentCollapsed", false))
         private set
 
@@ -96,6 +97,16 @@ class WorkoutViewModel(
         sidesSaved[exerciseId] = side.name
         saved["sides"] = sidesSaved
     }
+    fun updateDraft(exerciseId: String, side: Side?, draft: Draft) {
+        draftsState[exerciseId to side] = draft
+    }
+
+    fun offerPicker(): Boolean {
+        if (pickerOffered) return false
+        pickerOffered = true
+        return true
+    }
+
     fun toggleRecent() {
         recentCollapsed = !recentCollapsed
         prefs.edit().putBoolean("recentCollapsed", recentCollapsed).apply()
@@ -131,7 +142,7 @@ class WorkoutViewModel(
         recording = true
         launchAction {
             try {
-                records.save(s, false)
+                records.save(s, editing = false)
             } finally {
                 recording = false
             }

@@ -36,7 +36,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -49,14 +49,14 @@ import androidx.compose.ui.unit.dp
 @Composable fun ExercisePicker(
     exercises: List<Exercise>,
     onPick: (String) -> Unit,
-    close: () -> Unit,
+    onClose: () -> Unit,
     onAdd: (String) -> Unit,
     onEdit: (Exercise) -> Unit
 ) {
     var search by rememberSaveable { mutableStateOf("") }
 
     AlertDialog(
-        onDismissRequest = close,
+        onDismissRequest = onClose,
         title = { Text(stringResource(R.string.picker_title)) },
         text = {
             Column {
@@ -82,7 +82,7 @@ import androidx.compose.ui.unit.dp
                 }
             }
         },
-        confirmButton = { TextButton(onClick = close) { Text(stringResource(R.string.close)) } }
+        confirmButton = { TextButton(onClick = onClose) { Text(stringResource(R.string.close)) } }
     )
 }
 
@@ -114,7 +114,7 @@ private fun ExerciseRow(e: Exercise, onPick: (String) -> Unit, onEdit: (Exercise
     used: Boolean,
     onSave: (Exercise) -> Unit,
     onDelete: () -> Unit,
-    close: () -> Unit
+    onClose: () -> Unit
 ) {
     var name by rememberSaveable(id) { mutableStateOf(existing?.name ?: initialName) }
     var kind by rememberSaveable(id) { mutableStateOf(existing?.kind ?: Kind.WEIGHT) }
@@ -122,9 +122,9 @@ private fun ExerciseRow(e: Exercise, onPick: (String) -> Unit, onEdit: (Exercise
     var error by rememberSaveable(id) { mutableStateOf<String?>(null) }
     val nameFocus = remember { FocusRequester() }
     LaunchedEffect(error) { if (error != null) nameFocus.requestFocus() }
-    val resources = LocalContext.current.resources
+    val resources = LocalResources.current
     AlertDialog(
-        onDismissRequest = close,
+        onDismissRequest = onClose,
         title = {
             Text(
                 stringResource(
@@ -167,7 +167,7 @@ private fun ExerciseRow(e: Exercise, onPick: (String) -> Unit, onEdit: (Exercise
                 ChipRow(
                     Kind.entries.map { it to stringResource(it.label) },
                     kind,
-                    existing == null
+                    enabled = existing == null
                 ) { kind = it }
                 if (kind.allowsUnilateral) {
                     Row(
@@ -224,7 +224,7 @@ private fun ExerciseRow(e: Exercise, onPick: (String) -> Unit, onEdit: (Exercise
                 }
             }) { Text(stringResource(R.string.exercise_save)) }
         },
-        dismissButton = { TextButton(onClick = close) { Text(stringResource(R.string.cancel)) } }
+        dismissButton = { TextButton(onClick = onClose) { Text(stringResource(R.string.cancel)) } }
     )
 }
 

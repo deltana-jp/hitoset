@@ -43,7 +43,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -72,13 +72,23 @@ fun SetEditor(
     var side by rememberSaveable(id) { mutableStateOf(existing.side) }
     var warmup by rememberSaveable(id) { mutableStateOf(existing.warmup) }
     var error by rememberSaveable(id) { mutableStateOf<Pair<SetField, String>?>(null) }
-    val resources = LocalContext.current.resources
+    var pickingDate by rememberSaveable(id) { mutableStateOf(false) }
+    val resources = LocalResources.current
     Dialog(
         onDismissRequest = onClose,
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
         // Inside the editor's window, so a picker restored with the activity opens after the editor and stays on top.
-        val datePicker = rememberDatePicker(date) { date = it }
+        if (pickingDate) {
+            DayPickerDialog(
+                date,
+                onPick = {
+                    pickingDate = false
+                    date = it
+                },
+                onDismiss = { pickingDate = false }
+            )
+        }
         Surface(
             Modifier.fillMaxWidth().fillMaxHeight(.94f).imePadding().padding(8.dp),
             shape = RoundedCornerShape(24.dp),
@@ -98,7 +108,7 @@ fun SetEditor(
                     Modifier.weight(1f).verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    TextButton(onClick = datePicker) {
+                    TextButton(onClick = { pickingDate = true }) {
                         Icon(
                             painterResource(R.drawable.ic_calendar),
                             contentDescription = null,
@@ -169,72 +179,75 @@ fun SetEditor(
     values: Draft,
     onChange: (Draft) -> Unit,
     error: (SetField) -> String?,
-    secondsStep: BigDecimal
+    secondsStep: BigDecimal,
+    modifier: Modifier = Modifier
 ) {
     val kg = BigDecimal("2.5")
 
-    @Composable fun reps() = NumberInput(
+    @Composable fun Reps() = NumberInput(
         stringResource(R.string.reps_label),
         values.reps,
         { onChange(values.copy(reps = it)) },
         BigDecimal.ONE,
-        false,
-        error(SetField.REPS)
+        decimal = false,
+        error = error(SetField.REPS)
     )
-    when (kind) {
-        Kind.WEIGHT -> {
-            NumberInput(
-                stringResource(R.string.weight_label),
-                values.weight,
-                { onChange(values.copy(weight = it)) },
-                kg,
-                true,
-                error(SetField.WEIGHT)
-            )
-            reps()
-        }
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        when (kind) {
+            Kind.WEIGHT -> {
+                NumberInput(
+                    stringResource(R.string.weight_label),
+                    values.weight,
+                    { onChange(values.copy(weight = it)) },
+                    kg,
+                    decimal = true,
+                    error = error(SetField.WEIGHT)
+                )
+                Reps()
+            }
 
-        Kind.BODYWEIGHT -> {
-            reps()
-            // Stepping down to nothing added is plain bodyweight, not a zero load. Typed text is left as typed, so
-            // "0.5" can be entered through its leading zero.
-            NumberInput(
-                stringResource(R.string.added_weight_label),
-                values.weight,
-                { onChange(values.copy(weight = it)) },
-                kg,
-                true,
-                error(SetField.WEIGHT),
-                zeroIsEmpty = true
-            )
-        }
+            Kind.BODYWEIGHT -> {
+                Reps()
+                // Stepping down to nothing added is plain bodyweight, not a zero load. Typed text is left as typed,
+                // so "0.5" can be entered through its leading zero.
+                NumberInput(
+                    stringResource(R.string.added_weight_label),
+                    values.weight,
+                    { onChange(values.copy(weight = it)) },
+                    kg,
+                    decimal = true,
+                    error = error(SetField.WEIGHT),
+                    zeroIsEmpty = true
+                )
+            }
 
-        Kind.TIME -> NumberInput(
-            stringResource(R.string.seconds_label),
-            values.seconds,
-            { onChange(values.copy(seconds = it)) },
-            secondsStep,
-            false,
-            error(SetField.SECONDS)
-        )
-
-        Kind.CARDIO -> {
-            NumberInput(
-                stringResource(R.string.minutes_label),
-                values.minutes,
-                { onChange(values.copy(minutes = it)) },
-                BigDecimal.ONE,
-                false,
-                error(SetField.MINUTES)
-            )
-            NumberInput(
+            Kind.TIME -> NumberInput(
                 stringResource(R.string.seconds_label),
-                values.cardioSeconds,
-                { onChange(values.copy(cardioSeconds = it)) },
-                BigDecimal.ONE,
-                false,
-                error(SetField.CARDIO_SECONDS)
+                values.seconds,
+                { onChange(values.copy(seconds = it)) },
+                secondsStep,
+                decimal = false,
+                error = error(SetField.SECONDS)
             )
+
+            Kind.CARDIO -> {
+                NumberInput(
+                    stringResource(R.string.minutes_label),
+                    values.minutes,
+                    { onChange(values.copy(minutes = it)) },
+                    BigDecimal.ONE,
+                    decimal = false,
+                    error = error(SetField.MINUTES)
+                )
+                NumberInput(
+                    stringResource(R.string.seconds_label),
+                    values.cardioSeconds,
+                    { onChange(values.copy(cardioSeconds = it)) },
+                    BigDecimal.ONE,
+                    decimal = false,
+                    error = error(SetField.CARDIO_SECONDS)
+                )
+            }
         }
     }
 }
@@ -257,9 +270,10 @@ fun SideSelector(selected: Side, onSelect: (Side) -> Unit, modifier: Modifier = 
 @Composable fun NumberInput(
     label: String,
     value: String,
-    update: (String) -> Unit,
+    onValueChange: (String) -> Unit,
     increment: BigDecimal,
     decimal: Boolean,
+    modifier: Modifier = Modifier,
     error: String? = null,
     zeroIsEmpty: Boolean = false
 ) {
@@ -271,10 +285,10 @@ fun SideSelector(selected: Side, onSelect: (Side) -> Unit, modifier: Modifier = 
             bring.bringIntoView()
         }
     }
-    Column(Modifier.bringIntoViewRequester(bring)) {
+    Column(modifier.bringIntoViewRequester(bring)) {
         OutlinedTextField(
             value,
-            { if (it.length <= 12) update(it) },
+            { if (it.length <= 12) onValueChange(it) },
             label = { Text(label) },
             singleLine = true,
             keyboardOptions = KeyboardOptions(
@@ -301,7 +315,7 @@ fun SideSelector(selected: Side, onSelect: (Side) -> Unit, modifier: Modifier = 
                         val next = current.add(
                             increment.multiply(sign.toBigDecimal())
                         ).max(BigDecimal.ZERO)
-                        update(
+                        onValueChange(
                             if (zeroIsEmpty && next.signum() == 0) {
                                 ""
                             } else {
@@ -319,10 +333,10 @@ fun SideSelector(selected: Side, onSelect: (Side) -> Unit, modifier: Modifier = 
 }
 
 @Composable
-private fun LabeledCheckbox(label: String, checked: Boolean, update: (Boolean) -> Unit) {
+private fun LabeledCheckbox(label: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
     Row(
         Modifier.heightIn(min = 48.dp)
-            .toggleable(value = checked, role = Role.Checkbox, onValueChange = update),
+            .toggleable(value = checked, role = Role.Checkbox, onValueChange = onCheckedChange),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Checkbox(checked, onCheckedChange = null, modifier = Modifier.clearAndSetSemantics { })

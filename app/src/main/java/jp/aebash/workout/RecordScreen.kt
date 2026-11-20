@@ -37,7 +37,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
@@ -149,7 +149,19 @@ import java.util.UUID
                 }) { i, s -> SetRow(ex, s, numbers[i], onEdit) }
             }
         }
-        if (ex != null) RecordDock(vm, ex, side, date, rows)
+        if (ex != null) {
+            RecordDock(
+                ex,
+                side,
+                date,
+                rows,
+                saved = vm.drafts[ex.id to side],
+                recording = vm.recording,
+                onDraftChange = { vm.updateDraft(ex.id, side, it) },
+                onSideChange = { vm.chooseSide(ex.id, it) },
+                onRecord = vm::record
+            )
+        }
     }
 }
 
@@ -263,11 +275,17 @@ import java.util.UUID
     }
 }
 
-@Composable fun SetRow(ex: Exercise, s: SetRecord, number: Int, onEdit: ((SetRecord) -> Unit)?) {
+@Composable fun SetRow(
+    ex: Exercise,
+    s: SetRecord,
+    number: Int,
+    onEdit: ((SetRecord) -> Unit)?,
+    modifier: Modifier = Modifier
+) {
     val numberLabel = stringResource(R.string.set_number, number)
     val editLabel = stringResource(R.string.edit_set_action, ex.label(), number)
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 48.dp).then(
+        modifier.fillMaxWidth().heightIn(min = 48.dp).then(
             if (onEdit != null) {
                 Modifier.clickable(onClickLabel = editLabel) { onEdit(s) }
             } else {
@@ -327,19 +345,19 @@ import java.util.UUID
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun RecordDock(
-    vm: WorkoutViewModel,
     ex: Exercise,
     side: Side?,
     date: LocalDate,
-    rows: List<SetRecord>
+    rows: List<SetRecord>,
+    saved: Draft?,
+    recording: Boolean,
+    onDraftChange: (Draft) -> Unit,
+    onSideChange: (Side) -> Unit,
+    onRecord: (SetRecord) -> Unit
 ) {
-    val key = ex.id to side
-    val initial = remember(rows, key) { Draft.start(rows, ex, side) }
-    val draft = vm.drafts[key] ?: initial
-    fun update(d: Draft) {
-        vm.drafts[key] = d
-    }
-    var editing by rememberSaveable(key) { mutableStateOf(false) }
+    val initial = remember(rows, ex.id, side) { Draft.start(rows, ex, side) }
+    val draft = saved ?: initial
+    var editing by rememberSaveable(ex.id, side) { mutableStateOf(false) }
     Surface(
         Modifier.fillMaxWidth(),
         color = MaterialTheme.colorScheme.surfaceContainer,
@@ -373,15 +391,13 @@ private fun RecordDock(
                     }
                 }
                 Spacer(Modifier.weight(1f))
-                if (!ex.kind.timed) RepsStepper(draft) { update(it) }
+                if (!ex.kind.timed) RepsStepper(draft, onDraftChange)
             }
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                if (side != null) {
-                    SideSelector(side, { vm.chooseSide(ex.id, it) }, Modifier.width(120.dp))
-                }
+                if (side != null) SideSelector(side, onSideChange, Modifier.width(120.dp))
                 Button(
                     onClick = {
                         val record = runCatching {
@@ -390,11 +406,11 @@ private fun RecordDock(
                         if (record == null) {
                             editing = true
                         } else {
-                            update(draft)
-                            vm.record(record)
+                            onDraftChange(draft)
+                            onRecord(record)
                         }
                     },
-                    enabled = !vm.recording,
+                    enabled = !recording,
                     modifier = Modifier.weight(1f).heightIn(min = 56.dp)
                 ) {
                     Text(
@@ -412,7 +428,7 @@ private fun RecordDock(
             date,
             draft,
             onDone = {
-                update(it)
+                onDraftChange(it)
                 editing = false
             },
             onDismiss = { editing = false }
@@ -433,7 +449,7 @@ private fun ValuesSheet(
     var d by rememberSaveable { mutableStateOf(start) }
     var error by remember { mutableStateOf<Pair<SetField, String>?>(null) }
     fun err(f: SetField) = error?.takeIf { it.first == f }?.second
-    val resources = LocalContext.current.resources
+    val resources = LocalResources.current
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -470,27 +486,29 @@ private fun ValuesSheet(
     }
 }
 
-@Composable private fun RepsStepper(draft: Draft, update: (Draft) -> Unit) {
+@Composable private fun RepsStepper(draft: Draft, onDraftChange: (Draft) -> Unit) {
     val reps = draft.reps.trim().toIntOrNull()
     val label = stringResource(R.string.reps_label)
-    OutlinedIconButtonText(
-        "−",
-        stringResource(R.string.decrease_value, label, "1"),
-        reps != null && reps > 1
-    ) { update(draft.copy(reps = (reps!! - 1).toString())) }
-    Text(
-        reps?.toString() ?: "—",
-        style = MaterialTheme.typography.titleLarge,
-        modifier = Modifier.padding(horizontal = 12.dp).semantics {
-            contentDescription = "$label ${reps ?: ""}"
-        }
-    )
-    Text(stringResource(R.string.unit_reps), modifier = Modifier.padding(end = 12.dp))
-    OutlinedIconButtonText(
-        "+",
-        stringResource(R.string.increase_value, label, "1"),
-        reps == null || reps < 10000
-    ) { update(draft.copy(reps = ((reps ?: 0) + 1).toString())) }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        OutlinedIconButtonText(
+            "−",
+            stringResource(R.string.decrease_value, label, "1"),
+            enabled = reps != null && reps > 1
+        ) { onDraftChange(draft.copy(reps = (reps!! - 1).toString())) }
+        Text(
+            reps?.toString() ?: "—",
+            style = MaterialTheme.typography.titleLarge,
+            modifier = Modifier.padding(horizontal = 12.dp).semantics {
+                contentDescription = "$label ${reps ?: ""}"
+            }
+        )
+        Text(stringResource(R.string.unit_reps), modifier = Modifier.padding(end = 12.dp))
+        OutlinedIconButtonText(
+            "+",
+            stringResource(R.string.increase_value, label, "1"),
+            enabled = reps == null || reps < 10000
+        ) { onDraftChange(draft.copy(reps = ((reps ?: 0) + 1).toString())) }
+    }
 }
 
 @Composable private fun OutlinedIconButtonText(

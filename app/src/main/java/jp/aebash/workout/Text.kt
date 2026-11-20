@@ -6,7 +6,7 @@ import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import java.util.Locale
 import kotlin.contracts.ExperimentalContracts
 import kotlin.contracts.contract
@@ -32,9 +32,9 @@ fun Exercise.label() = nameIn(currentLang())
  * Context and a language change is reflected without recreating state. Args may be nested UiText.
  */
 sealed interface UiText {
-    data class Res(@param:StringRes val id: Int, val args: List<Any> = emptyList()) : UiText
+    data class Res(@StringRes val id: Int, val args: List<Any> = emptyList()) : UiText
     data class Plural(
-        @param:PluralsRes val id: Int,
+        @PluralsRes val id: Int,
         val count: Int,
         val args: List<Any> = listOf(count)
     ) : UiText
@@ -57,10 +57,7 @@ fun text(@StringRes id: Int, vararg args: Any): UiText = UiText.Res(id, args.toL
 fun plural(@PluralsRes id: Int, count: Int): UiText = UiText.Plural(id, count)
 
 @Composable @ReadOnlyComposable
-fun UiText.str(): String {
-    LocalConfiguration.current // recompose on configuration (locale) change
-    return resolve(LocalContext.current.resources)
-}
+fun UiText.str(): String = resolve(LocalResources.current)
 
 /** An error whose user-facing message is a localized resource. */
 interface Localized {

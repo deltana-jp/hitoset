@@ -148,11 +148,10 @@ class Records(private val db: WorkoutDb) {
             need(old != null, R.string.err_record_not_found)
             // An update keeps the row, and so its place among the sets of its day, even on another date.
             db.sets().update(record)
-        }
-        // A repeated submission of the same draft is idempotent.
-        else if (old == null) {
+        } else if (old == null) {
             db.sets().insert(record)
         } else {
+            // A repeated submission of the same draft is idempotent.
             need(old == record, R.string.err_already_saved)
         }
     }

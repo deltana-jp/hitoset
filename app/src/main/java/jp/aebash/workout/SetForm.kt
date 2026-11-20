@@ -55,14 +55,14 @@ fun SetForm.toRecord(id: String, ex: Exercise): SetRecord {
 
         Kind.CARDIO -> {
             val min = SetField.MINUTES.check {
-                minutes.toLongOrNull().also {
-                    need(it != null && it in 0..1440, R.string.err_minutes)
-                }!!
+                val m = minutes.toLongOrNull()
+                need(m != null && m in 0..1440, R.string.err_minutes)
+                m
             }
             val sec = SetField.CARDIO_SECONDS.check {
-                cardioSeconds.toLongOrNull().also {
-                    need(it != null && it in 0..59, R.string.err_seconds_part)
-                }!!
+                val s = cardioSeconds.toLongOrNull()
+                need(s != null && s in 0..59, R.string.err_seconds_part)
+                s
             }
             SetField.MINUTES.check {
                 (min * 60 + sec).also { need(it in 1..86400, R.string.err_time) }.toInt()

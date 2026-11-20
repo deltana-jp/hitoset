@@ -51,7 +51,7 @@ class ProgressTest {
         )
         assertEquals(listOf(ymd("2026-11-01"), ymd("2026-11-03")), p.points.map { it.date })
         assertEquals(ymd("2026-11-03"), p.best?.date)
-        assertEquals(text(R.string.weight_kg, "45"), p.metric.text(p.best!!.value!!))
+        assertEquals(text(R.string.weight_kg, "45"), p.metric.text(p.best!!.value))
     }
 
     @Test fun metricFollowsWhatWasRecorded() {

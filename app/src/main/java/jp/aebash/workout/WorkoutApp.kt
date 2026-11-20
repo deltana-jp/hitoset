@@ -42,7 +42,7 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -144,7 +144,7 @@ fun WorkoutApp(
     BackHandler(progressOf != null) { progressId = null }
 
     val snack = remember { SnackbarHostState() }
-    val resources = LocalContext.current.resources
+    val resources = LocalResources.current
     // Keyed on the undo too, so a second delete with the same notice still offers its own way back.
     LaunchedEffect(vm.notice, vm.undoable) {
         vm.notice?.let {
@@ -161,10 +161,7 @@ fun WorkoutApp(
     }
     // With nothing recorded yet there is nothing to choose from on the record screen, so the picker opens by itself, once.
     LaunchedEffect(vm.ready) {
-        if (vm.ready && vm.rows.isEmpty() && !vm.pickerOffered) {
-            vm.pickerOffered = true
-            pickerDate = today
-        }
+        if (vm.ready && vm.rows.isEmpty() && vm.offerPicker()) pickerDate = today
     }
     val export = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("application/json")
@@ -172,10 +169,7 @@ fun WorkoutApp(
     val restore = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) {
         it?.let(vm::previewImport)
     }
-    // A day without records opens ready for input; one with records opens for reading like any other.
-    val pickDay = rememberDatePicker(today) { picked ->
-        openDay = OpenDay(picked, editing = vm.rows.none { it.date == picked })
-    }
+    var pickingDay by rememberSaveable { mutableStateOf(false) }
 
     val screens = rememberSaveableStateHolder()
     val topBarScroll = TopAppBarDefaults.pinnedScrollBehavior()
@@ -238,9 +232,8 @@ fun WorkoutApp(
                                 BarAction(
                                     R.drawable.ic_calendar,
                                     R.string.pick_date,
-                                    vm.ready,
-                                    pickDay
-                                )
+                                    enabled = vm.ready
+                                ) { pickingDay = true }
                         }
                     }
                 )
@@ -306,7 +299,7 @@ fun WorkoutApp(
                         is Screen.Progress -> ProgressContent(screen.exercise, vm.rows, body)
 
                         Screen.Settings -> SettingsScreen(
-                            vm.ready && !vm.isBackupRunning,
+                            enabled = vm.ready && !vm.isBackupRunning,
                             onExport = { export.launch("hitoset-$today.json") },
                             onRestore = {
                                 restore.launch(
@@ -344,6 +337,17 @@ fun WorkoutApp(
                 }
             }
         }
+        if (pickingDay) {
+            // A day without records opens ready for input; one with records opens for reading like any other.
+            DayPickerDialog(
+                today,
+                onPick = { picked ->
+                    pickingDay = false
+                    openDay = OpenDay(picked, editing = vm.rows.none { it.date == picked })
+                },
+                onDismiss = { pickingDay = false }
+            )
+        }
         pickerDate?.let { date ->
             ExercisePicker(
                 vm.exercises,
@@ -351,8 +355,8 @@ fun WorkoutApp(
                     vm.select(date, it)
                     pickerDate = null
                 },
-                close = { pickerDate = null },
-                onAdd = { exerciseDraft = ExerciseDraft("custom-" + UUID.randomUUID(), it) },
+                onClose = { pickerDate = null },
+                onAdd = { exerciseDraft = ExerciseDraft("custom-${UUID.randomUUID()}", it) },
                 onEdit = { exerciseDraft = ExerciseDraft(it.id, it.name) }
             )
         }
@@ -377,7 +381,7 @@ fun WorkoutApp(
                     }
                 },
                 onDelete = { vm.deleteExercise(id) { exerciseDraft = null } },
-                close = { exerciseDraft = null }
+                onClose = { exerciseDraft = null }
             )
         }
         editingSet?.let { id ->
@@ -388,13 +392,18 @@ fun WorkoutApp(
                     ex,
                     s,
                     onClose = { editingSet = null },
-                    onSave = { vm.save(it, true) { editingSet = null } },
+                    onSave = { vm.save(it, editing = true) { editingSet = null } },
                     onDelete = { vm.delete(s) { editingSet = null } }
                 )
             }
         }
         vm.pendingImport?.let { data ->
-            RestoreDialog(data, !vm.isBackupRunning, vm::restore, vm::cancelImport)
+            RestoreDialog(
+                data,
+                enabled = !vm.isBackupRunning,
+                onConfirm = vm::restore,
+                onDismiss = vm::cancelImport
+            )
         }
         vm.error?.let { message -> ErrorDialog(message, vm::clearError) }
     }

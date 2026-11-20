@@ -20,6 +20,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
@@ -28,35 +29,48 @@ import androidx.compose.ui.unit.dp
 
 // Backup and app info, a page apart from the day-to-day recording screens. Each action is a row of a list, with what
 // it does below its name; the full-width rows bring their own side margins.
-@Composable fun SettingsScreen(enabled: Boolean, onExport: () -> Unit, onRestore: () -> Unit) {
+@Composable fun SettingsScreen(
+    enabled: Boolean,
+    onExport: () -> Unit,
+    onRestore: () -> Unit,
+    modifier: Modifier = Modifier
+) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     val version =
         remember {
             context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty()
         }
     var licenses by rememberSaveable { mutableStateOf(false) }
-    Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 8.dp)) {
+    Column(modifier.verticalScroll(rememberScrollState()).padding(bottom = 8.dp)) {
         SectionHeading(stringResource(R.string.backup_title))
         ActionRow(
             stringResource(R.string.export_json),
             stringResource(R.string.backup_format_note),
-            enabled,
-            onExport
+            enabled = enabled,
+            onClick = onExport
         )
         // What a restore replaces is said in the dialog that asks before it does.
-        ActionRow(stringResource(R.string.restore_json), null, enabled, onRestore)
+        ActionRow(
+            stringResource(R.string.restore_json),
+            supporting = null,
+            enabled = enabled,
+            onClick = onRestore
+        )
         HorizontalDivider(Modifier.padding(vertical = 8.dp))
         SectionHeading(stringResource(R.string.about_title))
         ListItem(
             headlineContent = { Text(stringResource(R.string.about_version, version)) },
             supportingContent = { Text(stringResource(R.string.about_privacy)) }
         )
-        ActionRow(stringResource(R.string.about_licenses), null, true) { licenses = true }
+        ActionRow(stringResource(R.string.about_licenses), supporting = null, enabled = true) {
+            licenses = true
+        }
     }
     if (licenses) {
         val text =
             remember {
-                context.resources.openRawResource(R.raw.licenses).bufferedReader().use {
+                resources.openRawResource(R.raw.licenses).bufferedReader().use {
                     it.readText()
                 }
             }

@@ -41,8 +41,6 @@ object Backup {
     const val VERSION = 1
     private const val FORMAT = "hitoset"
 
-    private val json = Json
-
     suspend fun save(resolver: ContentResolver, uri: Uri, data: BackupData) {
         val text = withContext(Dispatchers.Default) { encode(data) }
         withContext(Dispatchers.IO) {
@@ -61,7 +59,7 @@ object Backup {
         }
 
     fun encode(data: BackupData): String =
-        json.encodeToString(BackupFile(FORMAT, VERSION, data.customExercises, data.sets))
+        Json.encodeToString(BackupFile(FORMAT, VERSION, data.customExercises, data.sets))
     fun read(input: InputStream): String {
         val out = ByteArrayOutputStream()
         val buffer = ByteArray(8192)
@@ -77,7 +75,7 @@ object Backup {
     // Missing or unknown fields, wrong types and trailing content are refused; BackupData checks the rest.
     fun decode(text: String): BackupData {
         val file = try {
-            json.decodeFromString<BackupFile>(text)
+            Json.decodeFromString<BackupFile>(text)
         } catch (_: SerializationException) {
             fail(R.string.err_backup_format)
         }

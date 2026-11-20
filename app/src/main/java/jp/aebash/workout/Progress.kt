@@ -44,7 +44,7 @@ import java.time.LocalDate
 import kotlin.math.abs
 
 // What one day of an exercise is measured by. Warm-up sets never count toward it.
-enum class Metric(@param:StringRes val label: Int) {
+enum class Metric(@StringRes val label: Int) {
     MAX_WEIGHT(R.string.metric_max_weight),
     MAX_REPS(R.string.metric_max_reps),
     LONGEST_DURATION(R.string.metric_longest_duration),
@@ -53,16 +53,17 @@ enum class Metric(@param:StringRes val label: Int) {
 fun Metric.text(value: Long): UiText = when (this) {
     Metric.MAX_WEIGHT -> text(R.string.weight_kg, kgText(value))
     Metric.MAX_REPS -> text(R.string.reps_count, value.toInt())
-    else -> durationText(value)
+    Metric.LONGEST_DURATION, Metric.TOTAL_DURATION -> durationText(value)
 }
 
 // value is null on a day with nothing to measure, e.g. only warm-ups or no weight entered.
 data class DayStat(val date: LocalDate, val sets: List<SetRecord>, val value: Long?)
+data class DayPoint(val date: LocalDate, val value: Long)
 class Progress(val metric: Metric, val days: List<DayStat>) {
-    val points = days.filter { it.value != null }
+    val points = days.mapNotNull { d -> d.value?.let { DayPoint(d.date, it) } }
 
     // The first day the best value was reached.
-    val best = points.maxByOrNull { it.value!! }
+    val best = points.maxByOrNull { it.value }
 }
 
 // days are oldest first.
@@ -78,7 +79,7 @@ fun progress(rows: List<SetRecord>, ex: Exercise, side: Side? = null): Progress 
     return Progress(
         metric,
         sets.groupBy { it.date }.toSortedMap().map { (date, list) ->
-            val work = list.filter { !it.warmup }
+            val work = list.filterNot { it.warmup }
             DayStat(
                 date,
                 list,
@@ -132,7 +133,7 @@ fun ProgressContent(ex: Exercise, rows: List<SetRecord>, modifier: Modifier = Mo
                     modifier = Modifier.semantics { heading() }
                 )
                 Text(
-                    p.metric.text(best.value!!).str(),
+                    p.metric.text(best.value).str(),
                     style = MaterialTheme.typography.headlineMedium,
                     fontWeight = FontWeight.Bold
                 )
@@ -194,17 +195,19 @@ fun ProgressContent(ex: Exercise, rows: List<SetRecord>, modifier: Modifier = Mo
     }
 }
 
-@Composable fun ProgressButton(ex: Exercise, onProgress: (String) -> Unit) {
+@Composable
+fun ProgressButton(ex: Exercise, onProgress: (String) -> Unit, modifier: Modifier = Modifier) {
     val description = stringResource(R.string.view_exercise_progress, ex.label())
     TextButton(
         onClick = { onProgress(ex.id) },
-        modifier = Modifier.semantics { contentDescription = description }
+        modifier = modifier.semantics { contentDescription = description }
     ) { Text(stringResource(R.string.progress)) }
 }
 
 // One series, so no legend: the heading names it. Tap picks a day; the list below is the table view.
-@Composable fun ProgressChart(metric: Metric, points: List<DayStat>) {
-    val values = points.map { it.value!! }
+@Composable
+fun ProgressChart(metric: Metric, points: List<DayPoint>, modifier: Modifier = Modifier) {
+    val values = points.map { it.value }
     val epochDays = points.map { it.date.toEpochDay() }
     val low = values.min()
     val high = values.max()
@@ -227,7 +230,7 @@ fun ProgressContent(ex: Exercise, rows: List<SetRecord>, modifier: Modifier = Mo
         metric.text(values.last()).str(),
         metric.text(high).str()
     )
-    Column(Modifier.fillMaxWidth().semantics { contentDescription = description }) {
+    Column(modifier.fillMaxWidth().semantics { contentDescription = description }) {
         Text(
             stringResource(R.string.chart_title, label),
             style = MaterialTheme.typography.labelLarge,

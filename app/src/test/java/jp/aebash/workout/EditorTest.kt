@@ -2,6 +2,10 @@ package jp.aebash.workout
 
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
@@ -202,8 +206,18 @@ class EditorTest {
         val restoration = StateRestorationTester(compose)
         restoration.setContent {
             HitoTheme {
-                val open = rememberDatePicker(ymd("2026-10-06")) { picked = it }
-                TextButton(onClick = open) { Text("日付を選ぶ") }
+                var open by rememberSaveable { mutableStateOf(false) }
+                TextButton(onClick = { open = true }) { Text("日付を選ぶ") }
+                if (open) {
+                    DayPickerDialog(
+                        ymd("2026-10-06"),
+                        onPick = {
+                            open = false
+                            picked = it
+                        },
+                        onDismiss = { open = false }
+                    )
+                }
             }
         }
         compose.onNodeWithText("日付を選ぶ").performClick()
