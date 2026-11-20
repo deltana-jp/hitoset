@@ -33,7 +33,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 
 // onAdd receives the current search text as a starting name. Only the user's own exercises can be edited.
-@Composable fun ExercisePicker(catalog: Map<String, Exercise>, onPick: (String) -> Unit, close: () -> Unit,
+@Composable fun ExercisePicker(exercises: List<Exercise>, onPick: (String) -> Unit, close: () -> Unit,
     onAdd: (String) -> Unit, onEdit: (Exercise) -> Unit) {
     var search by rememberSaveable { mutableStateOf("") }
 
@@ -46,7 +46,7 @@ import androidx.compose.ui.unit.dp
                 Text(stringResource(R.string.picker_new_exercise))
             }
             LazyColumn(Modifier.heightIn(max = 420.dp)) {
-                items(catalog.values.filter { it.matches(search) }, key = { it.id }) { e ->
+                items(exercises.filter { it.matches(search) }, key = { it.id }) { e ->
                     ExerciseRow(e, onPick, onEdit)
                 }
             }

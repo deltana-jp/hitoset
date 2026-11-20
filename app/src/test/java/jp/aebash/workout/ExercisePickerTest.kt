@@ -28,7 +28,7 @@ class ExercisePickerTest {
     }
     @Test fun searchFiltersList() {
         var picked: String? = null
-        compose.setContent { HitoTheme { ExercisePicker(builtIns, { picked = it }, {}, {}, {}) } }
+        compose.setContent { HitoTheme { ExercisePicker(Exercises.builtIn, { picked = it }, {}, {}, {}) } }
         compose.onNodeWithText("種目名で検索").performTextInput("ベンチ")
         compose.onNodeWithText("プランク").assertDoesNotExist()
         compose.onNodeWithText("ベンチプレス").performClick()
