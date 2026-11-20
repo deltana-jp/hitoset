@@ -65,7 +65,6 @@ import androidx.compose.ui.unit.dp
     onSave: (Exercise) -> Unit, onDelete: () -> Unit, close: () -> Unit) {
     var name by rememberSaveable(id) { mutableStateOf(existing?.name ?: initialName) }
     var kind by rememberSaveable(id) { mutableStateOf(existing?.kind ?: Kind.WEIGHT) }
-    var group by rememberSaveable(id) { mutableStateOf(existing?.group ?: ExerciseGroup.CHEST_SHOULDERS) }
     var unilateral by rememberSaveable(id) { mutableStateOf(existing?.unilateral ?: false) }
     var error by rememberSaveable(id) { mutableStateOf<String?>(null) }
     val nameFocus = remember { FocusRequester() }
@@ -83,8 +82,6 @@ import androidx.compose.ui.unit.dp
                 Text(stringResource(if (existing == null) R.string.exercise_unilateral_new else R.string.exercise_unilateral_fixed), Modifier.weight(1f))
                 Switch(unilateral, onCheckedChange = null, enabled = existing == null)
             }
-            Text(stringResource(R.string.exercise_group), style = MaterialTheme.typography.labelLarge)
-            ChipRow(ExerciseGroup.entries.map { it to it.text() }, group, true) { group = it }
             if (existing != null) {
                 TextButton(onClick = onDelete, enabled = !used) { Text(stringResource(R.string.exercise_delete)) }
                 if (used) Text(stringResource(R.string.exercise_delete_blocked), style = MaterialTheme.typography.bodySmall)
@@ -92,7 +89,7 @@ import androidx.compose.ui.unit.dp
         }
     }, confirmButton = { TextButton(onClick = {
         try {
-            val e = Rules.customExercise(Exercise(id, name.trim(), kind, group, unilateral = unilateral && kind.allowsUnilateral))
+            val e = Rules.customExercise(Exercise(id, name.trim(), kind, unilateral = unilateral && kind.allowsUnilateral))
             need(!catalog.values.nameTaken(e.name, id), R.string.err_exercise_name_taken)
             error = null; onSave(e)
         } catch (e: RuntimeException) { error = e.inputText().resolve(resources) }

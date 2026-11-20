@@ -17,9 +17,9 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 private fun id(n: Int) = "00000000-0000-0000-0000-%012d".format(n)
-private fun custom(n: Int, name: String, kind: Kind, group: ExerciseGroup) = Exercise("custom-" + id(n), name, kind, group)
+private fun custom(n: Int, name: String, kind: Kind) = Exercise("custom-" + id(n), name, kind)
 private fun Exercise.named(name: String) = copy(name = name)
-private val pullUp = custom(900, "懸垂", Kind.BODYWEIGHT, ExerciseGroup.BACK)
+private val pullUp = custom(900, "懸垂", Kind.BODYWEIGHT)
 private fun set(n: Int, date: LocalDate, exerciseId: String = "bench-press", grams: Long? = 40000, reps: Int? = 8,
     seconds: Int? = null, warmup: Boolean = false) =
     SetRecord(id(n), date, exerciseId, grams, reps, seconds, null, warmup)
@@ -53,11 +53,11 @@ class CustomExerciseTest {
         records.saveExercise(pullUp)
         val row = set(1, ymd("2026-11-01"), pullUp.id, grams = null)
         records.save(row, false)
-        records.saveExercise(pullUp.named("チンニング").copy(group = ExerciseGroup.ARMS))
+        records.saveExercise(pullUp.named("チンニング"))
         assertEquals("チンニング", records.allExercises().last().name)
         assertEquals(listOf(row), records.all())
         assertThrows(Exception::class.java) { runBlocking { records.saveExercise(pullUp.copy(kind = Kind.TIME)) } }
-        val other = custom(901, "チンニング", Kind.WEIGHT, ExerciseGroup.BACK)
+        val other = custom(901, "チンニング", Kind.WEIGHT)
         assertThrows(Exception::class.java) { runBlocking { records.saveExercise(other) } }
         assertEquals(Exercises.builtIn.size + 1, records.allExercises().size)
     }
@@ -93,7 +93,7 @@ class CustomExerciseTest {
     @Test fun restoreReplacesAddedExercisesAndKeepsTheBuiltInOnes() = runBlocking<Unit> {
         records.saveExercise(pullUp)
         records.save(set(1, ymd("2026-11-01"), pullUp.id, grams = null), false)
-        val extra = custom(902, "ディップス", Kind.BODYWEIGHT, ExerciseGroup.CHEST_SHOULDERS)
+        val extra = custom(902, "ディップス", Kind.BODYWEIGHT)
         records.restore(BackupData(listOf(set(2, ymd("2026-11-02"), extra.id, grams = null)), listOf(extra)))
         assertEquals(Exercises.builtIn + extra, records.allExercises())
         assertEquals(listOf(extra.id), records.all().map { it.exerciseId })
@@ -149,7 +149,6 @@ class CoreFeaturesFlowTest {
         compose.onNodeWithText("種目名で検索").performTextInput("懸垂")
         compose.onNodeWithText("新しい種目を作る").performClick()
         compose.onNodeWithText("自重×回数").performClick()
-        compose.onNodeWithText("背中").performClick()
         compose.onNodeWithText("種目を保存").performClick()
         // Saving goes straight on to recording the new exercise.
         shown("記録する")

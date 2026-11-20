@@ -7,8 +7,8 @@ import org.junit.Test
 class BackupTest {
     private val day = ymd("2026-10-06")
     private fun id(n: Int) = "00000000-0000-0000-0000-${n.toString().padStart(12, '0')}"
-    private val pullUp = Exercise("custom-" + id(900), "懸垂", Kind.BODYWEIGHT, ExerciseGroup.BACK)
-    private val pullUpJson = """{"id":"${pullUp.id}","name":"懸垂","kind":"BODYWEIGHT","group":"BACK"}"""
+    private val pullUp = Exercise("custom-" + id(900), "懸垂", Kind.BODYWEIGHT)
+    private val pullUpJson = """{"id":"${pullUp.id}","name":"懸垂","kind":"BODYWEIGHT"}"""
     private fun rejects(text: String) { assertThrows(Exception::class.java) { Backup.decode(text) } }
 
     private val fixture = """
@@ -61,7 +61,6 @@ class BackupTest {
             fixture.replace("\"weightGrams\":22500", "\"weightGrams\":22500.5"),
             fixture.replace("\"exerciseId\":\"treadmill\"", "\"exerciseId\":42"),
             """{"format":"hitoset","version":1,"exercises":[${pullUpJson.replace("BODYWEIGHT", "x")}],"sets":[]}""",
-            """{"format":"hitoset","version":1,"exercises":[${pullUpJson.replace("BACK", "Back")}],"sets":[]}""",
             """{"format":"hitoset","version":1,"exercises":[${pullUpJson.replace("\"懸垂\"", "1")}],"sets":[]}"""
         ).forEach(::rejects)
     }

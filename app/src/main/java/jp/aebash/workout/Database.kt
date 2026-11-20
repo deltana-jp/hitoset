@@ -57,8 +57,8 @@ abstract class WorkoutDb : RoomDatabase() {
                 })
                 .build()
         private fun seed(db: SupportSQLiteDatabase) = Exercises.builtIn.forEach { e ->
-            db.execSQL("INSERT INTO exercises (id, name, kind, `group`, en, unilateral) VALUES (?, ?, ?, ?, ?, ?)",
-                arrayOf<Any?>(e.id, e.name, e.kind.name, e.group.name, e.en, if (e.unilateral) 1 else 0))
+            db.execSQL("INSERT INTO exercises (id, name, kind, en, unilateral) VALUES (?, ?, ?, ?, ?)",
+                arrayOf<Any?>(e.id, e.name, e.kind.name, e.en, if (e.unilateral) 1 else 0))
         }
     }
 }

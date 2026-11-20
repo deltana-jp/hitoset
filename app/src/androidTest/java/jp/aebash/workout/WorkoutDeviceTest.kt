@@ -64,7 +64,7 @@ class WorkoutDeviceTest {
     }
 
     @Test fun repeatAddEditAndDeleteWhileSaveNoticeIsVisible() {
-        val exercise = Exercise("custom-${id()}", "UI test bench", Kind.WEIGHT, ExerciseGroup.CHEST_SHOULDERS)
+        val exercise = Exercise("custom-${id()}", "UI test bench", Kind.WEIGHT)
         launch(exercise = exercise)
         compose.onNodeWithText(label(R.string.add_exercise)).performClick()
         compose.onNodeWithText(label(R.string.picker_search)).performTextInput(exercise.name)

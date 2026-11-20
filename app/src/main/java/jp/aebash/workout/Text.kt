@@ -20,7 +20,6 @@ enum class Lang {
 }
 @Composable @ReadOnlyComposable fun currentLang() = Lang.of(LocalConfiguration.current.locales[0])
 @Composable @ReadOnlyComposable fun Exercise.label() = nameIn(currentLang())
-@Composable @ReadOnlyComposable fun ExerciseGroup.text() = label(currentLang())
 
 /**
  * Text that is resolved against resources at display time, so domain/ViewModel code stays free of

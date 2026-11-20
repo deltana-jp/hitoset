@@ -35,10 +35,10 @@ class ExercisePickerTest {
         compose.runOnIdle { assertEquals("bench-press", picked) }
     }
 
-    // Exactly one kind and one body part is chosen, so each chip reads as a radio button, not a checkbox.
-    @Test fun kindAndGroupChipsReadAsRadioButtons() {
+    // Exactly one kind is chosen, so each chip reads as a radio button, not a checkbox.
+    @Test fun kindChipsReadAsRadioButtons() {
         compose.setContent { HitoTheme { ExerciseEditor(builtIns, "custom-test", null, "新種目", false, {}, {}, {}) } }
-        listOf("重量×回数", "胸・肩").forEach {
+        listOf("重量×回数", "自重×回数").forEach {
             compose.onNodeWithText(it).assert(SemanticsMatcher.expectValue(androidx.compose.ui.semantics.SemanticsProperties.Role, androidx.compose.ui.semantics.Role.RadioButton))
         }
     }

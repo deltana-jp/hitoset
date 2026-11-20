@@ -99,7 +99,6 @@
     <string name="kind_bodyweight">Bodyweight × reps</string>
     <string name="kind_time">Time (hold)</string>
     <string name="kind_cardio">Time (cardio)</string>
-    <string name="exercise_group">Body part</string>
     <string name="exercise_delete">Delete this exercise</string>
     <string name="exercise_delete_blocked">An exercise with logged sets can’t be deleted.</string>
     <string name="exercise_save">Save exercise</string>

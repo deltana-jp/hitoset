@@ -97,7 +97,6 @@
     <string name="kind_bodyweight">自重×回数</string>
     <string name="kind_time">時間（キープ）</string>
     <string name="kind_cardio">時間（有酸素）</string>
-    <string name="exercise_group">部位</string>
     <string name="exercise_delete">この種目を削除</string>
     <string name="exercise_delete_blocked">記録がある種目は削除できません。</string>
     <string name="exercise_save">種目を保存</string>
