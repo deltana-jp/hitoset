@@ -91,20 +91,30 @@ lint: `app/build/reports/lint-results-debug.html`
 
 ## 構成
 
-- `Model.kt`: 種目（日英名）とセットのエンティティ、表示用の書式。種目はすべてRoomに保存し、追加した種目のIDは `custom-<UUID>`。
+- `Model.kt`: 種目（日英名）とセットのエンティティ。種目はすべてRoomに保存し、追加した種目のIDは `custom-<UUID>`。
+- `SetText.kt`: 重さ・時間・セットの表示用の書式。
 - `Exercises.kt`: 内蔵種目の一覧。
 - `Rules.kt`: 入力とデータの検証。
-- `Rows.kt`: セットの並びから引く集計（前回のセット、最近の種目、その日の種目など）。
-- `Text.kt`: 表示時に解決する文字列（`UiText`）と、文字列リソースを持つ検証エラー。
-- `Progress.kt`: 種目別の推移の集計、推定1RM、推移画面とグラフ。
-- `Database.kt`: Room DAO/DB、内蔵種目の投入、保存・復元トランザクション。
+- `SetForm.kt`: セット編集の入力値と、セットへの読み取り。
+- `Draft.kt`: 記録ドックの入力中の値（`Draft`）。
+- `SetQueries.kt`: セットの並びから引く集計（前回のセット、最近の種目、その日の種目など）。
+- `Progress.kt`: 種目別の推移の集計と推定1RM。
+- `UiText.kt`: 表示時に解決する文字列（`UiText`）。
+- `Errors.kt`: 文字列リソースを持つ検証エラー（`need`、`fail`）。
+- `Lang.kt`: 表示言語と種目名の選択。
+- `Database.kt`: Room DAO/DBと内蔵種目の投入。
+- `Records.kt`: 保存・削除・復元のトランザクション。
 - `Backup.kt`: kotlinx.serializationによるJSONの読み書き、ファイル入出力、サイズ上限、ファイル全体の検証。
 - `WorkoutViewModel.kt`: 記録と種目の状態、通知とエラー、バックアップ処理。
 - `WorkoutApp.kt`: タブと画面遷移（`Screen`）、各ダイアログの組み立て。
-- `RecordScreen.kt`: 記録画面（種目の選択、その日のセット、記録ドックと値のシート）。
-- `History.kt`: 履歴タブ（日付一覧・種目一覧）と1日分の記録。
-- `SetForm.kt`: 入力中の値（`Draft`）とセットへの読み取り。
-- `SetEditor.kt`: 記録済みセットの編集ダイアログと、共通の入力部品。
+- `AppDialogs.kt`: 復元の確認とエラーのダイアログ。
+- `RecordScreen.kt`: 記録画面（種目の選択、その日のセット）。
+- `RecordDock.kt`: 記録ドックと値のシート。
+- `HistoryScreen.kt` / `DayScreen.kt`: 履歴タブ（日付一覧・種目一覧）と1日分の記録。
+- `ProgressScreen.kt`: 推移画面とグラフ。
+- `SetEditor.kt`: 記録済みセットの編集ダイアログ。
+- `SetFields.kt`: セットの値の入力欄と左右の選択。
+- `Components.kt`: 画面をまたいで使う部品（セットの行、推移ボタンなど）。
 - `ExercisePicker.kt` / `SettingsScreen.kt` / `DatePicker.kt`: 種目の選択と作成、設定、日付の選択。
 - `app/src/test`: JVM/Robolectric・Composeテスト。
 

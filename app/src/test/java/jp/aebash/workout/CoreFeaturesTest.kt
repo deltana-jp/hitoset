@@ -165,7 +165,7 @@ class ProgressScreenTest {
         val p = progress(rows, squat)
         assertEquals(Metric.MAX_REPS, p.metric)
         assertEquals(listOf(20L, 25L, 12L), p.points.map { it.value })
-        compose.setContent { HitoTheme { ProgressContent(squat, rows) } }
+        compose.setContent { HitoTheme { ProgressScreen(squat, rows) } }
         compose.onNodeWithText("自己ベスト（最大回数）").assertExists()
         compose.onAllNodes(hasText("推定1RM", substring = true)).assertCountEquals(0)
     }
@@ -176,7 +176,7 @@ class ProgressScreenTest {
                 set(1, ymd("2026-11-03"), grams = 45000, reps = 6),
                 set(2, ymd("2026-11-01"), grams = 40000, reps = 8)
             )
-        compose.setContent { HitoTheme { ProgressContent(bench, rows) } }
+        compose.setContent { HitoTheme { ProgressScreen(bench, rows) } }
         compose.onNodeWithText("自己ベスト（最大重量）").assertExists()
         compose.onAllNodesWithText("45 kg").onFirst().assertExists()
         compose.onNodeWithText("推定1RM 約 54 kg（${ja("2026-11-03")} の 45 kg × 6 回から）").assertExists()
@@ -192,7 +192,7 @@ class ProgressScreenTest {
 
     @Test fun oneDayExplainsTheMissingChart() {
         compose.setContent {
-            HitoTheme { ProgressContent(bench, listOf(set(1, ymd("2026-11-01")))) }
+            HitoTheme { ProgressScreen(bench, listOf(set(1, ymd("2026-11-01")))) }
         }
         compose.onNodeWithText("2日分の記録がたまると、ここに推移のグラフが出ます。").assertExists()
         compose.onNodeWithTag("chart").assertDoesNotExist()

@@ -4,18 +4,13 @@ import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Card
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
@@ -27,7 +22,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
@@ -43,7 +37,7 @@ private enum class HistoryMode(@StringRes val label: Int) {
 
 // The history tab: the recorded days, or the recorded exercises. Each list keeps its scroll position while the other
 // is shown.
-@Composable fun HistoryContent(
+@Composable fun HistoryScreen(
     rows: List<SetRecord>,
     catalog: Map<String, Exercise>,
     onOpenDay: (LocalDate) -> Unit,
@@ -70,50 +64,6 @@ private enum class HistoryMode(@StringRes val label: Int) {
 
             HistoryMode.BY_EXERCISE ->
                 ExerciseList(rows, catalog, onOpenExercise, Modifier.weight(1f), exerciseListState)
-        }
-    }
-}
-
-// The sets of one day, grouped by exercise, for reading. Changes go through the record screen for that day.
-@Composable fun DayContent(
-    rows: List<SetRecord>,
-    catalog: Map<String, Exercise>,
-    date: LocalDate,
-    onProgress: (String) -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val day = remember(rows, date, catalog) { dayExercises(rows, date, catalog) }
-    LazyColumn(
-        modifier.testTag("records"),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-        contentPadding = PaddingValues(vertical = 8.dp)
-    ) {
-        if (day.isEmpty()) emptyItem(R.string.empty_day)
-        items(day, key = { it.exercise.id }) { ExerciseCard(it, onProgress) }
-    }
-}
-
-@Composable private fun ExerciseCard(item: DayExercise, onProgress: (String) -> Unit) {
-    Card(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(start = 16.dp, end = 8.dp, top = 4.dp, bottom = 12.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    item.exercise.label(),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.weight(1f)
-                )
-                ProgressButton(item.exercise, onProgress)
-            }
-            Spacer(Modifier.height(4.dp))
-            val numbers = sideNumbers(item.sets)
-            item.sets.forEachIndexed { i, s ->
-                HorizontalDivider(
-                    Modifier.padding(end = 8.dp),
-                    color = MaterialTheme.colorScheme.outlineVariant
-                )
-                SetRow(item.exercise, s, numbers[i], null)
-            }
         }
     }
 }
@@ -199,12 +149,4 @@ private enum class HistoryMode(@StringRes val label: Int) {
             )
         }
     }
-}
-
-private fun LazyListScope.emptyItem(@StringRes text: Int) = item {
-    Text(
-        stringResource(text),
-        modifier = Modifier.padding(vertical = 16.dp),
-        color = MaterialTheme.colorScheme.onSurfaceVariant
-    )
 }

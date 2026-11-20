@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -28,7 +27,6 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -44,7 +42,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -296,7 +293,7 @@ fun WorkoutApp(
                 }
                 screens.SaveableStateProvider(screen.key) {
                     when (screen) {
-                        is Screen.Progress -> ProgressContent(screen.exercise, vm.rows, body)
+                        is Screen.Progress -> ProgressScreen(screen.exercise, vm.rows, body)
 
                         Screen.Settings -> SettingsScreen(
                             enabled = vm.ready && !vm.isBackupRunning,
@@ -317,7 +314,7 @@ fun WorkoutApp(
                         is Screen.Day -> if (screen.day.editing) {
                             Record(screen.day.date)
                         } else {
-                            DayContent(
+                            DayScreen(
                                 vm.rows,
                                 vm.catalog,
                                 screen.day.date,
@@ -326,7 +323,7 @@ fun WorkoutApp(
                             )
                         }
 
-                        Screen.History -> HistoryContent(
+                        Screen.History -> HistoryScreen(
                             vm.rows,
                             vm.catalog,
                             onOpenDay = { openDay = OpenDay(it, editing = false) },
@@ -422,47 +419,4 @@ fun WorkoutApp(
     IconButton(onClick = onClick, enabled = enabled) {
         Icon(painterResource(icon), contentDescription = stringResource(label))
     }
-}
-
-@Composable private fun RestoreDialog(
-    data: BackupData,
-    enabled: Boolean,
-    onConfirm: () -> Unit,
-    onDismiss: () -> Unit
-) {
-    val sets = data.sets.size
-    val exercises = data.customExercises.size
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(pluralStringResource(R.plurals.restore_title, sets, sets)) },
-        text = {
-            val includes = if (exercises == 0) {
-                ""
-            } else {
-                pluralStringResource(R.plurals.restore_includes_exercises, exercises, exercises)
-            }
-            Text(includes + stringResource(R.string.restore_body))
-        },
-        confirmButton = {
-            TextButton(onClick = onConfirm, enabled = enabled) {
-                Text(stringResource(R.string.restore_confirm))
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss, enabled = enabled) {
-                Text(stringResource(R.string.cancel))
-            }
-        }
-    )
-}
-
-@Composable private fun ErrorDialog(message: UiText, onDismiss: () -> Unit) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.error_title)) },
-        text = { Text(message.str()) },
-        confirmButton = {
-            TextButton(onClick = onDismiss) { Text(stringResource(R.string.close)) }
-        }
-    )
 }
