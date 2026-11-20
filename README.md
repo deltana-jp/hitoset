@@ -65,8 +65,8 @@ JDK 17以上、Android SDK platform 37 / build-tools 37.0.0を用意する。
 
 CIはないので、mainに入れる前に手元でこのコマンドを通す。`assembleUiTestAndroidTest` は、端末で動かすUIテストがコンパイルできるかを確かめる。`ktlintCheck` はコードの書式を [Android Kotlin style guide](https://developer.android.com/kotlin/style-guide) に沿って確かめる（ktlint の `android_studio` スタイル、1行100文字まで）。違反は `./gradlew ktlintFormat` で直せる。自動で直せないものは手で直す。
 
-- AGP 8.13.2 / Gradle 8.13 / Kotlin・Compose compiler plugin 2.2.21
-- Compose BOM 2025.10.01 / Activity 1.11.0 / Lifecycle 2.9.4 / Room 2.8.3 / kotlinx.serialization 1.9.0
+- AGP 9.5.1 / Gradle 9.9.1 / Kotlin・Compose compiler plugin 2.4.21 / KSP 2.3.14 / ktlint 1.8.0
+- Compose BOM 2026.09.00 / Activity 1.13.0 / Lifecycle 2.11.0 / Room 2.8.5 / kotlinx.serialization 1.13.0 / kotlinx.coroutines 1.11.0
 - target/compile SDK 37、min SDK 26
 - Room schema v1を `app/schemas` に出力。DBはセットと種目の2テーブル。
 - 初回ビルドとRobolectricテストはGoogle Maven/Maven Central等から依存ライブラリを取得する。
