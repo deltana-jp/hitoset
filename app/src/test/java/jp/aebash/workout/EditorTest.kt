@@ -1,11 +1,32 @@
 package jp.aebash.workout
 
-import java.time.LocalDate
-
-import androidx.compose.ui.test.*
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createComposeRule
-import org.junit.*
-import org.junit.Assert.*
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.text.AnnotatedString
+import java.time.LocalDate
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
@@ -17,11 +38,21 @@ class EditorTest {
     private val sid = "00000000-0000-0000-0000-000000000001"
     private fun old(exerciseId: String): SetRecord {
         val ex = builtIn(exerciseId)
-        return SetRecord(sid, ymd("2026-10-06"), exerciseId, if (ex.kind == Kind.WEIGHT) 20000 else null,
-            if (ex.kind.timed) null else 10, if (ex.kind.timed) 600 else null, if (ex.unilateral) Side.LEFT else null, false)
+        return SetRecord(
+            sid,
+            ymd("2026-10-06"),
+            exerciseId,
+            if (ex.kind == Kind.WEIGHT) 20000 else null,
+            if (ex.kind.timed) null else 10,
+            if (ex.kind.timed) 600 else null,
+            if (ex.unilateral) Side.LEFT else null,
+            false
+        )
     }
     private fun editor(exerciseId: String, close: () -> Unit = {}, save: (SetRecord) -> Unit) =
-        compose.setContent { HitoTheme { SetEditor(builtIn(exerciseId), old(exerciseId), close, save, {}) } }
+        compose.setContent {
+            HitoTheme { SetEditor(builtIn(exerciseId), old(exerciseId), close, save, {}) }
+        }
 
     @Test fun checkboxesHaveLabelsAndIncrementButtonsIdentifyTheirField() {
         var saved: SetRecord? = null
@@ -30,24 +61,39 @@ class EditorTest {
         compose.onNodeWithText("重量（kg）").assertTextContains("22.5")
         compose.onNodeWithContentDescription("回数を1減らす").performScrollTo().performClick()
         compose.onNodeWithText("回数").assertTextContains("9")
-        compose.onNodeWithText("ウォームアップ").performScrollTo().assertIsOff().performClick().assertIsOn()
+        compose.onNodeWithText(
+            "ウォームアップ"
+        ).performScrollTo().assertIsOff().performClick().assertIsOn()
         compose.onNodeWithText("保存する").performClick()
-        compose.runOnIdle { assertTrue(saved!!.warmup); assertEquals(22500L, saved.weightGrams) }
+        compose.runOnIdle {
+            assertTrue(saved!!.warmup)
+            assertEquals(22500L, saved.weightGrams)
+        }
     }
+
     @Test fun editingKeepsIdentity() {
         var saved: SetRecord? = null
         editor("bench-press") { saved = it }
         compose.onNodeWithText("回数").performTextReplacement("6")
         compose.onNodeWithText("保存する").performClick()
-        compose.runOnIdle { assertEquals(sid, saved?.id); assertEquals(6, saved?.reps) }
+        compose.runOnIdle {
+            assertEquals(sid, saved?.id)
+            assertEquals(6, saved?.reps)
+        }
     }
+
     @Test fun cancelDoesNotSave() {
-        var saved = false; var closed = false
+        var saved = false
+        var closed = false
         editor("bench-press", close = { closed = true }) { saved = true }
         compose.onNodeWithText("回数").performTextReplacement("8")
         compose.onNodeWithText("キャンセル").performClick()
-        compose.runOnIdle { assertFalse(saved); assertTrue(closed) }
+        compose.runOnIdle {
+            assertFalse(saved)
+            assertTrue(closed)
+        }
     }
+
     @Test fun invalidInputStaysOpen() {
         var saved = false
         editor("bench-press") { saved = true }
@@ -56,6 +102,7 @@ class EditorTest {
         compose.onNodeWithText("重量は小数3桁までの数値で入力してください").assertExists()
         compose.runOnIdle { assertFalse(saved) }
     }
+
     @Test fun weightExerciseNeedsItsWeight() {
         var saved: SetRecord? = null
         editor("bench-press") { saved = it }
@@ -64,6 +111,7 @@ class EditorTest {
         compose.onNodeWithText("重量を入力してください").assertExists()
         compose.runOnIdle { assertNull(saved) }
     }
+
     @Test fun cardioValidatesSecondsAndSavesCombinedDuration() {
         var saved: SetRecord? = null
         editor("treadmill") { saved = it }
@@ -77,29 +125,42 @@ class EditorTest {
         compose.onNodeWithText("保存する").performClick()
         compose.runOnIdle { assertEquals(765, saved?.seconds) }
     }
+
     @Test fun timeSetSavesSeconds() {
         var saved: SetRecord? = null
         editor("plank") { saved = it }
         compose.onNodeWithText("時間（秒）").performTextReplacement("45")
         compose.onNodeWithText("保存する").performClick()
-        compose.runOnIdle { assertEquals(45, saved?.seconds); assertNull(saved?.reps); assertNull(saved?.weightGrams) }
+        compose.runOnIdle {
+            assertEquals(45, saved?.seconds)
+            assertNull(saved?.reps)
+            assertNull(saved?.weightGrams)
+        }
     }
+
     @Test fun draftSurvivesSavedStateRestore() {
-        val restoration = androidx.compose.ui.test.junit4.StateRestorationTester(compose)
-        restoration.setContent { HitoTheme { SetEditor(builtIn("bench-press"), old("bench-press"), {}, {}, {}) } }
+        val restoration = StateRestorationTester(compose)
+        restoration.setContent {
+            HitoTheme { SetEditor(builtIn("bench-press"), old("bench-press"), {}, {}, {}) }
+        }
         compose.onNodeWithText("重量（kg）").performTextReplacement("17.5")
         restoration.emulateSavedInstanceStateRestore()
         compose.onNodeWithText("重量（kg）").assertTextContains("17.5")
     }
+
     @Test fun bodyweightExerciseTakesAnOptionalAddedWeight() {
         var saved: SetRecord? = null
         editor("push-up") { saved = it }
         compose.onNodeWithText("保存する").performClick()
-        compose.runOnIdle { assertNull(saved!!.weightGrams); saved = null }
+        compose.runOnIdle {
+            assertNull(saved!!.weightGrams)
+            saved = null
+        }
         compose.onNodeWithContentDescription("加重（kg・任意）を2.5増やす").performScrollTo().performClick()
         compose.onNodeWithText("保存する").performClick()
         compose.runOnIdle { assertEquals(2500L, saved!!.weightGrams) }
     }
+
     @Test fun addedWeightCanBeTypedThroughALeadingZeroAndStepsDownToNone() {
         var saved: SetRecord? = null
         editor("push-up") { saved = it }
@@ -107,16 +168,26 @@ class EditorTest {
         compose.onNodeWithText("加重（kg・任意）").performTextInput(".5")
         compose.onNodeWithText("加重（kg・任意）").assertTextContains("0.5")
         compose.onNodeWithText("保存する").performClick()
-        compose.runOnIdle { assertEquals(500L, saved!!.weightGrams); saved = null }
+        compose.runOnIdle {
+            assertEquals(500L, saved!!.weightGrams)
+            saved = null
+        }
         compose.onNodeWithContentDescription("加重（kg・任意）を2.5減らす").performScrollTo().performClick()
-        compose.onNodeWithText("加重（kg・任意）").assert(SemanticsMatcher.expectValue(androidx.compose.ui.semantics.SemanticsProperties.EditableText, androidx.compose.ui.text.AnnotatedString("")))
+        compose.onNodeWithText("加重（kg・任意）").assert(
+            SemanticsMatcher.expectValue(
+                SemanticsProperties.EditableText,
+                AnnotatedString("")
+            )
+        )
         compose.onNodeWithText("保存する").performClick()
         compose.runOnIdle { assertNull(saved!!.weightGrams) }
     }
+
     @Test fun cardioHasNoWarmUp() {
         editor("treadmill") {}
         compose.onNodeWithText("ウォームアップ").assertDoesNotExist()
     }
+
     @Test fun sideCanBeCorrected() {
         var saved: SetRecord? = null
         editor("one-arm-dumbbell-row") { saved = it }
@@ -128,11 +199,13 @@ class EditorTest {
     // Restoring saved state keeps the picker open with the day picked so far, and OK then hands back that day.
     @Test fun datePickerKeepsItsPickAcrossRestore() {
         var picked: LocalDate? = null
-        val restoration = androidx.compose.ui.test.junit4.StateRestorationTester(compose)
-        restoration.setContent { HitoTheme {
-            val open = rememberDatePicker(ymd("2026-10-06")) { picked = it }
-            androidx.compose.material3.TextButton(onClick = open) { androidx.compose.material3.Text("日付を選ぶ") }
-        } }
+        val restoration = StateRestorationTester(compose)
+        restoration.setContent {
+            HitoTheme {
+                val open = rememberDatePicker(ymd("2026-10-06")) { picked = it }
+                TextButton(onClick = open) { Text("日付を選ぶ") }
+            }
+        }
         compose.onNodeWithText("日付を選ぶ").performClick()
         compose.onNode(hasText("10日", substring = true) and hasClickAction()).performClick()
         restoration.emulateSavedInstanceStateRestore()
@@ -140,5 +213,4 @@ class EditorTest {
         compose.runOnIdle { assertEquals(ymd("2026-10-10"), picked) }
         compose.onNodeWithText("OK").assertDoesNotExist()
     }
-
 }

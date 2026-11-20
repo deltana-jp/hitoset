@@ -15,8 +15,14 @@ val LocalToday = compositionLocalOf<LocalDate> { LocalDate.now() }
 // A date as the display language writes it, the year left out when it is the current one. Separators and brackets
 // follow the locale, so callers should not take the result apart.
 fun dateText(date: LocalDate, today: LocalDate, locale: Locale, weekday: Boolean = false): String {
-    val skeleton = (if (date.year == today.year) "" else "y") + "MMMd" + (if (weekday) "EEE" else "")
-    return DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(locale, skeleton), locale).format(date)
+    val skeleton =
+        (if (date.year == today.year) "" else "y") + "MMMd" + (if (weekday) "EEE" else "")
+    return DateTimeFormatter.ofPattern(
+        DateFormat.getBestDateTimePattern(locale, skeleton),
+        locale
+    ).format(date)
 }
-@Composable @ReadOnlyComposable fun dateText(date: LocalDate, weekday: Boolean = false): String =
+
+@Composable @ReadOnlyComposable
+fun dateText(date: LocalDate, weekday: Boolean = false): String =
     dateText(date, LocalToday.current, LocalConfiguration.current.locales[0], weekday)

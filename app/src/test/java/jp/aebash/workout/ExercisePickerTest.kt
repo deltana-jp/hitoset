@@ -1,15 +1,23 @@
 package jp.aebash.workout
 
-import java.time.LocalDate
-
-import androidx.compose.ui.test.*
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.junit4.v2.createComposeRule
-import org.junit.*
-import org.junit.Assert.*
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
+import java.time.LocalDate
+import java.util.UUID
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
-import java.util.UUID
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], qualifiers = "ja")
@@ -20,15 +28,24 @@ class ExercisePickerTest {
 
     @Test fun exerciseDraftClosesWithoutConfirmation() {
         var closed = false
-        compose.setContent { HitoTheme { ExerciseEditor(builtIns, "custom-test", null, "新種目", false, {}, {}, { closed = true }) } }
+        compose.setContent {
+            HitoTheme {
+                ExerciseEditor(builtIns, "custom-test", null, "新種目", false, {}, {}, {
+                    closed = true
+                })
+            }
+        }
         compose.onNodeWithText("種目名").performTextReplacement("変更後")
         compose.onNodeWithText("キャンセル").performClick()
         compose.onNodeWithText("入力に戻る").assertDoesNotExist()
         compose.runOnIdle { assertTrue(closed) }
     }
+
     @Test fun searchFiltersList() {
         var picked: String? = null
-        compose.setContent { HitoTheme { ExercisePicker(Exercises.builtIn, { picked = it }, {}, {}, {}) } }
+        compose.setContent {
+            HitoTheme { ExercisePicker(Exercises.builtIn, { picked = it }, {}, {}, {}) }
+        }
         compose.onNodeWithText("種目名で検索").performTextInput("ベンチ")
         compose.onNodeWithText("プランク").assertDoesNotExist()
         compose.onNodeWithText("ベンチプレス").performClick()
@@ -37,9 +54,16 @@ class ExercisePickerTest {
 
     // Exactly one kind is chosen, so each chip reads as a radio button, not a checkbox.
     @Test fun kindChipsReadAsRadioButtons() {
-        compose.setContent { HitoTheme { ExerciseEditor(builtIns, "custom-test", null, "新種目", false, {}, {}, {}) } }
+        compose.setContent {
+            HitoTheme { ExerciseEditor(builtIns, "custom-test", null, "新種目", false, {}, {}, {}) }
+        }
         listOf("重量×回数", "自重×回数").forEach {
-            compose.onNodeWithText(it).assert(SemanticsMatcher.expectValue(androidx.compose.ui.semantics.SemanticsProperties.Role, androidx.compose.ui.semantics.Role.RadioButton))
+            compose.onNodeWithText(it).assert(
+                SemanticsMatcher.expectValue(
+                    SemanticsProperties.Role,
+                    Role.RadioButton
+                )
+            )
         }
     }
 }

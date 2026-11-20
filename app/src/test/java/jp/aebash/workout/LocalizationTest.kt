@@ -1,20 +1,28 @@
 package jp.aebash.workout
 
-import java.time.LocalDate
-
 import android.content.Context
 import android.content.res.Configuration
 import android.content.res.Resources
-import androidx.compose.ui.test.*
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
-import org.junit.Assert.*
+import java.time.LocalDate
+import java.util.Locale
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
-import java.util.Locale
 
 /** English is the default language; Japanese is selected by the ja locale. */
 @RunWith(RobolectricTestRunner::class)
@@ -27,11 +35,21 @@ class LocalizationTest {
         val config = Configuration(context.resources.configuration).apply { setLocale(locale) }
         return context.createConfigurationContext(config).resources
     }
-    private val row = SetRecord("00000000-0000-0000-0000-000000000001", ymd("2025-01-02"), "bench-press",
-        22500, 8, null, null, false)
+    private val row =
+        SetRecord(
+            "00000000-0000-0000-0000-000000000001",
+            ymd("2025-01-02"),
+            "bench-press",
+            22500,
+            8,
+            null,
+            null,
+            false
+        )
 
     @Test fun summariesAndPluralsInBothLanguages() {
-        val en = resources(Locale.ENGLISH); val ja = resources(Locale.JAPANESE)
+        val en = resources(Locale.ENGLISH)
+        val ja = resources(Locale.JAPANESE)
         assertEquals("22.5 kg × 8 reps", row.summary(Kind.WEIGHT).resolve(en))
         assertEquals("22.5 kg × 8 回", row.summary(Kind.WEIGHT).resolve(ja))
         val timed = row.copy(exerciseId = "plank", weightGrams = null, reps = null, seconds = 75)
@@ -40,14 +58,25 @@ class LocalizationTest {
         assertEquals("1 day", plural(R.plurals.count_days, 1).resolve(en))
         assertEquals("2 days", plural(R.plurals.count_days, 2).resolve(en))
         assertEquals("2日分", plural(R.plurals.count_days, 2).resolve(ja))
-        assertEquals(Lang.JA, Lang.of(ja.configuration.locales[0])); assertEquals(Lang.EN, Lang.of(en.configuration.locales[0])); assertEquals(Lang.EN, Lang.of(Locale.FRENCH))
+        assertEquals(Lang.JA, Lang.of(ja.configuration.locales[0]))
+        assertEquals(Lang.EN, Lang.of(en.configuration.locales[0]))
+        assertEquals(Lang.EN, Lang.of(Locale.FRENCH))
     }
 
     @Test fun validationErrorsAreLocalizedWithNestedArguments() {
-        val error = assertThrows(IllegalArgumentException::class.java) { Rules.positiveInt("0", 10000, R.string.reps_label) }
-        assertEquals("Reps must be a whole number from 1 to 10000", error.uiText().resolve(resources(Locale.ENGLISH)))
+        val error =
+            assertThrows(IllegalArgumentException::class.java) {
+                Rules.positiveInt("0", 10000, R.string.reps_label)
+            }
+        assertEquals(
+            "Reps must be a whole number from 1 to 10000",
+            error.uiText().resolve(resources(Locale.ENGLISH))
+        )
         assertEquals("回数 は1〜10000 の整数で入力してください", error.uiText().resolve(resources(Locale.JAPANESE)))
-        assertEquals("plain", IllegalStateException("plain").uiText().resolve(resources(Locale.ENGLISH)))
+        assertEquals(
+            "plain",
+            IllegalStateException("plain").uiText().resolve(resources(Locale.ENGLISH))
+        )
     }
 
     @Test fun exerciseNamesAndSearchCoverBothLanguages() {
@@ -64,20 +93,47 @@ class LocalizationTest {
         assertEquals(own.nameIn(Lang.JA), own.nameIn(Lang.EN))
         // Dates follow the language and leave out the current year; the exact separators are the locale's to choose.
         val today = ymd("2026-11-19")
-        dateText(ymd("2026-10-31"), today, Locale.JAPANESE, weekday = true).let { assertTrue(it, "10月31日" in it && "土" in it && "2026" !in it) }
-        dateText(ymd("2026-10-31"), today, Locale.ENGLISH, weekday = true).let { assertTrue(it, "Oct 31" in it && "Sat" in it && "2026" !in it) }
-        dateText(ymd("2025-10-31"), today, Locale.JAPANESE).let { assertTrue(it, "2025" in it && "10月31日" in it) }
+        dateText(ymd("2026-10-31"), today, Locale.JAPANESE, weekday = true).let {
+            assertTrue(
+                it,
+                "10月31日" in it && "土" in it && "2026" !in it
+            )
+        }
+        dateText(ymd("2026-10-31"), today, Locale.ENGLISH, weekday = true).let {
+            assertTrue(
+                it,
+                "Oct 31" in it && "Sat" in it && "2026" !in it
+            )
+        }
+        dateText(ymd("2025-10-31"), today, Locale.JAPANESE).let {
+            assertTrue(
+                it,
+                "2025" in it && "10月31日" in it
+            )
+        }
         assertEquals("8 reps", Metric.MAX_REPS.text(8).resolve(resources(Locale.ENGLISH)))
-        assertEquals("1 min 15 s", Metric.TOTAL_DURATION.text(75).resolve(resources(Locale.ENGLISH)))
+        assertEquals(
+            "1 min 15 s",
+            Metric.TOTAL_DURATION.text(75).resolve(resources(Locale.ENGLISH))
+        )
     }
 
     @Test fun englishAppFlow() {
-        compose.waitUntil(15000) { compose.onAllNodesWithText("Loading records").fetchSemanticsNodes().isEmpty() }
+        compose.waitUntil(15000) {
+            compose.onAllNodesWithText("Loading records").fetchSemanticsNodes().isEmpty()
+        }
         compose.onNodeWithText("Today's sets").assertExists()
         compose.awaitSetLines(0, "Set ")
         compose.openPicker("Other exercises", "Search exercises")
-        compose.onAllNodes(hasText("Bench press") and hasAnyAncestor(isDialog())).onFirst().performClick()
-        compose.enterValues("Weight (kg)" to "40", "Reps" to "10", change = "Change values", apply = "Apply")
+        compose.onAllNodes(
+            hasText("Bench press") and hasAnyAncestor(isDialog())
+        ).onFirst().performClick()
+        compose.enterValues(
+            "Weight (kg)" to "40",
+            "Reps" to "10",
+            change = "Change values",
+            apply = "Apply"
+        )
         compose.onNodeWithText("Record").performClick()
         compose.awaitSetLines(1, "Set ")
         compose.onNodeWithText("40 kg × 10 reps").assertExists()

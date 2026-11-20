@@ -1,18 +1,23 @@
 package jp.aebash.workout
 
-import java.time.LocalDate
-
 import androidx.activity.compose.setContent
-import androidx.compose.ui.test.*
+import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.lifecycle.ViewModelProvider
-import org.junit.*
-import org.junit.Assert.*
+import java.time.Instant
+import java.time.LocalDate
+import java.util.TimeZone
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
-import java.time.Instant
-import java.util.TimeZone
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], qualifiers = "ja-h800dp")
@@ -32,12 +37,18 @@ class DateBoundaryTest {
         await { vm.ready }
         compose.onNodeWithText(ja("2026-10-06", "2026-10-06")).assertExists()
     }
-    @After fun restoreZone() { TimeZone.setDefault(originalZone) }
+
+    @After fun restoreZone() {
+        TimeZone.setDefault(originalZone)
+    }
     private fun await(condition: () -> Boolean) = compose.waitUntil(15000) {
         compose.onAllNodes(isRoot()).fetchSemanticsNodes()
         condition()
     }
-    private fun pollDate() { compose.mainClock.advanceTimeBy(1200); compose.waitForIdle() }
+    private fun pollDate() {
+        compose.mainClock.advanceTimeBy(1200)
+        compose.waitForIdle()
+    }
     private fun add(weight: String = "22.5") {
         compose.startSet()
         compose.enterValues("重量（kg）" to weight, "回数" to "10")
@@ -49,19 +60,22 @@ class DateBoundaryTest {
     }
 
     @Test fun midnightMovesInputToTheNewDay() {
-        add(); save(1)
+        add()
+        save(1)
         assertEquals(ymd("2026-10-06"), vm.rows.single().date)
         compose.runOnIdle { instant = Instant.parse("2026-10-07T00:00:01Z") }
         pollDate()
         compose.onNodeWithText(ja("2026-10-07", "2026-10-07")).assertExists()
         compose.awaitSetLines(0)
-        add("30"); save(2)
+        add("30")
+        save(2)
         assertEquals(listOf(ymd("2026-10-07"), ymd("2026-10-06")), vm.rows.map { it.date })
         assertEquals(listOf(30000L, 22500L), vm.rows.map { it.weightGrams })
     }
 
     @Test fun historySelectionAndPastDayInputRemainFixedAcrossMidnight() {
-        add(); save(1)
+        add()
+        save(1)
         // A past day opened from the history stays that day, and input there goes to it, across midnight.
         compose.onNodeWithText("履歴").performClick()
         compose.onNodeWithText(ja("2026-10-06", "2026-10-06", weekday = true)).performClick()
@@ -70,7 +84,8 @@ class DateBoundaryTest {
         compose.awaitSetLines(1)
         compose.onNodeWithText("記録する").assertDoesNotExist()
         compose.onNodeWithContentDescription("編集").performClick()
-        add("30"); save(2)
+        add("30")
+        save(2)
         assertEquals(listOf(ymd("2026-10-06"), ymd("2026-10-06")), vm.rows.map { it.date })
         compose.onNodeWithText("記録").performClick()
         compose.onNodeWithText(ja("2026-10-07", "2026-10-07")).assertExists()
@@ -81,7 +96,8 @@ class DateBoundaryTest {
         compose.runOnIdle { instant = Instant.parse("2026-10-07T00:30:00Z") }
         pollDate()
         compose.onNodeWithText(ja("2026-10-07", "2026-10-07")).assertExists()
-        add(); save(1)
+        add()
+        save(1)
         compose.runOnIdle { TimeZone.setDefault(TimeZone.getTimeZone("America/Los_Angeles")) }
         pollDate()
         compose.onNodeWithText(ja("2026-10-06", "2026-10-06")).assertExists()

@@ -60,10 +60,10 @@ JDK 17以上、Android SDK platform 37 / build-tools 37.0.0を用意する。
 `local.properties` に `sdk.dir=/path/to/android-sdk` を書くか、`ANDROID_HOME` を設定する。
 
 ```sh
-./gradlew assembleDebug testDebugUnitTest lintDebug assembleUiTestAndroidTest
+./gradlew assembleDebug testDebugUnitTest lintDebug assembleUiTestAndroidTest ktlintCheck
 ```
 
-CIはないので、mainに入れる前に手元でこのコマンドを通す。最後の `assembleUiTestAndroidTest` は、端末で動かすUIテストがコンパイルできるかを確かめる。
+CIはないので、mainに入れる前に手元でこのコマンドを通す。`assembleUiTestAndroidTest` は、端末で動かすUIテストがコンパイルできるかを確かめる。`ktlintCheck` はコードの書式を [Android Kotlin style guide](https://developer.android.com/kotlin/style-guide) に沿って確かめる（ktlint の `android_studio` スタイル、1行100文字まで）。違反は `./gradlew ktlintFormat` で直せる。自動で直せないものは手で直す。
 
 - AGP 8.13.2 / Gradle 8.13 / Kotlin・Compose compiler plugin 2.2.21
 - Compose BOM 2025.10.01 / Activity 1.11.0 / Lifecycle 2.9.4 / Room 2.8.3 / kotlinx.serialization 1.9.0

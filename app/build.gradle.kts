@@ -4,6 +4,7 @@ plugins {
     id("org.jetbrains.kotlin.plugin.serialization")
     id("com.google.devtools.ksp")
     id("androidx.room")
+    id("org.jlleitschuh.gradle.ktlint")
 }
 android {
     namespace = "jp.aebash.workout"
@@ -25,12 +26,18 @@ android {
     }
     // The upload key never enters the repository. Without these values the release build is left unsigned.
     val upload = listOf("STORE_FILE", "STORE_PASSWORD", "KEY_ALIAS", "KEY_PASSWORD")
-        .associateWith { providers.environmentVariable("HITOSET_UPLOAD_$it").orElse(providers.gradleProperty("hitoset.upload.$it")).orNull }
-    if (upload.values.all { !it.isNullOrEmpty() }) signingConfigs.create("upload") {
-        storeFile = file(upload.getValue("STORE_FILE")!!)
-        storePassword = upload["STORE_PASSWORD"]
-        keyAlias = upload["KEY_ALIAS"]
-        keyPassword = upload["KEY_PASSWORD"]
+        .associateWith {
+            providers.environmentVariable(
+                "HITOSET_UPLOAD_$it"
+            ).orElse(providers.gradleProperty("hitoset.upload.$it")).orNull
+        }
+    if (upload.values.all { !it.isNullOrEmpty() }) {
+        signingConfigs.create("upload") {
+            storeFile = file(upload.getValue("STORE_FILE")!!)
+            storePassword = upload["STORE_PASSWORD"]
+            keyAlias = upload["KEY_ALIAS"]
+            keyPassword = upload["KEY_PASSWORD"]
+        }
     }
     buildTypes {
         getByName("release") {
@@ -48,10 +55,18 @@ android {
     }
     testBuildType = "uiTest"
     buildFeatures { compose = true }
-    compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
     testOptions {
         unitTests.isIncludeAndroidResources = true
-        unitTests.all { it.systemProperty("robolectric.dependency.repo.url", "https://repo.maven.apache.org/maven2") }
+        unitTests.all {
+            it.systemProperty(
+                "robolectric.dependency.repo.url",
+                "https://repo.maven.apache.org/maven2"
+            )
+        }
     }
     lint { abortOnError = true }
     // The app switches language on its own (localeConfig), so every language must be installed with it.

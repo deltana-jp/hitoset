@@ -1,9 +1,31 @@
 package jp.aebash.workout
 
-import java.time.LocalDate
-
-import androidx.compose.ui.test.*
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertHasClickAction
+import androidx.compose.ui.test.assertHasNoClickAction
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isEnabled
+import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
+import androidx.lifecycle.ViewModelProvider
+import java.time.LocalDate
+import java.util.Locale
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -14,12 +36,21 @@ import org.robolectric.annotation.Config
 @Config(sdk = [35], qualifiers = "ja-h800dp")
 class AppFlowTest {
     @get:Rule val compose = createAndroidComposeRule<MainActivity>()
-    private fun shown(text: String) = compose.waitUntil(15000) { compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() }
-    private fun gone(text: String) = compose.waitUntil(15000) { compose.onAllNodesWithText(text).fetchSemanticsNodes().isEmpty() }
-    private fun enabled(text: String) = compose.waitUntil(15000) { compose.onAllNodes(hasText(text) and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
+    private fun shown(text: String) = compose.waitUntil(15000) {
+        compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()
+    }
+    private fun gone(text: String) = compose.waitUntil(15000) {
+        compose.onAllNodesWithText(text).fetchSemanticsNodes().isEmpty()
+    }
+    private fun enabled(text: String) = compose.waitUntil(15000) {
+        compose.onAllNodes(hasText(text) and isEnabled()).fetchSemanticsNodes().isNotEmpty()
+    }
 
-    private val vm get() = androidx.lifecycle.ViewModelProvider(compose.activity)[WorkoutViewModel::class.java]
-    private fun awaitRows(n: Int) = compose.waitUntil(15000) { compose.onAllNodes(isRoot()).fetchSemanticsNodes(); vm.rows.size == n }
+    private val vm get() = ViewModelProvider(compose.activity)[WorkoutViewModel::class.java]
+    private fun awaitRows(n: Int) = compose.waitUntil(15000) {
+        compose.onAllNodes(isRoot()).fetchSemanticsNodes()
+        vm.rows.size == n
+    }
 
     @Test fun recordTodayThenReadAndEditItFromTheHistory() {
         gone("記録を読み込んでいます")
@@ -40,7 +71,7 @@ class AppFlowTest {
         compose.onNodeWithText("ベンチプレス ×2").assertExists()
         // The day the app saved under, not a second reading of the clock that could fall after midnight.
         val day = vm.rows.first().date
-        compose.onNodeWithText(dateText(day, day, java.util.Locale.JAPANESE, weekday = true)).performClick()
+        compose.onNodeWithText(dateText(day, day, Locale.JAPANESE, weekday = true)).performClick()
         compose.awaitSetLines(2)
         compose.onNodeWithContentDescription("1 セット目").assertHasNoClickAction()
         compose.onNodeWithText("記録する").assertDoesNotExist()
@@ -68,7 +99,8 @@ class AppFlowTest {
         compose.onNodeWithText("最終 ${ja(day.toString(), day.toString())} · 1日分").assertExists()
         compose.onNodeWithText("ベンチプレス").performClick()
         compose.onNodeWithText("自己ベスト（最大重量）").assertExists()
-        compose.onNodeWithText("履歴").assertDoesNotExist() // Progress is a page of its own; the tabs step aside.
+        // Progress is a page of its own; the tabs step aside.
+        compose.onNodeWithText("履歴").assertDoesNotExist()
         compose.onNodeWithContentDescription("戻る").performClick()
         compose.onNodeWithText("最終 ${ja(day.toString(), day.toString())} · 1日分").assertExists()
 
@@ -76,7 +108,8 @@ class AppFlowTest {
         compose.onNodeWithText("記録").performClick()
         compose.onNodeWithContentDescription("設定").performClick()
         compose.onNodeWithText("バックアップを保存").assertExists()
-        compose.onNodeWithText("履歴").assertDoesNotExist() // The tabs step aside on the settings page.
+        // The tabs step aside on the settings page.
+        compose.onNodeWithText("履歴").assertDoesNotExist()
         // The notices the bundled libraries require are reachable from settings.
         compose.onNodeWithText("オープンソースライセンス").performScrollTo().performClick()
         compose.onNodeWithText("Apache License", substring = true).assertExists()
@@ -102,7 +135,17 @@ class AppFlowTest {
 
     @Test fun recentExerciseStartsFromLastTimeAndStaysOffered() {
         gone("記録を読み込んでいます")
-        val past = SetRecord("00000000-0000-0000-0000-000000000001", ymd("2020-01-06"), "plank", null, null, 45, null, false)
+        val past =
+            SetRecord(
+                "00000000-0000-0000-0000-000000000001",
+                ymd("2020-01-06"),
+                "plank",
+                null,
+                null,
+                45,
+                null,
+                false
+            )
         compose.closePicker()
         compose.runOnIdle { vm.save(past, false) {} }
         shown("前回 ${ja("2020-01-06")}：45秒")
@@ -112,10 +155,14 @@ class AppFlowTest {
         awaitRows(2)
         compose.awaitSetLines(1)
         compose.onNodeWithText("最近の種目").assertExists()
-        compose.runOnIdle { org.junit.Assert.assertNotEquals(ymd("2020-01-06"), vm.rows.first().date) }
+        compose.runOnIdle {
+            org.junit.Assert.assertNotEquals(ymd("2020-01-06"), vm.rows.first().date)
+        }
         // A recorded day opens for reading.
         compose.onNodeWithText("履歴").performClick()
-        compose.onNodeWithTag("history").performScrollToNode(hasText(ja("2020-01-06", weekday = true)))
+        compose.onNodeWithTag(
+            "history"
+        ).performScrollToNode(hasText(ja("2020-01-06", weekday = true)))
         compose.onNodeWithText(ja("2020-01-06", weekday = true)).performClick()
         compose.onNodeWithContentDescription("編集").assertExists()
         compose.onNodeWithText("記録する").assertDoesNotExist()
@@ -128,14 +175,21 @@ class AppFlowTest {
         compose.onNodeWithText("記録する").performClick()
         awaitRows(1)
         val day = vm.rows.single()
-        compose.runOnIdle { listOf(2, 3).forEach { vm.save(day.copy(id = "00000000-0000-0000-0000-00000000000$it", reps = it), false) {} } }
+        compose.runOnIdle {
+            listOf(2, 3).forEach {
+                vm.save(day.copy(id = "00000000-0000-0000-0000-00000000000$it", reps = it), false) {
+                }
+            }
+        }
         awaitRows(3)
         compose.onNodeWithContentDescription("1 セット目").performClick()
         compose.onNodeWithText("削除").performClick()
         awaitRows(2)
         compose.onNodeWithText("元に戻す").performClick()
         awaitRows(3)
-        compose.runOnIdle { org.junit.Assert.assertEquals(listOf(1, 2, 3), vm.rows.map { it.reps }) }
+        compose.runOnIdle {
+            org.junit.Assert.assertEquals(listOf(1, 2, 3), vm.rows.map { it.reps })
+        }
     }
 
     // Each side keeps its own count and values, and recording never switches the side.
@@ -153,7 +207,12 @@ class AppFlowTest {
         compose.onNodeWithText("右を記録").performClick()
         awaitRows(3)
         shown("左 2セット ・ 右 1セット")
-        compose.runOnIdle { org.junit.Assert.assertEquals(listOf(Side.LEFT, Side.LEFT, Side.RIGHT), vm.rows.map { it.side }) }
+        compose.runOnIdle {
+            org.junit.Assert.assertEquals(
+                listOf(Side.LEFT, Side.LEFT, Side.RIGHT),
+                vm.rows.map { it.side }
+            )
+        }
     }
 
     // The record tab is the start: Back from the history goes there, and only there does Back leave the app.
@@ -164,7 +223,11 @@ class AppFlowTest {
         shown("記録した日がここに並びます。")
         compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
         shown("今日の記録")
-        compose.runOnIdle { org.junit.Assert.assertFalse(compose.activity.onBackPressedDispatcher.hasEnabledCallbacks()) }
+        compose.runOnIdle {
+            org.junit.Assert.assertFalse(
+                compose.activity.onBackPressedDispatcher.hasEnabledCallbacks()
+            )
+        }
     }
 
     // Recreated while a set's date is being changed, the picker must come back above the editor, not hidden under it.
@@ -179,13 +242,17 @@ class AppFlowTest {
         shown("OK")
         compose.activityRule.scenario.recreate()
         shown("OK")
-        fun texts(n: androidx.compose.ui.semantics.SemanticsNode): List<String> =
-            n.config.getOrElse(androidx.compose.ui.semantics.SemanticsProperties.Text) { emptyList() }.map { it.text } + n.children.flatMap(::texts)
+        fun texts(n: SemanticsNode): List<String> = n.config.getOrElse(SemanticsProperties.Text) {
+            emptyList()
+        }.map { it.text } + n.children.flatMap(::texts)
         // Windows are listed in the order they were added, so a later one is drawn above an earlier one.
         val roots = compose.onAllNodes(isRoot()).fetchSemanticsNodes().map(::texts)
         val picker = roots.indexOfFirst { "OK" in it }
         val editor = roots.indexOfFirst { "保存する" in it }
-        org.junit.Assert.assertTrue("日付ピッカーが編集画面より上にあること: " + roots.map { it.take(3) }, picker > editor && editor >= 0)
+        org.junit.Assert.assertTrue(
+            "日付ピッカーが編集画面より上にあること: " + roots.map { it.take(3) },
+            picker > editor && editor >= 0
+        )
     }
 
     // Progress is a page above the screen it came from: Back returns there with the same exercise.
@@ -195,9 +262,23 @@ class AppFlowTest {
         val ids = listOf("bench-press", "plank", "bodyweight-squat")
         compose.closePicker()
         compose.runOnUiThread {
-            ids.forEachIndexed { i, id -> val ex = builtIn(id)
-                vm.save(SetRecord("00000000-0000-0000-0000-00000000000$i", today, id, if (ex.kind == Kind.WEIGHT) 40000 else null,
-                    if (ex.kind.timed) null else 10, if (ex.kind.timed) 60 else null, null, false), false) {} }
+            ids.forEachIndexed { i, id ->
+                val ex = builtIn(id)
+                vm.save(
+                    SetRecord(
+                        "00000000-0000-0000-0000-00000000000$i",
+                        today,
+                        id,
+                        if (ex.kind == Kind.WEIGHT) 40000 else null,
+                        if (ex.kind.timed) null else 10,
+                        if (ex.kind.timed) 60 else null,
+                        null,
+                        false
+                    ),
+                    false
+                ) {
+                }
+            }
         }
         awaitRows(ids.size)
         val last = builtIn(ids.last()).nameIn(Lang.JA)
@@ -206,14 +287,22 @@ class AppFlowTest {
         compose.onNodeWithContentDescription("戻る").performClick()
         compose.onNodeWithContentDescription("${last}の推移を見る").assertIsDisplayed()
     }
+
     // The top bar's title is a heading, and the history's two views are one choice of two.
     @Test fun titlesAreHeadingsAndHistoryViewsAreOneChoice() {
         gone("記録を読み込んでいます")
         compose.closePicker()
-        compose.onNodeWithText("今日の記録").assert(SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsProperties.Heading))
+        compose.onNodeWithText(
+            "今日の記録"
+        ).assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
         compose.onNodeWithText("履歴").performClick()
         listOf("日付別", "種目別").forEach {
-            compose.onNodeWithText(it).assert(SemanticsMatcher.expectValue(androidx.compose.ui.semantics.SemanticsProperties.Role, androidx.compose.ui.semantics.Role.RadioButton))
+            compose.onNodeWithText(it).assert(
+                SemanticsMatcher.expectValue(
+                    SemanticsProperties.Role,
+                    Role.RadioButton
+                )
+            )
         }
         compose.onNodeWithText("日付別").assertIsSelected()
     }

@@ -1,17 +1,19 @@
 package jp.aebash.workout
 
-import java.time.LocalDate
-
 import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
+import java.time.LocalDate
+import java.util.UUID
 import kotlinx.coroutines.runBlocking
-import org.junit.*
-import org.junit.Assert.*
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
+import org.junit.Before
+import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
-import java.util.UUID
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [26, 35])
@@ -19,66 +21,129 @@ class RecordsTest {
     private lateinit var db: WorkoutDb
     private lateinit var records: Records
     private val context: Context get() = ApplicationProvider.getApplicationContext()
-    private fun sample(date: LocalDate = ymd("2026-10-06")) = SetRecord(UUID.randomUUID().toString(), date, "bench-press", 22500, 10, null, null, false)
-    @Before fun setup() { db = WorkoutDb.open(context, null); records = Records(db) }
-    @After fun close() { db.close() }
+    private fun sample(date: LocalDate = ymd("2026-10-06")) =
+        SetRecord(UUID.randomUUID().toString(), date, "bench-press", 22500, 10, null, null, false)
+
+    @Before fun setup() {
+        db = WorkoutDb.open(context, null)
+        records = Records(db)
+    }
+
+    @After fun close() {
+        db.close()
+    }
+
     @Test fun seedKindsAndIds() = runBlocking {
         assertEquals(31, Exercises.builtIn.map { it.id }.distinct().size)
         assertEquals(Exercises.builtIn, records.allExercises())
     }
+
     @Test fun theKindDecidesWhetherAWeightIsNeeded() = runBlocking {
-        assertThrows(Exception::class.java) { runBlocking { records.save(sample().copy(weightGrams = null), false) } }
+        assertThrows(Exception::class.java) {
+            runBlocking { records.save(sample().copy(weightGrams = null), false) }
+        }
         val plain = sample().copy(exerciseId = "push-up", weightGrams = null)
         val loaded = sample().copy(exerciseId = "push-up", weightGrams = 10000)
-        records.save(plain, false); records.save(loaded, false)
+        records.save(plain, false)
+        records.save(loaded, false)
         assertEquals(setOf(null, 10000L), records.all().map { it.weightGrams }.toSet())
     }
-    @Test fun sameDraftRepeatedOnce() = runBlocking { val s = sample(); repeat(10) { records.save(s, false) }; assertEquals(1, records.all().size) }
+
+    @Test fun sameDraftRepeatedOnce() = runBlocking {
+        val s = sample()
+        repeat(10) { records.save(s, false) }
+        assertEquals(1, records.all().size)
+    }
+
     @Test fun changedReplayedDraftIsNotSilentlyDropped() = runBlocking {
-        val original = sample(); records.save(original, false)
-        assertThrows(Exception::class.java) { runBlocking { records.save(original.copy(reps = 12), false) } }
+        val original = sample()
+        records.save(original, false)
+        assertThrows(Exception::class.java) {
+            runBlocking { records.save(original.copy(reps = 12), false) }
+        }
         assertEquals(listOf(original), records.all())
     }
+
     @Test fun orderAndIndependentIds() = runBlocking {
-        val added = List(3) { sample() }; added.forEach { records.save(it, false) }; assertEquals(added, records.all())
+        val added = List(3) { sample() }
+        added.forEach { records.save(it, false) }
+        assertEquals(added, records.all())
     }
+
     @Test fun editPreservesIdAndOrder() = runBlocking {
-        val s = sample(); records.save(s, false); records.save(sample(), false); records.save(s.copy(reps = 8), true)
-        assertEquals(s.id, records.all().first().id); assertEquals(8, records.all().first().reps)
+        val s = sample()
+        records.save(s, false)
+        records.save(sample(), false)
+        records.save(s.copy(reps = 8), true)
+        assertEquals(s.id, records.all().first().id)
+        assertEquals(8, records.all().first().reps)
     }
+
     @Test fun movedSetKeepsItsPlaceByWhenItWasAdded() = runBlocking {
-        val a = sample(); val b = sample(ymd("2026-10-05")); records.save(a, false); records.save(b, false)
+        val a = sample()
+        val b = sample(ymd("2026-10-05"))
+        records.save(a, false)
+        records.save(b, false)
         records.save(a.copy(date = ymd("2026-10-05")), true)
         assertEquals(listOf(a.copy(date = ymd("2026-10-05")), b), records.all())
     }
+
     @Test fun deleteSingleOnly() = runBlocking {
-        val a = sample(); val b = sample(); records.save(a, false); records.save(b, false); records.delete(a.id); assertEquals(listOf(b), records.all())
+        val a = sample()
+        val b = sample()
+        records.save(a, false)
+        records.save(b, false)
+        records.delete(a.id)
+        assertEquals(listOf(b), records.all())
     }
+
     @Test fun invalidSavePreservesExisting() = runBlocking {
-        val a = sample(); records.save(a, false)
+        val a = sample()
+        records.save(a, false)
         assertThrows(Exception::class.java) { runBlocking { records.save(a.copy(reps = 0), true) } }
         assertEquals(10, records.all().single().reps)
     }
-    @Test fun missingEditDoesNotInsert() { assertThrows(Exception::class.java) { runBlocking { records.save(sample(), true) } } }
+
+    @Test fun missingEditDoesNotInsert() {
+        assertThrows(Exception::class.java) { runBlocking { records.save(sample(), true) } }
+    }
+
     @Test fun restoreReplacesEverySet() = runBlocking {
         records.save(sample(), false)
         val backup = listOf(sample(), sample())
-        assertEquals(2, records.restore(backup)); assertEquals(backup, records.all())
-        assertEquals(2, records.restore(backup)); assertEquals(backup, records.all())
+        assertEquals(2, records.restore(backup))
+        assertEquals(backup, records.all())
+        assertEquals(2, records.restore(backup))
+        assertEquals(backup, records.all())
     }
+
     @Test fun failedRestoreKeepsCurrentRecords() = runBlocking {
-        val a = sample(); records.save(a, false)
-        db.openHelper.writableDatabase.execSQL("CREATE TRIGGER fail_restore BEFORE INSERT ON sets BEGIN SELECT RAISE(ABORT, 'simulated write failure'); END")
+        val a = sample()
+        records.save(a, false)
+        db.openHelper.writableDatabase.execSQL(
+            "CREATE TRIGGER fail_restore BEFORE INSERT ON sets BEGIN SELECT RAISE(ABORT, 'simulated write failure'); END"
+        )
         assertThrows(Exception::class.java) { runBlocking { records.restore(listOf(sample())) } }
         assertEquals(listOf(a), records.all())
     }
+
     @Test fun restoreIntoFreshDbKeepsEveryKindAndOrder() = runBlocking {
-        val source = listOf(sample(), sample().copy(exerciseId = "push-up", weightGrams = null),
-            sample().copy(exerciseId = "plank", weightGrams = null, reps = null, seconds = 45, warmup = true),
-            sample().copy(exerciseId = "treadmill", weightGrams = null, reps = null, seconds = 600))
+        val source = listOf(
+            sample(),
+            sample().copy(exerciseId = "push-up", weightGrams = null),
+            sample().copy(
+                exerciseId = "plank",
+                weightGrams = null,
+                reps = null,
+                seconds = 45,
+                warmup = true
+            ),
+            sample().copy(exerciseId = "treadmill", weightGrams = null, reps = null, seconds = 600)
+        )
         records.restore(decodeSets(Backup.encode(source)))
         assertEquals(source, records.all())
     }
+
     @Test fun restoreDeletedMiddleKeepsOrder() = runBlocking {
         repeat(3) { records.save(sample(), false) }
         val original = records.all()
@@ -86,31 +151,47 @@ class RecordsTest {
         records.restore(decodeSets(Backup.encode(original)))
         assertEquals(original, records.all())
     }
+
     // Sets added on different days and later moved onto one day sit in the order they were added, after a restore too.
     @Test fun restoreKeepsTheOrderAddedAcrossDays() = runBlocking {
-        val a = sample(ymd("2026-10-05")); val b = sample(ymd("2026-10-06"))
-        records.save(a, false); records.save(b, false)
+        val a = sample(ymd("2026-10-05"))
+        val b = sample(ymd("2026-10-06"))
+        records.save(a, false)
+        records.save(b, false)
         val other = WorkoutDb.open(context, null)
         try {
             val copy = Records(other)
             copy.restore(Backup.decode(Backup.encode(records.backup())))
             listOf(records, copy).forEach { r ->
-                r.save(a.copy(date = ymd("2026-10-07")), true); r.save(b.copy(date = ymd("2026-10-07")), true)
+                r.save(a.copy(date = ymd("2026-10-07")), true)
+                r.save(b.copy(date = ymd("2026-10-07")), true)
             }
             assertEquals(listOf(a.id, b.id), records.all().map { it.id })
             assertEquals(records.all(), copy.all())
-        } finally { other.close() }
+        } finally {
+            other.close()
+        }
     }
+
     @Test fun restartKeepsSavedRows() = runBlocking {
         val name = "restart-${UUID.randomUUID()}.db"
         val fileDb = WorkoutDb.open(context, name)
-        val a = sample(); Records(fileDb).save(a, false); fileDb.close()
+        val a = sample()
+        Records(fileDb).save(a, false)
+        fileDb.close()
         val reopened = WorkoutDb.open(context, name)
-        assertEquals(a, Records(reopened).all().single()); reopened.close(); context.deleteDatabase(name); Unit
+        assertEquals(a, Records(reopened).all().single())
+        reopened.close()
+        context.deleteDatabase(name)
+        Unit
     }
+
     @Test fun databaseWriteFailureKeepsEarlierRecords() = runBlocking {
-        val original = sample(); records.save(original, false)
-        db.openHelper.writableDatabase.execSQL("CREATE TRIGGER fail_write BEFORE INSERT ON sets BEGIN SELECT RAISE(ABORT, 'simulated write failure'); END")
+        val original = sample()
+        records.save(original, false)
+        db.openHelper.writableDatabase.execSQL(
+            "CREATE TRIGGER fail_write BEFORE INSERT ON sets BEGIN SELECT RAISE(ABORT, 'simulated write failure'); END"
+        )
         assertThrows(Exception::class.java) { runBlocking { records.save(sample(), false) } }
         assertEquals(listOf(original), records.all())
     }

@@ -46,6 +46,7 @@ private val DarkColors = darkColorScheme(
     inversePrimary = Color(0xFF1F6293), surfaceTint = Color(0xFF9CCBFB)
 )
 
-@Composable fun HitoTheme(darkTheme: Boolean = isSystemInDarkTheme(), content: @Composable () -> Unit) {
+@Composable
+fun HitoTheme(darkTheme: Boolean = isSystemInDarkTheme(), content: @Composable () -> Unit) {
     MaterialTheme(colorScheme = if (darkTheme) DarkColors else LightColors, content = content)
 }

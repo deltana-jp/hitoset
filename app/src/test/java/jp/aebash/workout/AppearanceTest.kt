@@ -1,8 +1,10 @@
 package jp.aebash.workout
 
 import android.content.Context
+import android.content.res.Configuration
 import android.graphics.drawable.AdaptiveIconDrawable
 import android.os.Build
+import android.util.TypedValue
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -12,7 +14,10 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.core.graphics.ColorUtils
 import androidx.test.core.app.ApplicationProvider
-import org.junit.Assert.*
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -24,23 +29,52 @@ import org.robolectric.annotation.Config
 class AppearanceTest {
     @get:Rule val compose = createComposeRule()
 
-    @Test @Config(qualifiers = "ja-night") fun followsSystemNightMode() {
+    @Test
+    @Config(qualifiers = "ja-night")
+    fun followsSystemNightMode() {
         lateinit var colors: ColorScheme
-        compose.setContent { HitoTheme { colors = MaterialTheme.colorScheme; Text("夜") } }
+        compose.setContent {
+            HitoTheme {
+                colors = MaterialTheme.colorScheme
+                Text("夜")
+            }
+        }
         compose.runOnIdle {
             assertEquals(Color(0xFF101418), colors.surface)
-            assertTrue(ColorUtils.calculateContrast(colors.onSurface.toArgb(), colors.surface.toArgb()) >= 4.5)
-            assertTrue(ColorUtils.calculateContrast(colors.onPrimary.toArgb(), colors.primary.toArgb()) >= 4.5)
-            assertTrue(ColorUtils.calculateContrast(colors.onSurfaceVariant.toArgb(), colors.surfaceContainerHighest.toArgb()) >= 4.5)
+            assertTrue(
+                ColorUtils.calculateContrast(colors.onSurface.toArgb(), colors.surface.toArgb()) >=
+                    4.5
+            )
+            assertTrue(
+                ColorUtils.calculateContrast(colors.onPrimary.toArgb(), colors.primary.toArgb()) >=
+                    4.5
+            )
+            assertTrue(
+                ColorUtils.calculateContrast(
+                    colors.onSurfaceVariant.toArgb(),
+                    colors.surfaceContainerHighest.toArgb()
+                ) >= 4.5
+            )
         }
     }
 
     @Test fun switchingThemeUpdatesSurfaceAndTextTogether() {
         val dark = mutableStateOf(false)
         lateinit var colors: ColorScheme
-        compose.setContent { HitoTheme(darkTheme = dark.value) { colors = MaterialTheme.colorScheme; Text("テーマ") } }
-        compose.runOnIdle { assertEquals(Color(0xFFF7F9FF), colors.surface); dark.value = true }
-        compose.runOnIdle { assertEquals(Color(0xFF101418), colors.surface); dark.value = false }
+        compose.setContent {
+            HitoTheme(darkTheme = dark.value) {
+                colors = MaterialTheme.colorScheme
+                Text("テーマ")
+            }
+        }
+        compose.runOnIdle {
+            assertEquals(Color(0xFFF7F9FF), colors.surface)
+            dark.value = true
+        }
+        compose.runOnIdle {
+            assertEquals(Color(0xFF101418), colors.surface)
+            dark.value = false
+        }
         compose.runOnIdle { assertEquals(Color(0xFFF7F9FF), colors.surface) }
     }
 
@@ -48,13 +82,31 @@ class AppearanceTest {
     @Test fun snackbarUndoIsSkyBlueAndReadableInBothModes() {
         val dark = mutableStateOf(false)
         lateinit var colors: ColorScheme
-        compose.setContent { HitoTheme(darkTheme = dark.value) { colors = MaterialTheme.colorScheme; Text("通知") } }
+        compose.setContent {
+            HitoTheme(darkTheme = dark.value) {
+                colors = MaterialTheme.colorScheme
+                Text("通知")
+            }
+        }
         fun check(otherPrimary: Color) {
             assertEquals(otherPrimary, colors.inversePrimary)
-            assertTrue(ColorUtils.calculateContrast(colors.inversePrimary.toArgb(), colors.inverseSurface.toArgb()) >= 4.5)
-            assertTrue(ColorUtils.calculateContrast(colors.inverseOnSurface.toArgb(), colors.inverseSurface.toArgb()) >= 4.5)
+            assertTrue(
+                ColorUtils.calculateContrast(
+                    colors.inversePrimary.toArgb(),
+                    colors.inverseSurface.toArgb()
+                ) >= 4.5
+            )
+            assertTrue(
+                ColorUtils.calculateContrast(
+                    colors.inverseOnSurface.toArgb(),
+                    colors.inverseSurface.toArgb()
+                ) >= 4.5
+            )
         }
-        compose.runOnIdle { check(Color(0xFF9CCBFB)); dark.value = true }
+        compose.runOnIdle {
+            check(Color(0xFF9CCBFB))
+            dark.value = true
+        }
         compose.runOnIdle { check(Color(0xFF1F6293)) }
     }
 }
@@ -81,16 +133,22 @@ class LauncherIconTest {
 class PlatformThemeTest {
     private fun nativeThemeIsLight(night: Boolean): Boolean {
         val base = ApplicationProvider.getApplicationContext<Context>()
-        val configuration = android.content.res.Configuration(base.resources.configuration).apply {
-            uiMode = (uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK.inv()) or
-                (if (night) android.content.res.Configuration.UI_MODE_NIGHT_YES else android.content.res.Configuration.UI_MODE_NIGHT_NO)
+        val configuration = Configuration(base.resources.configuration).apply {
+            uiMode = (uiMode and Configuration.UI_MODE_NIGHT_MASK.inv()) or
+                (if (night) Configuration.UI_MODE_NIGHT_YES else Configuration.UI_MODE_NIGHT_NO)
         }
         val context = base.createConfigurationContext(configuration)
         context.setTheme(R.style.AppTheme)
-        val value = android.util.TypedValue()
+        val value = TypedValue()
         assertTrue(context.theme.resolveAttribute(android.R.attr.isLightTheme, value, true))
         return value.data != 0
     }
-    @Test fun platformThemeIsLightInDayMode() { assertTrue(nativeThemeIsLight(false)) }
-    @Test fun platformThemeIsDarkInNightMode() { assertFalse(nativeThemeIsLight(true)) }
+
+    @Test fun platformThemeIsLightInDayMode() {
+        assertTrue(nativeThemeIsLight(false))
+    }
+
+    @Test fun platformThemeIsDarkInNightMode() {
+        assertFalse(nativeThemeIsLight(true))
+    }
 }

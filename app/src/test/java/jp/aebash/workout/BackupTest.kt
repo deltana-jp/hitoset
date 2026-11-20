@@ -1,6 +1,7 @@
 package jp.aebash.workout
 
-import org.junit.Assert.*
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
 import org.junit.Test
 
 /** The backup file and what it may hold. Expected values are written by hand, not produced by the encoder. */
@@ -9,7 +10,9 @@ class BackupTest {
     private fun id(n: Int) = "00000000-0000-0000-0000-${n.toString().padStart(12, '0')}"
     private val pullUp = Exercise("custom-" + id(900), "懸垂", Kind.BODYWEIGHT)
     private val pullUpJson = """{"id":"${pullUp.id}","name":"懸垂","kind":"BODYWEIGHT"}"""
-    private fun rejects(text: String) { assertThrows(Exception::class.java) { Backup.decode(text) } }
+    private fun rejects(text: String) {
+        assertThrows(Exception::class.java) { Backup.decode(text) }
+    }
 
     private val fixture = """
         {"format":"hitoset","version":1,"exercises":[],"sets":[
@@ -35,13 +38,24 @@ class BackupTest {
         // Whitespace after the document is not content.
         assertEquals(expected(), decodeSets(fixture + " \n\t"))
     }
+
     @Test fun addedExercisesTravelWithTheFile() {
-        val data = BackupData(listOf(SetRecord(id(1), day, pullUp.id, null, 8, null, null, false)), listOf(pullUp))
+        val data =
+            BackupData(
+                listOf(SetRecord(id(1), day, pullUp.id, null, 8, null, null, false)),
+                listOf(pullUp)
+            )
         val decoded = Backup.decode(Backup.encode(data))
         assertEquals(data.sets, decoded.sets)
         assertEquals(data.customExercises, decoded.customExercises)
-        assertEquals(listOf(pullUp), Backup.decode("""{"format":"hitoset","version":1,"exercises":[$pullUpJson],"sets":[]}""").customExercises)
+        assertEquals(
+            listOf(pullUp),
+            Backup.decode(
+                """{"format":"hitoset","version":1,"exercises":[$pullUpJson],"sets":[]}"""
+            ).customExercises
+        )
     }
+
     @Test fun malformedFilesAreRejected() {
         listOf(
             "{bad json",
@@ -60,14 +74,22 @@ class BackupTest {
             fixture.replace("\"warmup\":true", "\"warmup\":1"),
             fixture.replace("\"weightGrams\":22500", "\"weightGrams\":22500.5"),
             fixture.replace("\"exerciseId\":\"treadmill\"", "\"exerciseId\":42"),
-            """{"format":"hitoset","version":1,"exercises":[${pullUpJson.replace("BODYWEIGHT", "x")}],"sets":[]}""",
-            """{"format":"hitoset","version":1,"exercises":[${pullUpJson.replace("\"懸垂\"", "1")}],"sets":[]}"""
+            """{"format":"hitoset","version":1,"exercises":[${pullUpJson.replace(
+                "BODYWEIGHT",
+                "x"
+            )}],"sets":[]}""",
+            """{"format":"hitoset","version":1,"exercises":[${pullUpJson.replace(
+                "\"懸垂\"",
+                "1"
+            )}],"sets":[]}"""
         ).forEach(::rejects)
     }
+
     @Test fun unsupportedVersionsAreRejected() {
         rejects("""{"format":"hitoset","version":2,"exercises":[],"sets":[]}""")
         rejects("""{"format":"hitoset","version":0,"exercises":[],"sets":[]}""")
     }
+
     @Test fun valuesOutsideWhatTheKindAllowsAreRejected() {
         listOf(
             fixture.replace("\"seconds\":45", "\"seconds\":0"),
@@ -81,11 +103,18 @@ class BackupTest {
             // and a cardio minute is never a warm-up.
             fixture.replace("\"weightGrams\":22500", "\"weightGrams\":null"),
             fixture.replace("\"plank\",\"weightGrams\":null", "\"plank\",\"weightGrams\":1000"),
-            fixture.replace("\"seconds\":600,\"side\":null,\"warmup\":false", "\"seconds\":600,\"side\":null,\"warmup\":true")
+            fixture.replace(
+                "\"seconds\":600,\"side\":null,\"warmup\":false",
+                "\"seconds\":600,\"side\":null,\"warmup\":true"
+            )
         ).forEach(::rejects)
     }
+
     @Test fun setsAndExercisesAreCheckedAgainstEachOther() {
-        fun file(exercises: String, exerciseId: String) = """{"format":"hitoset","version":1,"exercises":[$exercises],"sets":[{"id":"${id(1)}","date":"2026-11-01","exerciseId":"$exerciseId","weightGrams":null,"reps":8,"seconds":null,"side":null,"warmup":false}]}"""
+        fun file(exercises: String, exerciseId: String) =
+            """{"format":"hitoset","version":1,"exercises":[$exercises],"sets":[{"id":"${id(
+                1
+            )}","date":"2026-11-01","exerciseId":"$exerciseId","weightGrams":null,"reps":8,"seconds":null,"side":null,"warmup":false}]}"""
         assertEquals(pullUp.id, decodeSets(file(pullUpJson, pullUp.id)).single().exerciseId)
         assertEquals("push-up", decodeSets(file("", "push-up")).single().exerciseId)
         rejects(file("", pullUp.id))
@@ -96,13 +125,23 @@ class BackupTest {
         // Nor may two sets share an id.
         rejects(fixture.replace(id(2), id(1)))
     }
+
     // A backup made in code is checked as one read from a file is, so restore never needs to check again.
     @Test fun backupDataIsCheckedWhereverItIsMade() {
-        assertThrows(Exception::class.java) { BackupData(listOf(expected()[0].copy(reps = 0)), emptyList()) }
-        assertThrows(Exception::class.java) { BackupData(listOf(expected()[0], expected()[0]), emptyList()) }
-        assertThrows(Exception::class.java) { BackupData(emptyList(), listOf(pullUp.copy(id = "bench-press"))) }
+        assertThrows(Exception::class.java) {
+            BackupData(listOf(expected()[0].copy(reps = 0)), emptyList())
+        }
+        assertThrows(Exception::class.java) {
+            BackupData(listOf(expected()[0], expected()[0]), emptyList())
+        }
+        assertThrows(Exception::class.java) {
+            BackupData(emptyList(), listOf(pullUp.copy(id = "bench-press")))
+        }
     }
+
     @Test fun oversizedFileIsRefusedBeforeItIsRead() {
-        assertThrows(Exception::class.java) { Backup.read(ByteArray(Backup.MAX_BYTES + 1).inputStream()) }
+        assertThrows(Exception::class.java) {
+            Backup.read(ByteArray(Backup.MAX_BYTES + 1).inputStream())
+        }
     }
 }

@@ -1,14 +1,24 @@
 package jp.aebash.workout
 
-import androidx.sqlite.db.SupportSQLiteDatabase
-import androidx.compose.ui.test.*
-import androidx.compose.ui.test.junit4.v2.createComposeRule
-import androidx.lifecycle.viewModelScope
-import androidx.test.core.app.ApplicationProvider
 import android.app.Application
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isEnabled
+import androidx.compose.ui.test.isRoot
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.lifecycle.viewModelScope
+import androidx.sqlite.db.SupportSQLiteDatabase
+import androidx.test.core.app.ApplicationProvider
 import kotlinx.coroutines.cancel
-import org.junit.Assert.*
 import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -30,9 +40,13 @@ class UiRecoveryTest {
         vm = WorkoutViewModel(app, db)
         compose.setContent { HitoTheme { WorkoutApp(vm) } }
         // Reading the semantics lets Robolectric run the main looper, where the first load arrives.
-        compose.waitUntil(15000) { compose.onAllNodes(isRoot()).fetchSemanticsNodes(); vm.ready }
+        compose.waitUntil(15000) {
+            compose.onAllNodes(isRoot()).fetchSemanticsNodes()
+            vm.ready
+        }
         assertEquals(0, countRows())
     }
+
     @After fun close() {
         compose.runOnIdle { vm.viewModelScope.cancel() }
         db.close()
@@ -59,10 +73,12 @@ class UiRecoveryTest {
     @Test fun failedInsertKeepsDraftAndRetryPersistsExactlyOnce() {
         // Fail at SQLite INSERT, after UI validation and through the actual Room transaction.
         database().let { db ->
-            db.execSQL("""
+            db.execSQL(
+                """
                 CREATE TRIGGER ui_recovery_fail_insert BEFORE INSERT ON sets
                 BEGIN SELECT RAISE(ABORT, 'injected save failure'); END
-            """.trimIndent())
+                """.trimIndent()
+            )
         }
         try {
             enterSet()
@@ -79,7 +95,11 @@ class UiRecoveryTest {
             compose.onNodeWithText("閉じる").performClick()
             compose.onNodeWithText("22.5 kg").assertExists()
             compose.onNodeWithContentDescription("回数 8").assertExists()
-            compose.waitUntil(15000) { compose.onAllNodes(hasText("記録する") and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
+            compose.waitUntil(15000) {
+                compose.onAllNodes(
+                    hasText("記録する") and isEnabled()
+                ).fetchSemanticsNodes().isNotEmpty()
+            }
         } finally {
             database().let { it.execSQL("DROP TRIGGER IF EXISTS ui_recovery_fail_insert") }
         }
