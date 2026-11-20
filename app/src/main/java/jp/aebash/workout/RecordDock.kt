@@ -40,7 +40,6 @@ import java.math.BigDecimal
 import java.time.LocalDate
 import java.util.UUID
 
-// What the dock shows of the values besides the reps; null while a value the kind needs is missing.
 @Composable private fun valueText(kind: Kind, d: Draft): String? = when (kind) {
     Kind.WEIGHT -> d.weight.trim().takeIf { it.isNotEmpty() }
         ?.let { stringResource(R.string.weight_kg, it) }

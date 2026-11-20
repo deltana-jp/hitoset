@@ -25,7 +25,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import java.time.LocalDate
 
-// The sets of one day, grouped by exercise, for reading. Changes go through the record screen for that day.
 @Composable fun DayScreen(
     rows: List<SetRecord>,
     catalog: Map<String, Exercise>,

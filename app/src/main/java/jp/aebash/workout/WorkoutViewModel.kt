@@ -39,7 +39,6 @@ class WorkoutViewModel(
     var notice by mutableStateOf<UiText?>(null)
         private set
 
-    // The set the current notice can put back; it goes with that notice.
     var undoable by mutableStateOf<DeletedSet?>(null)
         private set
     var recording by mutableStateOf(false)
@@ -120,7 +119,6 @@ class WorkoutViewModel(
         undoable = null
     }
 
-    // Each notice replaces the last, and only a delete's carries a way back.
     private fun announce(t: UiText, undo: DeletedSet? = null) {
         notice = t
         undoable = undo

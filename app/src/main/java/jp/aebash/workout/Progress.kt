@@ -3,7 +3,6 @@ package jp.aebash.workout
 import androidx.annotation.StringRes
 import java.time.LocalDate
 
-// What one day of an exercise is measured by. Warm-up sets never count toward it.
 enum class Metric(@StringRes val label: Int) {
     MAX_WEIGHT(R.string.metric_max_weight),
     MAX_REPS(R.string.metric_max_reps),
@@ -17,7 +16,6 @@ fun Metric.text(value: Long): UiText = when (this) {
     Metric.LONGEST_DURATION, Metric.TOTAL_DURATION -> durationText(value)
 }
 
-// value is null on a day with nothing to measure, e.g. only warm-ups or no weight entered.
 data class DayStat(val date: LocalDate, val sets: List<SetRecord>, val value: Long?)
 
 data class DayPoint(val date: LocalDate, val value: Long)

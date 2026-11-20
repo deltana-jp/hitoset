@@ -20,7 +20,6 @@ enum class Kind(@StringRes val label: Int) {
     TIME(R.string.kind_time),
     CARDIO(R.string.kind_cardio);
 
-    // Measured in seconds rather than reps.
     val timed get() = this == TIME || this == CARDIO
     val allowsUnilateral get() = this != CARDIO
 
@@ -52,7 +51,6 @@ fun Iterable<Exercise>.nameTaken(name: String, exceptId: String) = any {
     it.id != exceptId && name in it.names
 }
 
-// The database keeps every set to an exercise.
 @Entity(
     tableName = "sets",
     foreignKeys = [
@@ -78,7 +76,6 @@ data class SetRecord(
     val warmup: Boolean
 )
 
-// A date in a backup file: ISO text, read strictly.
 object DateSerializer : KSerializer<LocalDate> {
     override val descriptor = PrimitiveSerialDescriptor("LocalDate", PrimitiveKind.STRING)
     override fun serialize(encoder: Encoder, value: LocalDate) =

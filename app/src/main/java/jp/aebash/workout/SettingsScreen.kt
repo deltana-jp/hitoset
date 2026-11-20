@@ -27,8 +27,6 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 
-// Backup and app info, a page apart from the day-to-day recording screens. Each action is a row of a list, with what
-// it does below its name; the full-width rows bring their own side margins.
 @Composable fun SettingsScreen(
     enabled: Boolean,
     onExport: () -> Unit,

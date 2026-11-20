@@ -64,7 +64,6 @@ interface SetDao {
 
 @Dao
 interface ExerciseDao {
-    // The built-in exercises first, in the order they were put in, then the added ones as they were added.
     @Query("SELECT * FROM exercises ORDER BY rowid")
     suspend fun all(): List<Exercise>
 
@@ -99,7 +98,6 @@ abstract class WorkoutDb : RoomDatabase() {
     abstract fun sets(): SetDao
     abstract fun exercises(): ExerciseDao
     companion object {
-        // A null name opens one in memory, for tests.
         fun open(context: Context, name: String? = "hitoset.db"): WorkoutDb = (
             if (name == null) {
                 Room.inMemoryDatabaseBuilder(context, WorkoutDb::class.java)

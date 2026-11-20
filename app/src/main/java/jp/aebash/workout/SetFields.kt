@@ -124,8 +124,6 @@ fun SideSelector(selected: Side, onSelect: (Side) -> Unit, modifier: Modifier = 
     }
 }
 
-// increment is what each button adds or takes away; decimal offers a keyboard with a decimal point.
-// zeroIsEmpty: a step down to zero leaves the field empty, for an optional value where nothing differs from zero.
 @Composable fun NumberInput(
     label: String,
     value: String,

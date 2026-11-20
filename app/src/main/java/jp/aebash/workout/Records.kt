@@ -4,7 +4,6 @@ import androidx.room.withTransaction
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
-// A deleted set with the row id that kept its place in the day.
 class DeletedSet(val set: SetRecord, val rowid: Long)
 
 class Records(private val db: WorkoutDb) {
@@ -37,7 +36,6 @@ class Records(private val db: WorkoutDb) {
         }
     }
 
-    // Returns what undoing the delete needs, or null when the set was already gone.
     suspend fun delete(id: String): DeletedSet? = db.withTransaction {
         val set = db.sets().find(id) ?: return@withTransaction null
         val rowid = db.sets().rowidOf(id)!!

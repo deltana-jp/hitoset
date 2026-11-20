@@ -10,7 +10,6 @@ object Rules {
     fun date(value: String): LocalDate =
         runCatching { LocalDate.parse(value) }.getOrNull() ?: fail(R.string.err_date_required)
 
-    // Kilograms as typed, to exact grams.
     fun gramsFromKg(value: String): Long {
         need(value.isNotBlank(), R.string.err_weight_required)
         need(Regex("[0-9]+(?:\\.[0-9]{1,3})?").matches(value.trim()), R.string.err_weight_format)
@@ -24,7 +23,6 @@ object Rules {
         return number
     }
 
-    // Only an added exercise is ever checked: the built-in ones come with the app.
     fun customExercise(e: Exercise): Exercise {
         need(e.custom, R.string.err_exercise_id)
         need(

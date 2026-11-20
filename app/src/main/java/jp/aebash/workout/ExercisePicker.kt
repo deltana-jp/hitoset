@@ -45,7 +45,6 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 
-// onAdd receives the current search text as a starting name. Only the user's own exercises can be edited.
 @Composable fun ExercisePicker(
     exercises: List<Exercise>,
     onPick: (String) -> Unit,

@@ -5,7 +5,6 @@ import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.platform.LocalConfiguration
 import java.util.Locale
 
-/** Supported UI languages. English is the default; anything that is not Japanese falls back to it. */
 enum class Lang {
     JA,
     EN;

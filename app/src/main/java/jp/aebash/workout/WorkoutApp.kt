@@ -57,10 +57,8 @@ import java.time.ZoneId
 import java.util.UUID
 import kotlinx.coroutines.delay
 
-// A past day opened from the history; editing is its edit mode.
 data class OpenDay(val date: LocalDate, val editing: Boolean) : Serializable
 
-// The exercise being added or renamed; name is what the name field starts from.
 data class ExerciseDraft(val id: String, val name: String) : Serializable
 
 private enum class Tab(@StringRes val label: Int, @DrawableRes val icon: Int) {
@@ -93,10 +91,6 @@ private sealed interface Screen {
     }
 }
 
-/**
- * Record today or browse history by date and exercise. Past days change only in edit mode.
- * Settings sit behind the header.
- */
 // The view model takes the Application of the activity it serves, not one a shared default factory keeps.
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -118,7 +112,6 @@ fun WorkoutApp(
     var settings by rememberSaveable { mutableStateOf(false) }
     var openDay by rememberSaveable { mutableStateOf<OpenDay?>(null) }
     var progressId by rememberSaveable { mutableStateOf<String?>(null) }
-    // The day the exercise being picked will be recorded on; null while the picker is closed.
     var pickerDate by rememberSaveable { mutableStateOf<LocalDate?>(null) }
     var exerciseDraft by rememberSaveable { mutableStateOf<ExerciseDraft?>(null) }
     var editingSet by rememberSaveable { mutableStateOf<String?>(null) }
@@ -170,7 +163,6 @@ fun WorkoutApp(
 
     val screens = rememberSaveableStateHolder()
     val topBarScroll = TopAppBarDefaults.pinnedScrollBehavior()
-    // Dates on every screen leave out the year by the same today the app keeps current.
     CompositionLocalProvider(LocalToday provides today) {
         Scaffold(
             modifier = Modifier.nestedScroll(topBarScroll.nestedScrollConnection),

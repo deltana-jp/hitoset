@@ -40,7 +40,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import kotlin.math.abs
 
-// The progress of one exercise, a page of its own: its best, a chart once there are two days, then every day.
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ProgressScreen(ex: Exercise, rows: List<SetRecord>, modifier: Modifier = Modifier) {

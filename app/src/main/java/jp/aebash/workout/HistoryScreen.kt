@@ -35,8 +35,7 @@ private enum class HistoryMode(@StringRes val label: Int) {
     BY_EXERCISE(R.string.history_by_exercise)
 }
 
-// The history tab: the recorded days, or the recorded exercises. Each list keeps its scroll position while the other
-// is shown.
+// Each list keeps its scroll position while the other is shown.
 @Composable fun HistoryScreen(
     rows: List<SetRecord>,
     catalog: Map<String, Exercise>,
@@ -68,7 +67,6 @@ private enum class HistoryMode(@StringRes val label: Int) {
     }
 }
 
-// Read-only list of recorded days, newest first.
 @Composable private fun DayList(
     rows: List<SetRecord>,
     catalog: Map<String, Exercise>,
@@ -103,7 +101,6 @@ private enum class HistoryMode(@StringRes val label: Int) {
     }
 }
 
-// Every exercise that has a record, most recently used first; the way into its progress.
 @Composable private fun ExerciseList(
     rows: List<SetRecord>,
     catalog: Map<String, Exercise>,

@@ -2,15 +2,12 @@ package jp.aebash.workout
 
 import java.time.LocalDate
 
-// The editor field an error belongs to. OTHER is shown below the fields: the date and the set as a whole.
 enum class SetField { WEIGHT, REPS, SECONDS, MINUTES, CARDIO_SECONDS, OTHER }
 
 class InvalidFieldException(val field: SetField, override val text: UiText) :
     IllegalArgumentException(text.toString()),
     Localized
 
-// The set editor's fields as typed. The exercise's kind decides which of them are read: seconds for a hold,
-// minutes and cardioSeconds for cardio, weight and reps otherwise.
 data class SetForm(
     val date: LocalDate,
     val weight: String = "",

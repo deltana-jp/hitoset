@@ -7,10 +7,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.platform.LocalResources
 
-/**
- * Text that is resolved against resources at display time, so domain/ViewModel code stays free of
- * Context and a language change is reflected without recreating state. Args may be nested UiText.
- */
+// Text that is resolved against resources at display time, so domain/ViewModel code stays free of
+// Context and a language change is reflected without recreating state. Args may be nested UiText.
 sealed interface UiText {
     data class Res(@StringRes val id: Int, val args: List<Any> = emptyList()) : UiText
     data class Plural(
