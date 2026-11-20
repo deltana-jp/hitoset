@@ -71,8 +71,8 @@ CIはないので、mainに入れる前に手元でこのコマンドを通す�
 git config blame.ignoreRevsFile .git-blame-ignore-revs
 ```
 
-- AGP 9.5.1 / Gradle 9.9.1 / Kotlin・Compose compiler plugin 2.4.21 / KSP 2.3.14 / ktlint 1.8.0
-- Compose BOM 2026.09.00 / Activity 1.13.0 / Lifecycle 2.11.0 / Room 2.8.5 / kotlinx.serialization 1.13.0 / kotlinx.coroutines 1.11.0
+- AGP 9.5.1 / Gradle 9.9.2 / Kotlin・Compose compiler plugin 2.4.21 / KSP 2.3.14 / ktlint 1.8.0
+- Compose BOM 2026.09.00 / Activity 1.13.0 / Lifecycle 2.11.1 / Room 2.8.5 / kotlinx.serialization 1.13.0 / kotlinx.coroutines 1.11.0
 - target/compile SDK 37、min SDK 26
 - Room schema v1を `app/schemas` に出力。DBはセットと種目の2テーブル。
 - 初回ビルドとRobolectricテストはGoogle Maven/Maven Central等から依存ライブラリを取得する。
