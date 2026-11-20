@@ -8,7 +8,6 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.lifecycle.ViewModelProvider
 import java.time.Instant
-import java.time.LocalDate
 import java.util.TimeZone
 import org.junit.After
 import org.junit.Assert.assertEquals

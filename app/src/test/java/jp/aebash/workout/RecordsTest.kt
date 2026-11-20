@@ -1,7 +1,6 @@
 package jp.aebash.workout
 
 import android.content.Context
-import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import java.time.LocalDate
 import java.util.UUID
