@@ -143,7 +143,6 @@
     <string name="backup_format_note">JSON形式のファイルを保存します。端末が使えなくなったときに備えて、端末の外にも保管してください。</string>
     <string name="about_title">このアプリについて</string>
     <string name="about_version">バージョン %1$s</string>
-    <string name="about_privacy">記録はこの端末の中だけに保存します。アプリは通信の権限を持たず、どこにもデータを送りません。</string>
     <string name="about_licenses">オープンソースライセンス</string>
     <string name="side_left">左</string>
     <string name="side_right">右</string>

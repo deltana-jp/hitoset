@@ -58,8 +58,7 @@ import androidx.compose.ui.unit.dp
         HorizontalDivider(Modifier.padding(vertical = 8.dp))
         SectionHeading(stringResource(R.string.about_title))
         ListItem(
-            headlineContent = { Text(stringResource(R.string.about_version, version)) },
-            supportingContent = { Text(stringResource(R.string.about_privacy)) }
+            headlineContent = { Text(stringResource(R.string.about_version, version)) }
         )
         ActionRow(stringResource(R.string.about_licenses), supporting = null, enabled = true) {
             licenses = true

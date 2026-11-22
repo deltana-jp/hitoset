@@ -148,7 +148,6 @@
     <string name="backup_format_note">Saves a JSON file. Keep a copy outside this device so you can restore your records.</string>
     <string name="about_title">About</string>
     <string name="about_version">Version %1$s</string>
-    <string name="about_privacy">Your records stay on this device. The app has no network access and sends no data anywhere.</string>
     <string name="about_licenses">Open source licenses</string>
     <string name="side_left">Left</string>
     <string name="side_right">Right</string>
