@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -262,7 +263,9 @@ fun WorkoutApp(
                     .padding(padding)
                     .consumeWindowInsets(padding)
                     .imePadding()
+                    .wrapContentWidth()
                     .widthIn(max = 640.dp)
+                    .fillMaxWidth()
             ) {
                 if (!vm.ready) {
                     LinearProgressIndicator(Modifier.fillMaxWidth())
