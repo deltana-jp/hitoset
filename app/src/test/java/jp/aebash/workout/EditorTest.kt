@@ -92,6 +92,7 @@ class EditorTest {
         editor("bench-press", close = { closed = true }) { saved = true }
         compose.onNodeWithText("回数").performTextReplacement("8")
         compose.onNodeWithText("キャンセル").performClick()
+        compose.onNodeWithText("破棄").performClick()
         compose.runOnIdle {
             assertFalse(saved)
             assertTrue(closed)

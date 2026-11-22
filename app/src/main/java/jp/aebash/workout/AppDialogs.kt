@@ -39,6 +39,19 @@ import androidx.compose.ui.res.stringResource
     )
 }
 
+@Composable fun DiscardDialog(onDiscard: () -> Unit, onKeep: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onKeep,
+        title = { Text(stringResource(R.string.discard_title)) },
+        confirmButton = {
+            TextButton(onClick = onDiscard) { Text(stringResource(R.string.discard)) }
+        },
+        dismissButton = {
+            TextButton(onClick = onKeep) { Text(stringResource(R.string.keep_editing)) }
+        }
+    )
+}
+
 @Composable fun ErrorDialog(message: UiText, onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,

@@ -119,11 +119,16 @@ private fun ExerciseRow(e: Exercise, onPick: (String) -> Unit, onEdit: (Exercise
     var kind by rememberSaveable(id) { mutableStateOf(existing?.kind ?: Kind.WEIGHT) }
     var unilateral by rememberSaveable(id) { mutableStateOf(existing?.unilateral ?: false) }
     var error by rememberSaveable(id) { mutableStateOf<String?>(null) }
+    var discarding by rememberSaveable(id) { mutableStateOf(false) }
+    val changed = name != (existing?.name ?: initialName) ||
+        kind != (existing?.kind ?: Kind.WEIGHT) ||
+        unilateral != (existing?.unilateral ?: false)
+    val close = { if (changed) discarding = true else onClose() }
     val nameFocus = remember { FocusRequester() }
     LaunchedEffect(error) { if (error != null) nameFocus.requestFocus() }
     val resources = LocalResources.current
     AlertDialog(
-        onDismissRequest = onClose,
+        onDismissRequest = close,
         title = {
             Text(
                 stringResource(
@@ -223,8 +228,9 @@ private fun ExerciseRow(e: Exercise, onPick: (String) -> Unit, onEdit: (Exercise
                 }
             }) { Text(stringResource(R.string.exercise_save)) }
         },
-        dismissButton = { TextButton(onClick = onClose) { Text(stringResource(R.string.cancel)) } }
+        dismissButton = { TextButton(onClick = close) { Text(stringResource(R.string.cancel)) } }
     )
+    if (discarding) DiscardDialog(onDiscard = onClose, onKeep = { discarding = false })
 }
 
 // Wraps instead of scrolling sideways, so no choice is hidden off the edge of the dialog. Exactly one is chosen,

@@ -59,11 +59,16 @@ fun SetEditor(
     var warmup by rememberSaveable(id) { mutableStateOf(existing.warmup) }
     var error by rememberSaveable(id) { mutableStateOf<Pair<SetField, String>?>(null) }
     var pickingDate by rememberSaveable(id) { mutableStateOf(false) }
+    var discarding by rememberSaveable(id) { mutableStateOf(false) }
+    val changed = date != existing.date || values != Draft.of(existing) ||
+        side != existing.side || warmup != existing.warmup
+    val close = { if (changed) discarding = true else onClose() }
     val resources = LocalResources.current
     Dialog(
-        onDismissRequest = onClose,
+        onDismissRequest = close,
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
+        if (discarding) DiscardDialog(onDiscard = onClose, onKeep = { discarding = false })
         // Inside the editor's window, so a picker restored with the activity opens after the editor and stays on top.
         if (pickingDate) {
             DayPickerDialog(
@@ -148,7 +153,7 @@ fun SetEditor(
                         )
                     ) { Text(stringResource(R.string.delete)) }
                     TextButton(
-                        onClick = onClose,
+                        onClick = close,
                         modifier = Modifier.weight(1f).heightIn(min = 48.dp)
                     ) { Text(stringResource(R.string.cancel)) }
                 }

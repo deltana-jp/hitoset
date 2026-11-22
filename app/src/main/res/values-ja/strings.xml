@@ -165,4 +165,7 @@
     <string name="change_values">値を変える</string>
     <string name="values_title">%1$sの値</string>
     <string name="apply">決定</string>
+    <string name="discard_title">変更を破棄しますか？</string>
+    <string name="discard">破棄</string>
+    <string name="keep_editing">編集を続ける</string>
 </resources>

@@ -12,6 +12,7 @@ import androidx.compose.ui.test.performTextReplacement
 import java.time.LocalDate
 import java.util.UUID
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -26,7 +27,7 @@ class ExercisePickerTest {
     private fun row(date: LocalDate, exerciseId: String) =
         SetRecord(UUID.randomUUID().toString(), date, exerciseId, null, 10, null, null, false)
 
-    @Test fun exerciseDraftClosesWithoutConfirmation() {
+    @Test fun changedExerciseDraftAsksBeforeDiscarding() {
         var closed = false
         compose.setContent {
             HitoTheme {
@@ -37,7 +38,11 @@ class ExercisePickerTest {
         }
         compose.onNodeWithText("種目名").performTextReplacement("変更後")
         compose.onNodeWithText("キャンセル").performClick()
-        compose.onNodeWithText("入力に戻る").assertDoesNotExist()
+        compose.onNodeWithText("編集を続ける").performClick()
+        compose.onNodeWithText("変更後").assertExists()
+        compose.runOnIdle { assertFalse(closed) }
+        compose.onNodeWithText("キャンセル").performClick()
+        compose.onNodeWithText("破棄").performClick()
         compose.runOnIdle { assertTrue(closed) }
     }
 

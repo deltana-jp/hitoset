@@ -142,13 +142,11 @@ fun RecordDock(
             ex,
             side,
             date,
-            draft,
-            onDone = {
-                onDraftChange(it)
-                editing = false
-            },
-            onDismiss = { editing = false }
-        )
+            draft
+        ) {
+            onDraftChange(it)
+            editing = false
+        }
     }
 }
 
@@ -159,15 +157,14 @@ private fun ValuesSheet(
     side: Side?,
     date: LocalDate,
     start: Draft,
-    onDone: (Draft) -> Unit,
-    onDismiss: () -> Unit
+    onDone: (Draft) -> Unit
 ) {
     var d by rememberSaveable { mutableStateOf(start) }
     var error by remember { mutableStateOf<Pair<SetField, String>?>(null) }
     fun err(f: SetField) = error?.takeIf { it.first == f }?.second
     val resources = LocalResources.current
     ModalBottomSheet(
-        onDismissRequest = onDismiss,
+        onDismissRequest = { onDone(d) },
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     ) {
         Column(

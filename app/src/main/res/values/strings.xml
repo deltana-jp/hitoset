@@ -171,4 +171,7 @@
     <string name="change_values">Change values</string>
     <string name="values_title">%1$s</string>
     <string name="apply">Apply</string>
+    <string name="discard_title">Discard your changes?</string>
+    <string name="discard">Discard</string>
+    <string name="keep_editing">Keep editing</string>
 </resources>
