@@ -23,8 +23,6 @@
     <string name="editor_edit">Edit set</string>
     <string name="seconds_label">Time (seconds)</string>
     <string name="seconds_name">Seconds</string>
-    <string name="seconds_hint">1 min = 60 s.</string>
-    <string name="seconds_hint_current">1 min = 60 s. Currently %1$d min %2$d s</string>
     <string name="weight_label">Weight (kg)</string>
     <string name="added_weight_label">Added weight (kg, optional)</string>
     <string name="weight_added">Bodyweight + %1$s kg</string>
@@ -169,7 +167,6 @@
     <string name="exercise_unilateral_new">Record each side separately (cannot be changed later)</string>
     <string name="exercise_unilateral_fixed">Record each side separately (cannot be changed)</string>
     <string name="change_values">Change values</string>
-    <string name="values_title">%1$s</string>
     <string name="apply">Apply</string>
     <string name="discard_title">Discard your changes?</string>
     <string name="discard">Discard</string>

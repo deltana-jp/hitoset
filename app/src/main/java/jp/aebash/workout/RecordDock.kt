@@ -36,7 +36,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import java.math.BigDecimal
 import java.time.LocalDate
 import java.util.UUID
 
@@ -188,7 +187,7 @@ private fun ValuesSheet(
             // Beside the title, so the keyboard never covers it.
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    stringResource(R.string.values_title, name),
+                    name,
                     style = MaterialTheme.typography.titleLarge,
                     modifier = Modifier.weight(1f).semantics { heading() }
                 )
@@ -196,7 +195,7 @@ private fun ValuesSheet(
                     Text(stringResource(R.string.apply))
                 }
             }
-            SetValueFields(ex.kind, d, { d = it }, ::err, secondsStep = BigDecimal(5))
+            SetValueFields(ex.kind, d, { d = it }, ::err)
             err(SetField.OTHER)?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         }
     }

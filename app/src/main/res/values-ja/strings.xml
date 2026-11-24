@@ -23,8 +23,6 @@
     <string name="editor_edit">セットを編集</string>
     <string name="seconds_label">時間（秒）</string>
     <string name="seconds_name">秒数</string>
-    <string name="seconds_hint">1分 = 60秒。</string>
-    <string name="seconds_hint_current">1分 = 60秒。現在 %1$d分 %2$d秒</string>
     <string name="weight_label">重量（kg）</string>
     <string name="added_weight_label">加重（kg・任意）</string>
     <string name="weight_added">自重＋%1$s kg</string>
@@ -163,7 +161,6 @@
     <string name="exercise_unilateral_new">左右別に記録する（あとから変更できません）</string>
     <string name="exercise_unilateral_fixed">左右別に記録する（変更できません）</string>
     <string name="change_values">値を変える</string>
-    <string name="values_title">%1$sの値</string>
     <string name="apply">決定</string>
     <string name="discard_title">変更を破棄しますか？</string>
     <string name="discard">破棄</string>

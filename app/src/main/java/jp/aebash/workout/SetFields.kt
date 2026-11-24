@@ -32,13 +32,11 @@ import java.math.BigDecimal
 
 // The fields of a set's values that the kind reads. The kind says what the weight is: the load, which a weight
 // exercise needs, or an optional added load on a bodyweight one, which comes after the reps it qualifies.
-// secondsStep is what the buttons of a hold's seconds add or take away.
 @Composable fun SetValueFields(
     kind: Kind,
     values: Draft,
     onChange: (Draft) -> Unit,
     error: (SetField) -> String?,
-    secondsStep: BigDecimal,
     modifier: Modifier = Modifier
 ) {
     val kg = BigDecimal("2.5")
@@ -80,14 +78,23 @@ import java.math.BigDecimal
                 )
             }
 
-            Kind.TIME -> NumberInput(
-                stringResource(R.string.seconds_label),
-                values.seconds,
-                { onChange(values.copy(seconds = it)) },
-                secondsStep,
-                decimal = false,
-                error = error(SetField.SECONDS)
-            )
+            Kind.TIME -> {
+                NumberInput(
+                    stringResource(R.string.seconds_label),
+                    values.seconds,
+                    { onChange(values.copy(seconds = it)) },
+                    BigDecimal(5),
+                    decimal = false,
+                    error = error(SetField.SECONDS)
+                )
+                values.seconds.trim().toLongOrNull()?.takeIf { it >= 60 }?.let { seconds ->
+                    Text(
+                        durationText(seconds).str(),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
 
             Kind.CARDIO -> {
                 NumberInput(

@@ -41,7 +41,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import java.math.BigDecimal
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -113,17 +112,8 @@ fun SetEditor(
                         ex.kind,
                         values,
                         { values = it },
-                        { f -> error?.takeIf { it.first == f }?.second },
-                        secondsStep = BigDecimal(30)
+                        { f -> error?.takeIf { it.first == f }?.second }
                     )
-                    if (ex.kind == Kind.TIME) {
-                        Text(
-                            values.seconds.toIntOrNull()?.let {
-                                stringResource(R.string.seconds_hint_current, it / 60, it % 60)
-                            } ?: stringResource(R.string.seconds_hint),
-                            style = MaterialTheme.typography.bodySmall
-                        )
-                    }
                     if (ex.kind.allowsWarmup) {
                         LabeledCheckbox(stringResource(R.string.warmup), warmup) { warmup = it }
                     }
