@@ -20,9 +20,6 @@ class BackupData(val sets: List<SetRecord>, val customExercises: List<Exercise>)
             R.string.err_duplicate_exercise_id
         )
         val catalog = (Exercises.builtIn + customExercises).associateBy { it.id }
-        customExercises.forEach {
-            need(!catalog.values.nameTaken(it.name, it.id), R.string.err_exercise_name_taken)
-        }
         sets.forEach { Rules.validate(it, catalog::get) }
         need(sets.map { it.id }.distinct().size == sets.size, R.string.err_duplicate_id)
     }

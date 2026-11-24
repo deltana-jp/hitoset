@@ -220,7 +220,12 @@ private fun ExerciseRow(e: Exercise, onPick: (String) -> Unit, onEdit: (Exercise
                             unilateral = unilateral && kind.allowsUnilateral
                         )
                     )
-                    need(!catalog.values.nameTaken(e.name, id), R.string.err_exercise_name_taken)
+                    if (existing == null || existing.name != e.name) {
+                        need(
+                            !catalog.values.nameTaken(e.name, id),
+                            R.string.err_exercise_name_taken
+                        )
+                    }
                     error = null
                     onSave(e)
                 } catch (e: RuntimeException) {

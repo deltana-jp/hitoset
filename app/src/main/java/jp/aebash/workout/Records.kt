@@ -72,7 +72,9 @@ class Records(private val db: WorkoutDb) {
             old == null || (old.kind == e.kind && old.unilateral == e.unilateral),
             R.string.err_kind_fixed
         )
-        need(!all.nameTaken(e.name, e.id), R.string.err_exercise_name_taken)
+        if (old == null || old.name != e.name) {
+            need(!all.nameTaken(e.name, e.id), R.string.err_exercise_name_taken)
+        }
         db.exercises().put(e)
     }
     suspend fun deleteExercise(id: String) = db.withTransaction {

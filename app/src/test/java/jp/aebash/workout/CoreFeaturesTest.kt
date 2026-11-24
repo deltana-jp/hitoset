@@ -149,6 +149,21 @@ class CustomExerciseTest {
         assertEquals(Exercises.builtIn + extra, records.allExercises())
         assertEquals(listOf(extra.id), records.all().map { it.exerciseId })
     }
+
+    @Test fun restoredCustomWithBuiltInNameCoexistsAndSavesUnchanged() = runBlocking<Unit> {
+        val legacy = custom(903, "懸垂", Kind.BODYWEIGHT)
+        val row = set(1, ymd("2026-11-01"), legacy.id, grams = null)
+        records.restore(BackupData(listOf(row), listOf(legacy)))
+        assertEquals(Exercises.builtIn + legacy, records.allExercises())
+        assertEquals(listOf(row), records.all())
+        // Saving without renaming stays valid; renaming onto a taken name is blocked.
+        records.saveExercise(legacy)
+        assertThrows(Exception::class.java) {
+            runBlocking { records.saveExercise(legacy.named("ベンチプレス")) }
+        }
+        records.saveExercise(legacy.named("加重懸垂"))
+        assertEquals("加重懸垂", records.allExercises().last().name)
+    }
 }
 
 @RunWith(RobolectricTestRunner::class)

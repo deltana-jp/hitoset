@@ -123,8 +123,13 @@ class BackupTest {
         assertEquals("push-up", decodeSets(file("", "push-up")).single().exerciseId)
         rejects(file("", customExercise.id))
         rejects(fixture.replace("treadmill", "not-a-known-exercise"))
-        // An added exercise may not take a built-in name, nor appear twice.
-        rejects(file(customExerciseJson.replace("斜め懸垂", "ベンチプレス"), customExercise.id))
+        // A custom exercise from an older backup may share a name with a built-in added later;
+        // identity is by id, so duplicate ids are still rejected.
+        val sameName = customExerciseJson.replace("斜め懸垂", "ベンチプレス")
+        assertEquals(
+            customExercise.id,
+            decodeSets(file(sameName, customExercise.id)).single().exerciseId
+        )
         rejects(file("$customExerciseJson,$customExerciseJson", customExercise.id))
         // Nor may two sets share an id.
         rejects(fixture.replace(id(2), id(1)))

@@ -9,6 +9,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -35,6 +36,7 @@ class RecordsTest {
 
     @Test fun seedKindsAndIds() = runBlocking {
         assertEquals(48, Exercises.builtIn.map { it.id }.distinct().size)
+        assertTrue(Exercises.builtIn.none { it.custom })
         assertEquals(Exercises.builtIn, records.allExercises())
     }
 
@@ -183,6 +185,39 @@ class RecordsTest {
         assertEquals(a, Records(reopened).all().single())
         reopened.close()
         context.deleteDatabase(name)
+        Unit
+    }
+
+    @Test fun reopenSyncsBuiltInAdditionsAndRenamesWithoutTouchingUserData() = runBlocking {
+        val name = "sync-${UUID.randomUUID()}.db"
+        val custom = Exercise("${CUSTOM_ID_PREFIX}sync-test", "斜め懸垂", Kind.BODYWEIGHT)
+        val a = sample()
+        try {
+            val fileDb = WorkoutDb.open(context, name)
+            try {
+                val r = Records(fileDb)
+                r.saveExercise(custom)
+                r.save(a, false)
+                val raw = fileDb.openHelper.writableDatabase
+                raw.execSQL("DELETE FROM exercises WHERE id = 'swimming'")
+                raw.execSQL(
+                    "UPDATE exercises SET name = '旧ベンチ', en = 'Old bench' " +
+                        "WHERE id = 'bench-press'"
+                )
+            } finally {
+                fileDb.close()
+            }
+            val reopened = WorkoutDb.open(context, name)
+            try {
+                val r = Records(reopened)
+                assertEquals(Exercises.builtIn + custom, r.allExercises())
+                assertEquals(listOf(a), r.all())
+            } finally {
+                reopened.close()
+            }
+        } finally {
+            context.deleteDatabase(name)
+        }
         Unit
     }
 

@@ -101,14 +101,33 @@ abstract class WorkoutDb : RoomDatabase() {
             }
             )
             .addCallback(object : Callback() {
-                override fun onCreate(db: SupportSQLiteDatabase) = seed(db)
+                override fun onOpen(db: SupportSQLiteDatabase) {
+                    if (!db.isReadOnly) syncBuiltIn(db)
+                }
             })
             .build()
-        private fun seed(db: SupportSQLiteDatabase) = Exercises.builtIn.forEach { e ->
-            db.execSQL(
-                "INSERT INTO exercises (id, name, kind, en, unilateral) VALUES (?, ?, ?, ?, ?)",
-                arrayOf<Any?>(e.id, e.name, e.kind.name, e.en, if (e.unilateral) 1 else 0)
-            )
+
+        // Keeps the built-in vocabulary in sync across app updates without touching custom rows
+        // or changing an existing built-in's kind/unilateral contract.
+        private fun syncBuiltIn(db: SupportSQLiteDatabase) {
+            db.beginTransaction()
+            try {
+                Exercises.builtIn.forEach { e ->
+                    db.execSQL(
+                        "INSERT OR IGNORE INTO exercises " +
+                            "(id, name, kind, en, unilateral) VALUES (?, ?, ?, ?, ?)",
+                        arrayOf<Any?>(e.id, e.name, e.kind.name, e.en, if (e.unilateral) 1 else 0)
+                    )
+                    db.execSQL(
+                        "UPDATE exercises SET name = ?, en = ? " +
+                            "WHERE id = ? AND (name IS NOT ? OR en IS NOT ?)",
+                        arrayOf<Any?>(e.name, e.en, e.id, e.name, e.en)
+                    )
+                }
+                db.setTransactionSuccessful()
+            } finally {
+                db.endTransaction()
+            }
         }
     }
 }
