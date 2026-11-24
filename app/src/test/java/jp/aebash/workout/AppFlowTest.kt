@@ -336,4 +336,54 @@ class AppFlowTest {
         shown("45 kg × 10 回")
         compose.onNodeWithText("45 kg").assertExists()
     }
+
+    // Backfilling a past day keeps its own draft without leaking into today's dock.
+    @Test fun pastDayRecordingDoesNotLeakDraftIntoTodayDock() {
+        gone("記録を読み込んでいます")
+        val today = LocalDate.now()
+        val past = today.minusDays(5)
+        compose.closePicker()
+        compose.runOnIdle {
+            vm.save(
+                SetRecord(
+                    "00000000-0000-0000-0000-000000000011",
+                    past,
+                    "bench-press",
+                    30000,
+                    10,
+                    null,
+                    null,
+                    false
+                ),
+                false
+            ) {}
+            vm.save(
+                SetRecord(
+                    "00000000-0000-0000-0000-000000000012",
+                    today,
+                    "bench-press",
+                    60000,
+                    5,
+                    null,
+                    null,
+                    false
+                ),
+                false
+            ) {}
+        }
+        awaitRows(2)
+        compose.onNodeWithText("60 kg").assertExists()
+        // Record a 35 kg set on the past day via History.
+        compose.onNodeWithText("履歴").performClick()
+        compose.onNodeWithText(dateText(past, today, Locale.JAPANESE, weekday = true))
+            .performClick()
+        compose.onNodeWithContentDescription("編集").performClick()
+        compose.enterValues("重量（kg）" to "35", "回数" to "8")
+        compose.onNodeWithText("記録する").performClick()
+        awaitRows(3)
+        // Past day keeps 35 kg for consecutive entry, while Today still shows its latest 60 kg.
+        compose.onNodeWithText("35 kg").assertExists()
+        compose.onNodeWithText("記録").performClick()
+        compose.onNodeWithText("60 kg").assertExists()
+    }
 }

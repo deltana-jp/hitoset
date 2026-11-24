@@ -14,6 +14,8 @@ import java.time.LocalDate
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
+data class DraftKey(val date: LocalDate, val exerciseId: String, val side: Side?)
+
 class WorkoutViewModel(
     app: Application,
     private val db: WorkoutDb = WorkoutDb.open(app),
@@ -52,9 +54,9 @@ class WorkoutViewModel(
         private set
 
     private var pickerOffered = false
-    private val draftsState = mutableStateMapOf<Pair<String, Side?>, Draft>()
-    private val pendingDraftClears = mutableMapOf<Pair<String, Side?>, Pair<String, Draft?>>()
-    val drafts: Map<Pair<String, Side?>, Draft> get() = draftsState
+    private val draftsState = mutableStateMapOf<DraftKey, Draft>()
+    private val pendingDraftClears = mutableMapOf<DraftKey, Pair<String, Draft?>>()
+    val drafts: Map<DraftKey, Draft> get() = draftsState
     var recentCollapsed by mutableStateOf(prefs.getBoolean("recentCollapsed", false))
         private set
 
@@ -86,7 +88,7 @@ class WorkoutViewModel(
                         val (setId, draftAtRecord) = expected
                         if (sets.any { it.id == setId }) {
                             pending.remove()
-                            if (lastSet(sets, key.first, key.second)?.id == setId &&
+                            if (lastSet(sets, key.exerciseId, key.side)?.id == setId &&
                                 draftsState[key] == draftAtRecord
                             ) {
                                 draftsState.remove(key)
@@ -112,8 +114,8 @@ class WorkoutViewModel(
         sidesSaved[exerciseId] = side.name
         saved["sides"] = sidesSaved
     }
-    fun updateDraft(exerciseId: String, side: Side?, draft: Draft) {
-        draftsState[exerciseId to side] = draft
+    fun updateDraft(date: LocalDate, exerciseId: String, side: Side?, draft: Draft) {
+        draftsState[DraftKey(date, exerciseId, side)] = draft
     }
 
     fun offerPicker(): Boolean {
@@ -154,7 +156,7 @@ class WorkoutViewModel(
     fun record(s: SetRecord) {
         if (recording || !ready) return
         recording = true
-        val key = s.exerciseId to s.side
+        val key = DraftKey(s.date, s.exerciseId, s.side)
         val entry = s.id to draftsState[key]
         pendingDraftClears[key] = entry
         launchAction {

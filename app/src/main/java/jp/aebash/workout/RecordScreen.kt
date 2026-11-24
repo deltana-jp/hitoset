@@ -56,7 +56,7 @@ import java.time.LocalDate
     val dayRows = remember(rows, date) { rows.filter { it.date == date } }
     val selectedId =
         vm.selected[date] ?: dayRows.lastOrNull()?.exerciseId ?: choices.firstOrNull()?.id
-    val showChoices = choices.size > 1 || choices.any { it.id != selectedId }
+    val showChoices = choices.any { it.id != selectedId }
     val ex = selectedId?.let(catalog::get)
     val side = ex?.let { if (it.unilateral) vm.sides[it.id] ?: Side.LEFT else null }
     val sets = remember(dayRows, ex?.id) {
@@ -151,9 +151,9 @@ import java.time.LocalDate
                 side,
                 date,
                 rows,
-                saved = vm.drafts[ex.id to side],
+                saved = vm.drafts[DraftKey(date, ex.id, side)],
                 recording = vm.recording,
-                onDraftChange = { vm.updateDraft(ex.id, side, it) },
+                onDraftChange = { vm.updateDraft(date, ex.id, side, it) },
                 onSideChange = { vm.chooseSide(ex.id, it) },
                 onRecord = vm::record
             )
