@@ -53,6 +53,7 @@ class WorkoutViewModel(
 
     private var pickerOffered = false
     private val draftsState = mutableStateMapOf<Pair<String, Side?>, Draft>()
+    private val pendingDraftClears = mutableMapOf<Pair<String, Side?>, Pair<String, Draft?>>()
     val drafts: Map<Pair<String, Side?>, Draft> get() = draftsState
     var recentCollapsed by mutableStateOf(prefs.getBoolean("recentCollapsed", false))
         private set
@@ -77,6 +78,21 @@ class WorkoutViewModel(
                     exercises = ordered
                     catalog = ordered.associateBy { it.id }
                     rows = sets
+                    // Clear the dock draft once the recorded set lands as the latest set, so a later edit to it
+                    // flows straight back into the dock without flickering.
+                    val pending = pendingDraftClears.entries.iterator()
+                    while (pending.hasNext()) {
+                        val (key, expected) = pending.next()
+                        val (setId, draftAtRecord) = expected
+                        if (sets.any { it.id == setId }) {
+                            pending.remove()
+                            if (lastSet(sets, key.first, key.second)?.id == setId &&
+                                draftsState[key] == draftAtRecord
+                            ) {
+                                draftsState.remove(key)
+                            }
+                        }
+                    }
                     ready = true
                 }
             } catch (e: Exception) {
@@ -138,9 +154,15 @@ class WorkoutViewModel(
     fun record(s: SetRecord) {
         if (recording || !ready) return
         recording = true
+        val key = s.exerciseId to s.side
+        val entry = s.id to draftsState[key]
+        pendingDraftClears[key] = entry
         launchAction {
             try {
                 records.save(s, editing = false)
+            } catch (e: Exception) {
+                if (pendingDraftClears[key] == entry) pendingDraftClears.remove(key)
+                throw e
             } finally {
                 recording = false
             }

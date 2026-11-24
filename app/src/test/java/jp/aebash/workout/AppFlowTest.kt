@@ -1,6 +1,7 @@
 package jp.aebash.workout
 
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
@@ -15,12 +16,14 @@ import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.lifecycle.ViewModelProvider
@@ -305,5 +308,29 @@ class AppFlowTest {
             )
         }
         compose.onNodeWithText("日付別").assertIsSelected()
+    }
+
+    // Dismissing the values sheet without Apply discards unsaved changes, and editing the latest
+    // recorded set flows straight into the dock for the next set.
+    @Test fun dismissedSheetDiscardsDraftAndEditedLatestSetUpdatesDock() {
+        gone("記録を読み込んでいます")
+        compose.startSet()
+        compose.enterValues("重量（kg）" to "40", "回数" to "10")
+        compose.onNodeWithText("記録する").performClick()
+        compose.awaitSetLines(1)
+        // Dismissing the sheet with an invalid or unapplied value leaves the dock at 40 kg.
+        compose.onNodeWithContentDescription("値を変える").performClick()
+        compose.onNodeWithText("重量（kg）").performTextReplacement("")
+        compose.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsActions.Dismiss))
+            .onFirst()
+            .performSemanticsAction(SemanticsActions.Dismiss)
+        gone("決定")
+        compose.onNodeWithText("40 kg").assertExists()
+        // Editing the latest set updates the dock without needing to reopen the sheet.
+        compose.onNodeWithContentDescription("1 セット目").performClick()
+        compose.onNodeWithText("重量（kg）").performTextReplacement("45")
+        compose.onNodeWithText("保存する").performClick()
+        shown("45 kg × 10 回")
+        compose.onNodeWithText("45 kg").assertExists()
     }
 }
