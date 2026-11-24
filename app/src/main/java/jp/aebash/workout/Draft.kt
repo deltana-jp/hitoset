@@ -21,9 +21,9 @@ data class Draft(
             Kind.CARDIO -> Draft(minutes = "10", cardioSeconds = "0")
         }
 
-        fun start(rows: List<SetRecord>, ex: Exercise, side: Side?): Draft {
-            val last = lastSet(rows, ex.id, side)
-                ?: side?.let { s -> lastSet(rows, ex.id, Side.entries.first { it != s }) }
+        fun start(rows: List<SetRecord>, ex: Exercise, side: Side?, date: LocalDate): Draft {
+            val last = lastSet(rows, ex.id, side, date)
+                ?: side?.let { s -> lastSet(rows, ex.id, Side.entries.first { it != s }, date) }
             return last?.let(::of) ?: default(ex.kind)
         }
         fun of(s: SetRecord) = Draft(

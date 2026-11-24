@@ -27,6 +27,7 @@ class ProgressTest {
                 set(4, ymd("2026-11-01"), "plank", null, null, 30)
             )
         assertEquals(id(2), lastSet(rows, "bench-press", null)?.id)
+        assertEquals(id(3), lastSet(rows, "bench-press", null, ymd("2026-11-02"))?.id)
         assertNull(lastSet(rows, "deadlift", null))
     }
 

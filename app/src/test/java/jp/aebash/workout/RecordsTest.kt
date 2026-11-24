@@ -202,6 +202,7 @@ class RecordsTest {
         records.save(sample(ymd("2026-10-05")).copy(exerciseId = "bench-press"), false)
         records.save(sample(ymd("2026-10-06")).copy(exerciseId = "barbell-squat"), false)
         records.save(sample(ymd("2026-10-06")).copy(exerciseId = "deadlift"), false)
+        records.save(sample(ymd("2026-10-06")).copy(exerciseId = "barbell-squat"), false)
         records.save(
             sample(ymd("2026-10-03")).copy(
                 exerciseId = "walking",
@@ -211,10 +212,10 @@ class RecordsTest {
             ),
             false
         )
-        // Backfilling an older date for barbell-squat must not move it ahead of deadlift on 2026-10-06.
-        records.save(sample(ymd("2026-10-02")).copy(exerciseId = "barbell-squat"), false)
+        // Backfilling an older date for deadlift must not move it ahead of barbell-squat on 2026-10-06.
+        records.save(sample(ymd("2026-10-02")).copy(exerciseId = "deadlift"), false)
         assertEquals(
-            listOf("deadlift", "barbell-squat", "bench-press", "walking"),
+            listOf("barbell-squat", "deadlift", "bench-press", "walking"),
             records.snapshots.first().second.take(4).map { it.id }
         )
     }

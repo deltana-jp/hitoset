@@ -4,8 +4,16 @@ import java.time.LocalDate
 
 // rows here and below are in the database's order: newest day first, each day in the order its sets were added.
 
-fun lastSet(rows: List<SetRecord>, exerciseId: String, side: Side?): SetRecord? {
-    val sets = rows.filter { it.exerciseId == exerciseId && it.side == side }
+fun lastSet(
+    rows: List<SetRecord>,
+    exerciseId: String,
+    side: Side?,
+    onOrBefore: LocalDate? = null
+): SetRecord? {
+    val sets = rows.filter {
+        it.exerciseId == exerciseId && it.side == side &&
+            (onOrBefore == null || it.date <= onOrBefore)
+    }
     return sets.lastOrNull { it.date == sets.first().date }
 }
 
@@ -13,17 +21,23 @@ fun lastSet(rows: List<SetRecord>, exerciseId: String, side: Side?): SetRecord? 
 // recently recorded exercise first in a single O(N) pass, followed by unrecorded exercises.
 fun exercisesByLastRecorded(rows: List<SetRecord>, exercises: List<Exercise>): List<Exercise> {
     val catalog = exercises.associateBy { it.id }
-    val ordered = LinkedHashSet<Exercise>(exercises.size)
+    val seen = HashSet<String>(exercises.size)
+    val ordered = ArrayList<Exercise>(exercises.size)
     var start = 0
     while (start < rows.size) {
         val day = rows[start].date
         var end = start + 1
         while (end < rows.size && rows[end].date == day) end++
-        for (i in end - 1 downTo start) ordered.add(catalog.getValue(rows[i].exerciseId))
+        for (i in end - 1 downTo start) {
+            val id = rows[i].exerciseId
+            if (seen.add(id)) ordered.add(catalog.getValue(id))
+        }
         start = end
     }
-    ordered.addAll(exercises)
-    return ordered.toList()
+    for (e in exercises) {
+        if (seen.add(e.id)) ordered.add(e)
+    }
+    return ordered
 }
 
 fun recentExercises(

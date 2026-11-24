@@ -88,7 +88,7 @@ class WorkoutViewModel(
                         val (setId, draftAtRecord) = expected
                         if (sets.any { it.id == setId }) {
                             pending.remove()
-                            if (lastSet(sets, key.exerciseId, key.side)?.id == setId &&
+                            if (lastSet(sets, key.exerciseId, key.side, key.date)?.id == setId &&
                                 draftsState[key] == draftAtRecord
                             ) {
                                 draftsState.remove(key)

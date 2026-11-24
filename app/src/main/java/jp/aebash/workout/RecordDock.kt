@@ -70,9 +70,9 @@ fun RecordDock(
     onSideChange: (Side) -> Unit,
     onRecord: (SetRecord) -> Unit
 ) {
-    val initial = remember(rows, ex.id, side) { Draft.start(rows, ex, side) }
+    val initial = remember(rows, ex.id, side, date) { Draft.start(rows, ex, side, date) }
     val draft = saved ?: initial
-    var editing by rememberSaveable(ex.id, side) { mutableStateOf(false) }
+    var editing by rememberSaveable(date, ex.id, side) { mutableStateOf(false) }
     Surface(
         Modifier.fillMaxWidth(),
         color = MaterialTheme.colorScheme.surfaceContainer,

@@ -373,16 +373,22 @@ class AppFlowTest {
         }
         awaitRows(2)
         compose.onNodeWithText("60 kg").assertExists()
-        // Record a 35 kg set on the past day via History.
+        // Record a 35 kg set on the past day via History; initial dock value comes from <= past (30 kg), not today's 60 kg.
         compose.onNodeWithText("履歴").performClick()
         compose.onNodeWithText(dateText(past, today, Locale.JAPANESE, weekday = true))
             .performClick()
         compose.onNodeWithContentDescription("編集").performClick()
+        compose.onNodeWithText("30 kg").assertExists()
         compose.enterValues("重量（kg）" to "35", "回数" to "8")
         compose.onNodeWithText("記録する").performClick()
         awaitRows(3)
-        // Past day keeps 35 kg for consecutive entry, while Today still shows its latest 60 kg.
+        // Past day shows 35 kg, and editing that set updates the past day's dock to 40 kg without affecting Today's 60 kg.
         compose.onNodeWithText("35 kg").assertExists()
+        compose.onNodeWithContentDescription("2 セット目").performClick()
+        compose.onNodeWithText("重量（kg）").performTextReplacement("40")
+        compose.onNodeWithText("保存する").performClick()
+        shown("40 kg × 8 回")
+        compose.onNodeWithText("40 kg").assertExists()
         compose.onNodeWithText("記録").performClick()
         compose.onNodeWithText("60 kg").assertExists()
     }
