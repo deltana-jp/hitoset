@@ -8,10 +8,10 @@ plugins {
     id("org.jlleitschuh.gradle.ktlint")
 }
 android {
-    namespace = "jp.aebash.workout"
+    namespace = "jp.co.deltana.hitoset"
     compileSdk { version = release(37) { minorApiLevel = 2 } }
     defaultConfig {
-        applicationId = "jp.aebash.hitoset"
+        applicationId = "jp.co.deltana.hitoset"
         manifestPlaceholders["appLabel"] = "@string/app_name"
         minSdk = 26
         targetSdk = 37
