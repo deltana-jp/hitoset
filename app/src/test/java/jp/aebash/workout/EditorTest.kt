@@ -138,7 +138,8 @@ class EditorTest {
         compose.onNodeWithContentDescription("時間（秒）を5増やす").performScrollTo().performClick()
         compose.onNodeWithText("10分 5秒").assertExists()
         compose.onNodeWithText("時間（秒）").performTextReplacement("45")
-        compose.onNodeWithText("0分 45秒").assertDoesNotExist()
+        compose.onNodeWithText("45秒").assertDoesNotExist()
+        compose.onNodeWithText("10分 5秒").assertDoesNotExist()
         compose.onNodeWithText("保存する").performClick()
         compose.runOnIdle {
             assertEquals(45, saved?.seconds)
