@@ -83,6 +83,37 @@ class ModelTest {
         assertEquals("45", rightDraft.weight)
         assertEquals(WeightUnit.LB, rightDraft.weightUnit)
 
+        // When both sides have history in different units, follow the latest exercise-wide unit.
+        val olderLeftKg = SetRecord(
+            UUID.randomUUID().toString(),
+            ymd("2026-10-01"),
+            uni.id,
+            20000,
+            WeightUnit.KG,
+            10,
+            null,
+            Side.LEFT,
+            false,
+            1000L
+        )
+        val newerRightLb = SetRecord(
+            UUID.randomUUID().toString(),
+            ymd("2026-10-02"),
+            uni.id,
+            45000,
+            WeightUnit.LB,
+            8,
+            null,
+            Side.RIGHT,
+            false,
+            2000L
+        )
+        val switchedLeft =
+            Draft.start(listOf(newerRightLb, olderLeftKg), uni, Side.LEFT, ymd("2026-10-02"))
+        assertEquals("45", switchedLeft.weight)
+        assertEquals(WeightUnit.LB, switchedLeft.weightUnit)
+        assertEquals("8", switchedLeft.reps)
+
         val fresh = Draft.start(
             emptyList(),
             builtIn("bench-press"),

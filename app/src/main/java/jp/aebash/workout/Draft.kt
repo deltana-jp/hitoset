@@ -30,9 +30,21 @@ data class Draft(
             date: LocalDate,
             defaultUnit: WeightUnit = WeightUnit.KG
         ): Draft {
-            val unit = lastWeightUnit(rows, ex.id, date) ?: defaultUnit
-            val last = lastSet(rows, ex.id, side, date)
-                ?: side?.let { s -> lastSet(rows, ex.id, Side.entries.first { it != s }, date) }
+            val latestWeighted = lastWeightedSet(rows, ex.id, date)
+            val unit = latestWeighted?.weightUnit ?: defaultUnit
+            val sameSide = lastSet(rows, ex.id, side, date)
+            val otherSide =
+                side?.let { s -> lastSet(rows, ex.id, Side.entries.first { it != s }, date) }
+            // When the other side was logged more recently in a new unit, follow that latest
+            // weighted set instead of reverting to the outdated unit on this side.
+            val last = when {
+                sameSide == null -> otherSide
+
+                sameSide.weightUnit != null && sameSide.weightUnit != unit ->
+                    otherSide?.takeIf { it.weightUnit == unit } ?: latestWeighted ?: sameSide
+
+                else -> sameSide
+            }
             return last?.let { of(it, unit) } ?: default(ex.kind, unit)
         }
 
