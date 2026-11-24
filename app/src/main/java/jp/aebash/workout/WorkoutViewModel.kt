@@ -55,7 +55,7 @@ class WorkoutViewModel(
 
     private var pickerOffered = false
     private val draftsState = mutableStateMapOf<DraftKey, Draft>()
-    private val pendingDraftClears = mutableMapOf<DraftKey, Pair<String, Draft?>>()
+    private val pendingDraftClears = mutableMapOf<DraftKey, Pair<String, Draft>>()
     val drafts: Map<DraftKey, Draft> get() = draftsState
     var recentCollapsed by mutableStateOf(prefs.getBoolean("recentCollapsed", false))
         private set
@@ -157,13 +157,15 @@ class WorkoutViewModel(
         if (recording || !ready) return
         recording = true
         val key = DraftKey(s.date, s.exerciseId, s.side)
-        val entry = s.id to draftsState[key]
-        pendingDraftClears[key] = entry
+        val entry = draftsState[key]?.let { s.id to it }
+        if (entry != null) pendingDraftClears[key] = entry
         launchAction {
             try {
                 records.save(s, editing = false)
             } catch (e: Exception) {
-                if (pendingDraftClears[key] == entry) pendingDraftClears.remove(key)
+                if (entry != null && pendingDraftClears[key] == entry) {
+                    pendingDraftClears.remove(key)
+                }
                 throw e
             } finally {
                 recording = false
@@ -217,6 +219,8 @@ class WorkoutViewModel(
         val incoming = pendingImport ?: return
         launchBackupTask {
             val count = records.restore(incoming)
+            draftsState.clear()
+            pendingDraftClears.clear()
             pendingImport = null
             announce(plural(R.plurals.notice_restored, count))
         }

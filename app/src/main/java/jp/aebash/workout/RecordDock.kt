@@ -121,7 +121,6 @@ fun RecordDock(
                         if (record == null) {
                             editing = true
                         } else {
-                            onDraftChange(draft)
                             onRecord(record)
                         }
                     },
