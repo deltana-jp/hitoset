@@ -18,25 +18,27 @@ class Records(private val db: WorkoutDb) {
         }
     }
     suspend fun all() = db.sets().all()
+
     suspend fun allExercises() = Exercises.ordered(db.exercises().all())
 
     // The built-in exercises come with the app, so a backup carries only the added ones.
     suspend fun backup() = db.withTransaction {
         BackupData(db.sets().inOrderAdded(), db.exercises().all().filter { it.custom })
     }
+
     suspend fun save(record: SetRecord, editing: Boolean) = db.withTransaction {
         val exercises = db.exercises().all().associateBy { it.id }
         Rules.validate(record, exercises::get)
-        val old = db.sets().find(record.id)
+        val existing = db.sets().find(record.id)
         if (editing) {
-            need(old != null, R.string.err_record_not_found)
+            need(existing != null, R.string.err_record_not_found)
             // An update keeps the row, and so its place among the sets of its day, even on another date.
             db.sets().update(record)
-        } else if (old == null) {
+        } else if (existing == null) {
             db.sets().insert(record)
         } else {
             // A repeated submission of the same draft is idempotent.
-            need(old == record, R.string.err_already_saved)
+            need(existing == record, R.string.err_already_saved)
         }
     }
 
@@ -46,11 +48,12 @@ class Records(private val db: WorkoutDb) {
         db.sets().delete(id)
         DeletedSet(set, rowid)
     }
-    suspend fun undelete(d: DeletedSet) = db.withTransaction {
-        Rules.validate(d.set, db.exercises().all().associateBy { it.id }::get)
-        with(d.set) {
+
+    suspend fun undelete(deleted: DeletedSet) = db.withTransaction {
+        Rules.validate(deleted.set, db.exercises().all().associateBy { it.id }::get)
+        with(deleted.set) {
             db.sets().insertAt(
-                d.rowid,
+                deleted.rowid,
                 id,
                 date,
                 exerciseId,
@@ -66,19 +69,21 @@ class Records(private val db: WorkoutDb) {
     }
 
     // Adds or renames. The kind decides which fields a set holds, so it is fixed once created.
-    suspend fun saveExercise(e: Exercise) = db.withTransaction {
-        Rules.customExercise(e)
+    suspend fun saveExercise(exercise: Exercise) = db.withTransaction {
+        Rules.customExercise(exercise)
         val all = db.exercises().all()
-        val old = all.find { it.id == e.id }
+        val existing = all.find { it.id == exercise.id }
         need(
-            old == null || (old.kind == e.kind && old.unilateral == e.unilateral),
+            existing == null ||
+                (existing.kind == exercise.kind && existing.unilateral == exercise.unilateral),
             R.string.err_kind_fixed
         )
-        if (old == null || old.name != e.name) {
-            need(!all.nameTaken(e.name, e.id), R.string.err_exercise_name_taken)
+        if (existing == null || existing.name != exercise.name) {
+            need(!all.nameTaken(exercise.name, exercise.id), R.string.err_exercise_name_taken)
         }
-        db.exercises().put(e)
+        db.exercises().put(exercise)
     }
+
     suspend fun deleteExercise(id: String) = db.withTransaction {
         need(db.sets().countFor(id) == 0, R.string.err_exercise_in_use)
         db.exercises().delete(id)

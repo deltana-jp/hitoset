@@ -14,6 +14,14 @@ data class Draft(
     fun form(date: LocalDate, side: Side?, warmup: Boolean = false) =
         SetForm(date, weight, reps, seconds, minutes, cardioSeconds, side, warmup, weightUnit)
 
+    // On a plain bodyweight set with no added weight, changing only the unit toggle leaves the saved set identical.
+    fun differsFrom(other: Draft, kind: Kind): Boolean =
+        if (kind == Kind.BODYWEIGHT && weight.isBlank() && other.weight.isBlank()) {
+            copy(weightUnit = other.weightUnit) != other
+        } else {
+            this != other
+        }
+
     companion object {
         // Where nothing has been recorded yet: values that make a valid set of the kind, to be changed before the first one.
         fun default(kind: Kind, unit: WeightUnit = WeightUnit.KG) = when (kind) {
@@ -31,30 +39,31 @@ data class Draft(
             defaultUnit: WeightUnit = WeightUnit.KG
         ): Draft {
             val latestWeighted = lastWeightedSet(rows, ex.id, date)
-            val unit = latestWeighted?.weightUnit ?: defaultUnit
+            val inheritedUnit = latestWeighted?.weightUnit ?: defaultUnit
             val sameSide = lastSet(rows, ex.id, side, date)
-            val otherSide =
-                side?.let { s -> lastSet(rows, ex.id, Side.entries.first { it != s }, date) }
+            val otherSide = side?.let { lastSet(rows, ex.id, it.other, date) }
             // When the other side was logged more recently in a new unit, follow that latest
             // weighted set instead of reverting to the outdated unit on this side.
-            val last = when {
+            val sourceSet = when {
                 sameSide == null -> otherSide
 
-                sameSide.weightUnit != null && sameSide.weightUnit != unit ->
-                    otherSide?.takeIf { it.weightUnit == unit } ?: latestWeighted ?: sameSide
+                sameSide.weightUnit != null && sameSide.weightUnit != inheritedUnit ->
+                    otherSide?.takeIf { it.weightUnit == inheritedUnit }
+                        ?: latestWeighted
+                        ?: sameSide
 
                 else -> sameSide
             }
-            return last?.let { of(it, unit) } ?: default(ex.kind, unit)
+            return sourceSet?.let { of(it, inheritedUnit) } ?: default(ex.kind, inheritedUnit)
         }
 
-        fun of(s: SetRecord, fallbackUnit: WeightUnit = WeightUnit.KG) = Draft(
-            weight = s.weightMilli?.let(::weightText).orEmpty(),
-            weightUnit = s.weightUnit ?: fallbackUnit,
-            reps = s.reps?.toString().orEmpty(),
-            seconds = s.seconds?.toString().orEmpty(),
-            minutes = s.seconds?.let { (it / 60).toString() }.orEmpty(),
-            cardioSeconds = s.seconds?.let { (it % 60).toString() }.orEmpty()
+        fun of(set: SetRecord, fallbackUnit: WeightUnit = WeightUnit.KG) = Draft(
+            weight = set.weightMilli?.let(::weightText).orEmpty(),
+            weightUnit = set.weightUnit ?: fallbackUnit,
+            reps = set.reps?.toString().orEmpty(),
+            seconds = set.seconds?.toString().orEmpty(),
+            minutes = set.seconds?.let { (it / 60).toString() }.orEmpty(),
+            cardioSeconds = set.seconds?.let { (it % 60).toString() }.orEmpty()
         )
     }
 }

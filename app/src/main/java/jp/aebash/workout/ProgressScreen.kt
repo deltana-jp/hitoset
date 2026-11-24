@@ -40,6 +40,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import kotlin.math.abs
 
+private val ChartHeight = 180.dp
+private val ChartPadding = 8.dp
+private const val MAX_MARKED_POINTS = 40
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ProgressScreen(
@@ -49,7 +53,7 @@ fun ProgressScreen(
     defaultUnit: WeightUnit = WeightUnit.KG
 ) {
     var side by rememberSaveable(ex.id) { mutableStateOf(if (ex.unilateral) Side.LEFT else null) }
-    val p = remember(ex, rows, side, defaultUnit) { progress(rows, ex, side, defaultUnit) }
+    val progress = remember(ex, rows, side, defaultUnit) { progress(rows, ex, side, defaultUnit) }
     LazyColumn(
         modifier.testTag("progress"),
         verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -58,47 +62,13 @@ fun ProgressScreen(
         side?.let { current ->
             item { SideSelector(current, { side = it }, Modifier.fillMaxWidth()) }
         }
-        if (p.days.isEmpty()) item { Text(stringResource(R.string.no_records_yet)) }
-        p.best?.let { best ->
-            item {
-                Text(
-                    stringResource(R.string.best_title, stringResource(p.metric.label)),
-                    style = MaterialTheme.typography.labelLarge,
-                    modifier = Modifier.semantics { heading() }
-                )
-                Text(
-                    best.text.str(),
-                    style = MaterialTheme.typography.headlineMedium,
-                    fontWeight = FontWeight.Bold
-                )
-                Text(
-                    dateText(best.date),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                if (p.metric == Metric.MAX_WEIGHT) {
-                    estimateOneRepMax(p.days.flatMap { it.sets }, p.displayUnit)?.let { est ->
-                        // Rounded down to 0.1 unit: an estimate should not look exact.
-                        Text(
-                            stringResource(
-                                R.string.estimated_max,
-                                weightText(est.milli / 100 * 100),
-                                stringResource(est.unit.label),
-                                dateText(est.set.date),
-                                weightText(est.set.weightMilli!!),
-                                stringResource(est.set.weightUnit!!.label),
-                                est.set.reps ?: 0
-                            ),
-                            style = MaterialTheme.typography.bodySmall,
-                            modifier = Modifier.padding(top = 4.dp)
-                        )
-                    }
-                }
-            }
+        if (progress.days.isEmpty()) item { Text(stringResource(R.string.no_records_yet)) }
+        progress.best?.let { best ->
+            item { BestSummary(progress, best) }
         }
-        if (p.points.size >= 2) {
-            item { ProgressChart(p.metric, p.points) }
-        } else if (p.days.isNotEmpty()) {
+        if (progress.points.size >= 2) {
+            item { ProgressChart(progress.metric, progress.points) }
+        } else if (progress.days.isNotEmpty()) {
             item {
                 Text(
                     stringResource(R.string.chart_needs_two_days),
@@ -106,26 +76,74 @@ fun ProgressScreen(
                 )
             }
         }
-        if (p.days.isNotEmpty()) {
+        if (progress.days.isNotEmpty()) {
             item {
                 Text(
-                    pluralStringResource(R.plurals.days_recorded, p.days.size, p.days.size),
+                    pluralStringResource(
+                        R.plurals.days_recorded,
+                        progress.days.size,
+                        progress.days.size
+                    ),
                     style = MaterialTheme.typography.titleMedium,
                     modifier = Modifier.semantics { heading() }
                 )
             }
         }
-        items(p.days.asReversed(), key = { it.date.toString() }) { day ->
-            Card(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(12.dp)) {
-                    Text(dateText(day.date), style = MaterialTheme.typography.labelLarge)
-                    day.sets.forEach {
-                        Text(
-                            it.summary(ex.kind).str() +
-                                if (it.warmup) stringResource(R.string.warmup_suffix) else ""
-                        )
-                    }
-                }
+        items(progress.days.asReversed(), key = { it.date.toString() }) { day ->
+            DayHistoryCard(ex, day)
+        }
+    }
+}
+
+@Composable
+private fun BestSummary(progress: Progress, best: DayPoint) {
+    Text(
+        stringResource(R.string.best_title, stringResource(progress.metric.label)),
+        style = MaterialTheme.typography.labelLarge,
+        modifier = Modifier.semantics { heading() }
+    )
+    Text(
+        best.text.str(),
+        style = MaterialTheme.typography.headlineMedium,
+        fontWeight = FontWeight.Bold
+    )
+    Text(
+        dateText(best.date),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant
+    )
+    if (progress.metric == Metric.MAX_WEIGHT) {
+        val estimate = remember(progress) {
+            estimateOneRepMax(progress.days.flatMap { it.sets }, progress.displayUnit)
+        }
+        estimate?.let { est ->
+            // Rounded down to 0.1 unit: an estimate should not look exact.
+            val roundedDownMilli = est.milli / 100 * 100
+            Text(
+                stringResource(
+                    R.string.estimated_max,
+                    weightText(roundedDownMilli),
+                    stringResource(est.unit.label),
+                    dateText(est.set.date),
+                    weightText(est.set.weightMilli!!),
+                    stringResource(est.set.weightUnit!!.label),
+                    est.set.reps ?: 0
+                ),
+                style = MaterialTheme.typography.bodySmall,
+                modifier = Modifier.padding(top = 4.dp)
+            )
+        }
+    }
+}
+
+@Composable
+private fun DayHistoryCard(exercise: Exercise, day: DayStat) {
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(12.dp)) {
+            Text(dateText(day.date), style = MaterialTheme.typography.labelLarge)
+            day.sets.forEach { set ->
+                val warmupSuffix = if (set.warmup) stringResource(R.string.warmup_suffix) else ""
+                Text(set.summary(exercise.kind).str() + warmupSuffix)
             }
         }
     }
@@ -141,15 +159,16 @@ fun ProgressChart(metric: Metric, points: List<DayPoint>, modifier: Modifier = M
     val low = lowPoint.value
     val high = highPoint.value
     var picked by remember(points) { mutableIntStateOf(points.lastIndex) }
-    val line = MaterialTheme.colorScheme.primary
-    val grid = MaterialTheme.colorScheme.outlineVariant
-    val surface = MaterialTheme.colorScheme.surface
-    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    val lineColor = MaterialTheme.colorScheme.primary
+    val gridColor = MaterialTheme.colorScheme.outlineVariant
+    val surfaceColor = MaterialTheme.colorScheme.surface
+    val mutedColor = MaterialTheme.colorScheme.onSurfaceVariant
 
     // Dates are placed by calendar distance, so a long break shows as a gap.
-    fun x(i: Int, width: Float, pad: Float) = pad +
-        (width - 2 * pad) * (epochDays[i] - epochDays.first()) /
-        (epochDays.last() - epochDays.first()).coerceAtLeast(1)
+    val daySpan = (epochDays.last() - epochDays.first()).coerceAtLeast(1)
+    fun xForIndex(index: Int, width: Float, pad: Float) =
+        pad + (width - 2 * pad) * (epochDays[index] - epochDays.first()) / daySpan
+
     val label = stringResource(metric.label)
     val description = stringResource(
         R.string.chart_description,
@@ -177,67 +196,71 @@ fun ProgressChart(metric: Metric, points: List<DayPoint>, modifier: Modifier = M
         // The dates sit in the plot's own column, so each lines up with its end of the line.
         Row(Modifier.fillMaxWidth().padding(top = 8.dp)) {
             Column(
-                Modifier.height(180.dp).padding(end = 8.dp),
+                Modifier.height(ChartHeight).padding(end = 8.dp),
                 verticalArrangement = Arrangement.SpaceBetween,
                 horizontalAlignment = Alignment.End
             ) {
                 Text(
                     highPoint.text.str(),
                     style = MaterialTheme.typography.labelSmall,
-                    color = muted
+                    color = mutedColor
                 )
                 if (low != high) {
                     Text(
                         lowPoint.text.str(),
                         style = MaterialTheme.typography.labelSmall,
-                        color = muted
+                        color = mutedColor
                     )
                 }
             }
             Column(Modifier.weight(1f)) {
                 Canvas(
-                    Modifier.fillMaxWidth().height(180.dp).testTag("chart").pointerInput(points) {
-                        detectTapGestures { tap ->
-                            picked =
-                                points.indices.minBy {
-                                    abs(x(it, size.width.toFloat(), 8.dp.toPx()) - tap.x)
+                    Modifier.fillMaxWidth().height(ChartHeight).testTag("chart")
+                        .pointerInput(points) {
+                            detectTapGestures { tap ->
+                                val pad = ChartPadding.toPx()
+                                picked = points.indices.minBy {
+                                    abs(xForIndex(it, size.width.toFloat(), pad) - tap.x)
                                 }
+                            }
                         }
-                    }
                 ) {
-                    val pad = 8.dp.toPx()
-                    fun y(v: Long) = if (high == low) {
+                    val pad = ChartPadding.toPx()
+                    fun yForValue(value: Long) = if (high == low) {
                         size.height / 2
                     } else {
-                        pad + (size.height - 2 * pad) * (high - v) / (high - low)
+                        pad + (size.height - 2 * pad) * (high - value) / (high - low)
                     }
-                    listOf(pad, size.height / 2, size.height - pad).forEach {
-                        drawLine(grid, Offset(0f, it), Offset(size.width, it), 1.dp.toPx())
+                    listOf(pad, size.height / 2, size.height - pad).forEach { y ->
+                        drawLine(gridColor, Offset(0f, y), Offset(size.width, y), 1.dp.toPx())
                     }
-                    val at = points.indices.map { Offset(x(it, size.width, pad), y(values[it])) }
+                    val coordinates = points.indices.map { i ->
+                        Offset(xForIndex(i, size.width, pad), yForValue(values[i]))
+                    }
+                    val pickedOffset = coordinates[picked]
                     drawLine(
-                        grid,
-                        Offset(at[picked].x, 0f),
-                        Offset(at[picked].x, size.height),
+                        gridColor,
+                        Offset(pickedOffset.x, 0f),
+                        Offset(pickedOffset.x, size.height),
                         1.dp.toPx()
                     )
                     drawPath(
                         Path().apply {
-                            moveTo(at[0].x, at[0].y)
-                            at.drop(1).forEach { lineTo(it.x, it.y) }
+                            moveTo(coordinates[0].x, coordinates[0].y)
+                            coordinates.drop(1).forEach { lineTo(it.x, it.y) }
                         },
-                        line,
+                        lineColor,
                         style = Stroke(2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
                     )
                     // Markers crowd into a band past a few dozen days; the line alone reads better then.
-                    if (points.size <= 40) {
-                        at.forEach {
-                            drawCircle(surface, 6.dp.toPx(), it)
-                            drawCircle(line, 4.dp.toPx(), it)
+                    if (points.size <= MAX_MARKED_POINTS) {
+                        coordinates.forEach { offset ->
+                            drawCircle(surfaceColor, 6.dp.toPx(), offset)
+                            drawCircle(lineColor, 4.dp.toPx(), offset)
                         }
                     }
-                    drawCircle(surface, 8.dp.toPx(), at[picked])
-                    drawCircle(line, 6.dp.toPx(), at[picked])
+                    drawCircle(surfaceColor, 8.dp.toPx(), pickedOffset)
+                    drawCircle(lineColor, 6.dp.toPx(), pickedOffset)
                 }
                 Row(
                     Modifier.fillMaxWidth().padding(top = 4.dp),
@@ -246,12 +269,12 @@ fun ProgressChart(metric: Metric, points: List<DayPoint>, modifier: Modifier = M
                     Text(
                         dateText(points.first().date),
                         style = MaterialTheme.typography.labelSmall,
-                        color = muted
+                        color = mutedColor
                     )
                     Text(
                         dateText(points.last().date),
                         style = MaterialTheme.typography.labelSmall,
-                        color = muted
+                        color = mutedColor
                     )
                 }
             }

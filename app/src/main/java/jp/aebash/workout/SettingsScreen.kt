@@ -28,6 +28,8 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 
+private const val DISABLED_ALPHA = 0.38f
+
 @Composable fun SettingsScreen(
     enabled: Boolean,
     defaultWeightUnit: WeightUnit,
@@ -37,35 +39,34 @@ import androidx.compose.ui.unit.dp
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
-    val resources = LocalResources.current
-    val version =
-        remember {
-            context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty()
-        }
-    var licenses by rememberSaveable { mutableStateOf(false) }
+    val version = remember {
+        context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty()
+    }
+    var showLicenses by rememberSaveable { mutableStateOf(false) }
+
     Column(modifier.verticalScroll(rememberScrollState()).padding(bottom = 8.dp)) {
         SectionHeading(stringResource(R.string.settings_units_title))
         ListItem(
             headlineContent = { Text(stringResource(R.string.default_weight_unit)) },
             supportingContent = {
                 WeightUnitSelector(
-                    defaultWeightUnit,
-                    onDefaultWeightUnitChange,
-                    Modifier.fillMaxWidth().padding(top = 8.dp)
+                    selected = defaultWeightUnit,
+                    onSelect = onDefaultWeightUnitChange,
+                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp)
                 )
             }
         )
         HorizontalDivider(Modifier.padding(vertical = 8.dp))
         SectionHeading(stringResource(R.string.backup_title))
         ActionRow(
-            stringResource(R.string.export_json),
-            stringResource(R.string.backup_format_note),
+            title = stringResource(R.string.export_json),
+            supporting = stringResource(R.string.backup_format_note),
             enabled = enabled,
             onClick = onExport
         )
         // What a restore replaces is said in the dialog that asks before it does.
         ActionRow(
-            stringResource(R.string.restore_json),
+            title = stringResource(R.string.restore_json),
             supporting = null,
             enabled = enabled,
             onClick = onRestore
@@ -75,32 +76,36 @@ import androidx.compose.ui.unit.dp
         ListItem(
             headlineContent = { Text(stringResource(R.string.about_version, version)) }
         )
-        ActionRow(stringResource(R.string.about_licenses), supporting = null, enabled = true) {
-            licenses = true
-        }
-    }
-    if (licenses) {
-        val text =
-            remember {
-                resources.openRawResource(R.raw.licenses).bufferedReader().use {
-                    it.readText()
-                }
-            }
-        AlertDialog(
-            onDismissRequest = { licenses = false },
-            title = { Text(stringResource(R.string.about_licenses)) },
-            text = {
-                Text(
-                    text,
-                    Modifier.verticalScroll(rememberScrollState()),
-                    style = MaterialTheme.typography.bodySmall
-                )
-            },
-            confirmButton = {
-                TextButton(onClick = { licenses = false }) { Text(stringResource(R.string.close)) }
-            }
+        ActionRow(
+            title = stringResource(R.string.about_licenses),
+            supporting = null,
+            enabled = true,
+            onClick = { showLicenses = true }
         )
     }
+    if (showLicenses) LicensesDialog(onDismiss = { showLicenses = false })
+}
+
+@Composable
+private fun LicensesDialog(onDismiss: () -> Unit) {
+    val resources = LocalResources.current
+    val licenseText = remember {
+        resources.openRawResource(R.raw.licenses).bufferedReader().use { it.readText() }
+    }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.about_licenses)) },
+        text = {
+            Text(
+                licenseText,
+                Modifier.verticalScroll(rememberScrollState()),
+                style = MaterialTheme.typography.bodySmall
+            )
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.close)) }
+        }
+    )
 }
 
 @Composable private fun SectionHeading(text: String) {
@@ -124,6 +129,6 @@ private fun ActionRow(title: String, supporting: String?, enabled: Boolean, onCl
             enabled = enabled,
             role = Role.Button,
             onClick = onClick
-        ).alpha(if (enabled) 1f else 0.38f)
+        ).alpha(if (enabled) 1f else DISABLED_ALPHA)
     )
 }

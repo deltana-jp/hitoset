@@ -5,10 +5,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -16,9 +13,7 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -37,7 +32,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalResources
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -53,6 +47,7 @@ import androidx.compose.ui.unit.dp
     onEdit: (Exercise) -> Unit
 ) {
     var search by rememberSaveable { mutableStateOf("") }
+    val filtered = remember(exercises, search) { exercises.filter { it.matches(search) } }
 
     AlertDialog(
         onDismissRequest = onClose,
@@ -60,23 +55,19 @@ import androidx.compose.ui.unit.dp
         text = {
             Column {
                 OutlinedTextField(
-                    search,
-                    { search = it },
+                    value = search,
+                    onValueChange = { search = it },
                     label = { Text(stringResource(R.string.picker_search)) },
                     singleLine = true
                 )
-                TextButton(onClick = { onAdd(search.trim().take(40)) }) {
-                    Icon(
-                        painterResource(R.drawable.ic_add),
-                        contentDescription = null,
-                        modifier = Modifier.size(ButtonDefaults.IconSize)
-                    )
-                    Spacer(Modifier.width(ButtonDefaults.IconSpacing))
-                    Text(stringResource(R.string.picker_new_exercise))
-                }
+                IconTextButton(
+                    icon = R.drawable.ic_add,
+                    label = stringResource(R.string.picker_new_exercise),
+                    onClick = { onAdd(search.trim().take(Rules.MAX_EXERCISE_NAME_LENGTH)) }
+                )
                 LazyColumn(Modifier.heightIn(max = 420.dp)) {
-                    items(exercises.filter { it.matches(search) }, key = { it.id }) { e ->
-                        ExerciseRow(e, onPick, onEdit)
+                    items(filtered, key = { it.id }) { exercise ->
+                        ExerciseRow(exercise, onPick, onEdit)
                     }
                 }
             }
@@ -86,22 +77,22 @@ import androidx.compose.ui.unit.dp
 }
 
 @Composable
-private fun ExerciseRow(e: Exercise, onPick: (String) -> Unit, onEdit: (Exercise) -> Unit) {
-    val editLabel = stringResource(R.string.edit_exercise_action, e.label())
-    val pickLabel = stringResource(R.string.pick_exercise_action, e.label())
+private fun ExerciseRow(exercise: Exercise, onPick: (String) -> Unit, onEdit: (Exercise) -> Unit) {
+    val editLabel = stringResource(R.string.edit_exercise_action, exercise.label())
+    val pickLabel = stringResource(R.string.pick_exercise_action, exercise.label())
     ListItem(
-        headlineContent = { Text(e.label()) },
-        trailingContent = if (e.custom) {
+        headlineContent = { Text(exercise.label()) },
+        trailingContent = if (exercise.custom) {
             {
                 TextButton(
-                    onClick = { onEdit(e) },
+                    onClick = { onEdit(exercise) },
                     modifier = Modifier.semantics { contentDescription = editLabel }
                 ) { Text(stringResource(R.string.exercise_modify)) }
             }
         } else {
             null
         },
-        modifier = Modifier.clickable(onClickLabel = pickLabel) { onPick(e.id) }
+        modifier = Modifier.clickable(onClickLabel = pickLabel) { onPick(exercise.id) }
     )
 }
 
@@ -115,11 +106,13 @@ private fun ExerciseRow(e: Exercise, onPick: (String) -> Unit, onEdit: (Exercise
     onDelete: () -> Unit,
     onClose: () -> Unit
 ) {
+    val isNew = existing == null
     var name by rememberSaveable(id) { mutableStateOf(existing?.name ?: initialName) }
     var kind by rememberSaveable(id) { mutableStateOf(existing?.kind ?: Kind.WEIGHT) }
     var unilateral by rememberSaveable(id) { mutableStateOf(existing?.unilateral ?: false) }
     var error by rememberSaveable(id) { mutableStateOf<String?>(null) }
     var discarding by rememberSaveable(id) { mutableStateOf(false) }
+
     val changed = name != (existing?.name ?: initialName) ||
         kind != (existing?.kind ?: Kind.WEIGHT) ||
         unilateral != (existing?.unilateral ?: false)
@@ -127,16 +120,33 @@ private fun ExerciseRow(e: Exercise, onPick: (String) -> Unit, onEdit: (Exercise
     val nameFocus = remember { FocusRequester() }
     LaunchedEffect(error) { if (error != null) nameFocus.requestFocus() }
     val resources = LocalResources.current
+
+    fun saveIfValid() {
+        try {
+            val exercise = Rules.customExercise(
+                Exercise(
+                    id = id,
+                    name = name.trim(),
+                    kind = kind,
+                    unilateral = unilateral && kind.allowsUnilateral
+                )
+            )
+            if (isNew || existing.name != exercise.name) {
+                need(!catalog.values.nameTaken(exercise.name, id), R.string.err_exercise_name_taken)
+            }
+            error = null
+            onSave(exercise)
+        } catch (e: RuntimeException) {
+            error = e.inputText().resolve(resources)
+        }
+    }
+
     AlertDialog(
         onDismissRequest = close,
         title = {
             Text(
                 stringResource(
-                    if (existing == null) {
-                        R.string.exercise_new_title
-                    } else {
-                        R.string.exercise_edit_title
-                    }
+                    if (isNew) R.string.exercise_new_title else R.string.exercise_edit_title
                 )
             )
         },
@@ -146,12 +156,8 @@ private fun ExerciseRow(e: Exercise, onPick: (String) -> Unit, onEdit: (Exercise
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 OutlinedTextField(
-                    name,
-                    {
-                        if (it.length <= 40) {
-                            name = it
-                        }
-                    },
+                    value = name,
+                    onValueChange = { if (it.length <= Rules.MAX_EXERCISE_NAME_LENGTH) name = it },
                     label = { Text(stringResource(R.string.exercise_name)) },
                     singleLine = true,
                     modifier = Modifier.focusRequester(nameFocus),
@@ -160,43 +166,24 @@ private fun ExerciseRow(e: Exercise, onPick: (String) -> Unit, onEdit: (Exercise
                 )
                 Text(
                     stringResource(
-                        if (existing == null) {
-                            R.string.exercise_kind_new
-                        } else {
-                            R.string.exercise_kind_fixed
-                        }
+                        if (isNew) R.string.exercise_kind_new else R.string.exercise_kind_fixed
                     ),
                     style = MaterialTheme.typography.labelLarge
                 )
                 ChipRow(
-                    Kind.entries.map { it to stringResource(it.label) },
-                    kind,
-                    enabled = existing == null
-                ) { kind = it }
+                    options = Kind.entries.map { it to stringResource(it.label) },
+                    selected = kind,
+                    enabled = isNew,
+                    onSelect = { kind = it }
+                )
                 if (kind.allowsUnilateral) {
-                    Row(
-                        Modifier.heightIn(min = 48.dp).toggleable(
-                            unilateral,
-                            enabled =
-                                existing == null,
-                            role = Role.Switch
-                        ) { unilateral = it },
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            stringResource(
-                                if (existing == null) {
-                                    R.string.exercise_unilateral_new
-                                } else {
-                                    R.string.exercise_unilateral_fixed
-                                }
-                            ),
-                            Modifier.weight(1f)
-                        )
-                        Switch(unilateral, onCheckedChange = null, enabled = existing == null)
-                    }
+                    UnilateralSwitch(
+                        checked = unilateral,
+                        enabled = isNew,
+                        onCheckedChange = { unilateral = it }
+                    )
                 }
-                if (existing != null) {
+                if (!isNew) {
                     TextButton(onClick = onDelete, enabled = !used) {
                         Text(stringResource(R.string.exercise_delete))
                     }
@@ -210,32 +197,41 @@ private fun ExerciseRow(e: Exercise, onPick: (String) -> Unit, onEdit: (Exercise
             }
         },
         confirmButton = {
-            TextButton(onClick = {
-                try {
-                    val e = Rules.customExercise(
-                        Exercise(
-                            id,
-                            name.trim(),
-                            kind,
-                            unilateral = unilateral && kind.allowsUnilateral
-                        )
-                    )
-                    if (existing == null || existing.name != e.name) {
-                        need(
-                            !catalog.values.nameTaken(e.name, id),
-                            R.string.err_exercise_name_taken
-                        )
-                    }
-                    error = null
-                    onSave(e)
-                } catch (e: RuntimeException) {
-                    error = e.inputText().resolve(resources)
-                }
-            }) { Text(stringResource(R.string.exercise_save)) }
+            TextButton(onClick = ::saveIfValid) { Text(stringResource(R.string.exercise_save)) }
         },
         dismissButton = { TextButton(onClick = close) { Text(stringResource(R.string.cancel)) } }
     )
     if (discarding) DiscardDialog(onDiscard = onClose, onKeep = { discarding = false })
+}
+
+@Composable
+private fun UnilateralSwitch(
+    checked: Boolean,
+    enabled: Boolean,
+    onCheckedChange: (Boolean) -> Unit
+) {
+    Row(
+        Modifier.heightIn(min = 48.dp)
+            .toggleable(
+                value = checked,
+                enabled = enabled,
+                role = Role.Switch,
+                onValueChange = onCheckedChange
+            ),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            stringResource(
+                if (enabled) {
+                    R.string.exercise_unilateral_new
+                } else {
+                    R.string.exercise_unilateral_fixed
+                }
+            ),
+            Modifier.weight(1f)
+        )
+        Switch(checked, onCheckedChange = null, enabled = enabled)
+    }
 }
 
 // Wraps instead of scrolling sideways, so no choice is hidden off the edge of the dialog. Exactly one is chosen,

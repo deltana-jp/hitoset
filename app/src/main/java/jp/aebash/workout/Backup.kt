@@ -37,6 +37,7 @@ object Backup {
     const val MAX_BYTES = 50 * 1024 * 1024
     const val VERSION = 1
     private const val FORMAT = "hitoset"
+    private const val READ_BUFFER_BYTES = 8192
 
     suspend fun save(resolver: ContentResolver, uri: Uri, data: BackupData) {
         val text = withContext(Dispatchers.Default) { encode(data) }
@@ -57,9 +58,10 @@ object Backup {
 
     fun encode(data: BackupData): String =
         Json.encodeToString(BackupFile(FORMAT, VERSION, data.customExercises, data.sets))
+
     fun read(input: InputStream): String {
         val out = ByteArrayOutputStream()
-        val buffer = ByteArray(8192)
+        val buffer = ByteArray(READ_BUFFER_BYTES)
         while (true) {
             val count = input.read(buffer)
             if (count < 0) break

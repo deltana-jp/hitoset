@@ -100,35 +100,48 @@ abstract class WorkoutDb : RoomDatabase() {
     abstract fun sets(): SetDao
     abstract fun exercises(): ExerciseDao
     companion object {
-        fun open(context: Context, name: String? = "hitoset.db"): WorkoutDb = (
-            if (name == null) {
+        fun open(context: Context, name: String? = "hitoset.db"): WorkoutDb {
+            val builder = if (name == null) {
                 Room.inMemoryDatabaseBuilder(context, WorkoutDb::class.java)
             } else {
                 Room.databaseBuilder(context, WorkoutDb::class.java, name)
             }
-            )
-            .addCallback(object : Callback() {
-                override fun onOpen(db: SupportSQLiteDatabase) {
-                    if (!db.isReadOnly) syncBuiltIn(db)
-                }
-            })
-            .build()
+            return builder
+                .addCallback(object : Callback() {
+                    override fun onOpen(db: SupportSQLiteDatabase) {
+                        if (!db.isReadOnly) syncBuiltIn(db)
+                    }
+                })
+                .build()
+        }
 
         // Keeps the built-in vocabulary in sync across app updates without touching custom rows
         // or changing an existing built-in's kind/unilateral contract.
         private fun syncBuiltIn(db: SupportSQLiteDatabase) {
             db.beginTransaction()
             try {
-                Exercises.builtIn.forEach { e ->
+                Exercises.builtIn.forEach { exercise ->
                     db.execSQL(
                         "INSERT OR IGNORE INTO exercises " +
                             "(id, name, kind, en, unilateral) VALUES (?, ?, ?, ?, ?)",
-                        arrayOf<Any?>(e.id, e.name, e.kind.name, e.en, if (e.unilateral) 1 else 0)
+                        arrayOf<Any?>(
+                            exercise.id,
+                            exercise.name,
+                            exercise.kind.name,
+                            exercise.en,
+                            if (exercise.unilateral) 1 else 0
+                        )
                     )
                     db.execSQL(
                         "UPDATE exercises SET name = ?, en = ? " +
                             "WHERE id = ? AND (name IS NOT ? OR en IS NOT ?)",
-                        arrayOf<Any?>(e.name, e.en, e.id, e.name, e.en)
+                        arrayOf<Any?>(
+                            exercise.name,
+                            exercise.en,
+                            exercise.id,
+                            exercise.name,
+                            exercise.en
+                        )
                     )
                 }
                 db.setTransactionSuccessful()

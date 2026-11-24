@@ -57,7 +57,12 @@ fun Iterable<Exercise>.nameTaken(name: String, exceptId: String) = any {
     it.id != exceptId && name in it.names
 }
 
-enum class Side(@StringRes val label: Int) { LEFT(R.string.side_left), RIGHT(R.string.side_right) }
+enum class Side(@StringRes val label: Int) {
+    LEFT(R.string.side_left),
+    RIGHT(R.string.side_right);
+
+    val other: Side get() = if (this == LEFT) RIGHT else LEFT
+}
 
 // Exact integer scale in 10^-8 grams per milli-unit (1 kg = 1000 g, 1 lb = 453.59237 g).
 // Keeping exact integer keys avoids rounding drift when comparing mixed kg/lb sets or 1RM.
@@ -82,13 +87,15 @@ enum class WeightUnit(@StringRes val label: Int, val maxUnits: Int, val exactSca
     }
 
     companion object {
+        private val IMPERIAL_COUNTRIES = setOf("US", "LR", "MM")
+
         fun systemDefault(locale: Locale?): WeightUnit {
             if (locale == null || locale.country.isEmpty()) return KG
             return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                val ms = LocaleData.getMeasurementSystem(ULocale.forLocale(locale))
-                if (ms == LocaleData.MeasurementSystem.US) LB else KG
+                val measurementSystem = LocaleData.getMeasurementSystem(ULocale.forLocale(locale))
+                if (measurementSystem == LocaleData.MeasurementSystem.US) LB else KG
             } else {
-                if (locale.country in setOf("US", "LR", "MM")) LB else KG
+                if (locale.country in IMPERIAL_COUNTRIES) LB else KG
             }
         }
     }
@@ -121,7 +128,7 @@ data class SetRecord(
     val warmup: Boolean,
     val createdAt: Long
 ) {
-    val exactWeight: Long? get() = weightMilli?.let { m -> weightUnit?.exactKey(m) }
+    val exactWeight: Long? get() = weightMilli?.let { milli -> weightUnit?.exactKey(milli) }
 }
 
 object DateSerializer : KSerializer<LocalDate> {

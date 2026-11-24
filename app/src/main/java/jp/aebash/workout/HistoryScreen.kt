@@ -35,6 +35,12 @@ private enum class HistoryMode(@StringRes val label: Int) {
     BY_EXERCISE(R.string.history_by_exercise)
 }
 
+private data class ExerciseSetCount(val exercise: Exercise, val count: Int)
+
+private data class DaySummary(val date: LocalDate, val exercises: List<ExerciseSetCount>)
+
+private data class ExerciseHistoryItem(val exercise: Exercise, val dates: List<LocalDate>)
+
 // Each list keeps its scroll position while the other is shown.
 @Composable fun HistoryScreen(
     rows: List<SetRecord>,
@@ -49,12 +55,12 @@ private enum class HistoryMode(@StringRes val label: Int) {
     Column(modifier) {
         // One of two views of the same history, so a segmented button rather than filter chips.
         SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
-            HistoryMode.entries.forEachIndexed { i, m ->
+            HistoryMode.entries.forEachIndexed { index, entry ->
                 SegmentedButton(
-                    selected = mode == m,
-                    onClick = { mode = m },
-                    shape = SegmentedButtonDefaults.itemShape(i, HistoryMode.entries.size)
-                ) { Text(stringResource(m.label)) }
+                    selected = mode == entry,
+                    onClick = { mode = entry },
+                    shape = SegmentedButtonDefaults.itemShape(index, HistoryMode.entries.size)
+                ) { Text(stringResource(entry.label)) }
             }
         }
         when (mode) {
@@ -75,12 +81,15 @@ private enum class HistoryMode(@StringRes val label: Int) {
     state: LazyListState
 ) {
     val days = remember(rows, catalog) {
-        rows.groupBy { it.date }.toSortedMap(compareByDescending { it }).map { (date, sets) ->
-            date to
-                sets.groupBy {
-                    it.exerciseId
-                }.map { (id, list) -> catalog.getValue(id) to list.size }
-        }
+        rows.groupBy { it.date }
+            .toSortedMap(compareByDescending { it })
+            .map { (date, sets) ->
+                val exercises = sets.groupBy { it.exerciseId }
+                    .map { (id, exerciseSets) ->
+                        ExerciseSetCount(catalog.getValue(id), exerciseSets.size)
+                    }
+                DaySummary(date, exercises)
+            }
     }
     LazyColumn(
         modifier.testTag("history"),
@@ -89,14 +98,12 @@ private enum class HistoryMode(@StringRes val label: Int) {
         contentPadding = PaddingValues(bottom = 12.dp)
     ) {
         if (days.isEmpty()) emptyItem(R.string.history_empty)
-        items(days, key = { it.first.toString() }) { (date, exercises) ->
+        items(days, key = { it.date.toString() }) { day ->
             val separator = stringResource(R.string.summary_separator)
-            ListCard(
-                dateText(date, weekday = true),
-                exercises.map { (e, count) ->
-                    stringResource(R.string.exercise_count, e.label(), count)
-                }.joinToString(separator)
-            ) { onOpen(date) }
+            val detail = day.exercises.map { (exercise, count) ->
+                stringResource(R.string.exercise_count, exercise.label(), count)
+            }.joinToString(separator)
+            ListCard(dateText(day.date, weekday = true), detail) { onOpen(day.date) }
         }
     }
 }
@@ -108,11 +115,10 @@ private enum class HistoryMode(@StringRes val label: Int) {
     modifier: Modifier,
     state: LazyListState
 ) {
-    val list = remember(rows, catalog) {
-        val dates = rows.groupBy({ it.exerciseId }, { it.date })
-        recentExercises(rows, catalog, Int.MAX_VALUE).map { e ->
-            e to
-                dates.getValue(e.id).distinct()
+    val items = remember(rows, catalog) {
+        val datesByExercise = rows.groupBy({ it.exerciseId }, { it.date })
+        recentExercises(rows, catalog, Int.MAX_VALUE).map { exercise ->
+            ExerciseHistoryItem(exercise, datesByExercise.getValue(exercise.id).distinct())
         }
     }
     LazyColumn(
@@ -121,16 +127,16 @@ private enum class HistoryMode(@StringRes val label: Int) {
         verticalArrangement = Arrangement.spacedBy(8.dp),
         contentPadding = PaddingValues(bottom = 12.dp)
     ) {
-        if (list.isEmpty()) emptyItem(R.string.exercises_empty)
-        items(list, key = { it.first.id }) { (e, dates) ->
+        if (items.isEmpty()) emptyItem(R.string.exercises_empty)
+        items(items, key = { it.exercise.id }) { item ->
             ListCard(
-                e.label(),
-                stringResource(
+                title = item.exercise.label(),
+                detail = stringResource(
                     R.string.exercise_last,
-                    dateText(dates.max()),
-                    pluralStringResource(R.plurals.count_days, dates.size, dates.size)
+                    dateText(item.dates.max()),
+                    pluralStringResource(R.plurals.count_days, item.dates.size, item.dates.size)
                 )
-            ) { onOpen(e.id) }
+            ) { onOpen(item.exercise.id) }
         }
     }
 }

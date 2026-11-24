@@ -40,6 +40,12 @@ class Progress(
 
 data class OneRepMax(val milli: Long, val unit: WeightUnit, val set: SetRecord)
 
+private const val MAX_ONE_REP_MAX_REPS = 12
+private const val EPLEY_DIVISOR = 30
+
+private fun epley(weight: Long, reps: Int): Long =
+    if (reps == 1) weight else weight * (EPLEY_DIVISOR + reps) / EPLEY_DIVISOR
+
 // days are oldest first.
 fun progress(
     rows: List<SetRecord>,
@@ -56,45 +62,58 @@ fun progress(
         Kind.BODYWEIGHT -> Metric.MAX_REPS
     }
     val byDay = sets.groupBy { it.date }.toSortedMap()
-    val displayUnit = byDay.values.flatten().lastOrNull { !it.warmup && it.weightUnit != null }
+    val chronologicalSets = byDay.values.flatten()
+    val displayUnit = chronologicalSets.lastOrNull { !it.warmup && it.weightUnit != null }
         ?.weightUnit
-        ?: byDay.values.flatten().lastOrNull { it.weightUnit != null }?.weightUnit
+        ?: chronologicalSets.lastOrNull { it.weightUnit != null }?.weightUnit
         ?: defaultUnit
-    return Progress(
-        metric,
-        byDay.map { (date, list) ->
-            val work = list.filterNot { it.warmup }
-            if (metric == Metric.MAX_WEIGHT) {
-                val bestSet = work.filter { it.exactWeight != null }
-                    .maxByOrNull { it.exactWeight!! }
-                val label = bestSet?.let { s ->
-                    if (s.weightUnit == displayUnit) {
-                        weightLabel(s.weightMilli!!, displayUnit)
-                    } else {
-                        approxWeightLabel(
-                            s.weightUnit!!.convert(s.weightMilli!!, displayUnit),
-                            displayUnit
-                        )
-                    }
+    val days = byDay.map { (date, daySets) ->
+        dayStatFor(date, daySets, metric, displayUnit)
+    }
+    return Progress(metric, days, displayUnit)
+}
+
+private fun dayStatFor(
+    date: LocalDate,
+    daySets: List<SetRecord>,
+    metric: Metric,
+    displayUnit: WeightUnit
+): DayStat {
+    val workSets = daySets.filterNot { it.warmup }
+    return when (metric) {
+        Metric.MAX_WEIGHT -> {
+            val bestSet = workSets.filter { it.exactWeight != null }
+                .maxByOrNull { it.exactWeight!! }
+            val label = bestSet?.let { set ->
+                if (set.weightUnit == displayUnit) {
+                    weightLabel(set.weightMilli!!, displayUnit)
+                } else {
+                    approxWeightLabel(
+                        set.weightUnit!!.convert(set.weightMilli!!, displayUnit),
+                        displayUnit
+                    )
                 }
-                DayStat(date, list, bestSet?.exactWeight, label)
-            } else {
-                val value = when (metric) {
-                    Metric.MAX_REPS -> work.mapNotNull { it.reps?.toLong() }.maxOrNull()
-
-                    Metric.LONGEST_DURATION -> work.mapNotNull { it.seconds?.toLong() }.maxOrNull()
-
-                    Metric.TOTAL_DURATION -> work.mapNotNull {
-                        it.seconds?.toLong()
-                    }.takeIf { it.isNotEmpty() }?.sum()
-
-                    Metric.MAX_WEIGHT -> null
-                }
-                DayStat(date, list, value, value?.let { metric.text(it, displayUnit) })
             }
-        },
-        displayUnit
-    )
+            DayStat(date, daySets, bestSet?.exactWeight, label)
+        }
+
+        Metric.MAX_REPS -> {
+            val value = workSets.mapNotNull { it.reps?.toLong() }.maxOrNull()
+            DayStat(date, daySets, value, value?.let { metric.text(it, displayUnit) })
+        }
+
+        Metric.LONGEST_DURATION -> {
+            val value = workSets.mapNotNull { it.seconds?.toLong() }.maxOrNull()
+            DayStat(date, daySets, value, value?.let { metric.text(it, displayUnit) })
+        }
+
+        Metric.TOTAL_DURATION -> {
+            val value = workSets.mapNotNull { it.seconds?.toLong() }
+                .takeIf { it.isNotEmpty() }
+                ?.sum()
+            DayStat(date, daySets, value, value?.let { metric.text(it, displayUnit) })
+        }
+    }
 }
 
 // Epley estimate in displayUnit milli-units, with the source set. Limited to 12 reps, beyond which
@@ -102,14 +121,13 @@ fun progress(
 // the whole load, i.e. Metric.MAX_WEIGHT: added weight on a bodyweight exercise leaves out the body.
 fun estimateOneRepMax(sets: List<SetRecord>, displayUnit: WeightUnit = WeightUnit.KG): OneRepMax? {
     val winner = sets.filter {
-        !it.warmup && it.weightMilli != null && it.weightUnit != null && (it.reps ?: 0) in 1..12
-    }.maxByOrNull { s ->
-        val exact = s.exactWeight!!
-        val reps = s.reps!!
-        if (reps == 1) exact else exact * (30 + reps) / 30
+        !it.warmup &&
+            it.weightMilli != null &&
+            it.weightUnit != null &&
+            (it.reps ?: 0) in 1..MAX_ONE_REP_MAX_REPS
+    }.maxByOrNull { set ->
+        epley(set.exactWeight!!, set.reps!!)
     } ?: return null
     val base = winner.weightUnit!!.convert(winner.weightMilli!!, displayUnit)
-    val reps = winner.reps!!
-    val estimated = if (reps == 1) base else base * (30 + reps) / 30
-    return OneRepMax(estimated, displayUnit, winner)
+    return OneRepMax(epley(base, winner.reps!!), displayUnit, winner)
 }

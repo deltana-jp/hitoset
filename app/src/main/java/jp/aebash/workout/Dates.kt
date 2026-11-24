@@ -33,6 +33,8 @@ import kotlinx.coroutines.delay
 // Today as the screens know it. WorkoutApp provides the date it keeps current, so dates shown across midnight follow it.
 val LocalToday = compositionLocalOf<LocalDate> { LocalDate.now() }
 
+private const val EXTRA_TIME_ZONE = "time-zone"
+
 // Follows date, clock and timezone changes without polling: listens for system broadcasts and resume,
 // and sleeps until the next local midnight.
 @Composable fun rememberToday(now: () -> Instant = { Instant.now() }): LocalDate {
@@ -49,10 +51,11 @@ val LocalToday = compositionLocalOf<LocalDate> { LocalDate.now() }
             today = currentNow().atZone(nextZone).toLocalDate()
             refreshKey++
         }
+
         val receiver = object : BroadcastReceiver() {
             override fun onReceive(context: Context, intent: Intent) {
                 val nextZone = if (intent.action == Intent.ACTION_TIMEZONE_CHANGED) {
-                    intent.getStringExtra("time-zone")
+                    intent.getStringExtra(EXTRA_TIME_ZONE)
                         ?.let { runCatching { ZoneId.of(it) }.getOrNull() }
                         ?: ZoneId.systemDefault()
                 } else {
@@ -72,10 +75,12 @@ val LocalToday = compositionLocalOf<LocalDate> { LocalDate.now() }
             filter,
             ContextCompat.RECEIVER_NOT_EXPORTED
         )
+
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) refresh()
         }
         lifecycleOwner.lifecycle.addObserver(observer)
+
         onDispose {
             context.unregisterReceiver(receiver)
             lifecycleOwner.lifecycle.removeObserver(observer)

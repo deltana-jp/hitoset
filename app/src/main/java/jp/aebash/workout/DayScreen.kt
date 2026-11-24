@@ -15,9 +15,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -57,12 +55,12 @@ import java.time.LocalDate
             }
             Spacer(Modifier.height(4.dp))
             val numbers = sideNumbers(item.sets)
-            item.sets.forEachIndexed { i, s ->
+            item.sets.forEachIndexed { index, set ->
                 HorizontalDivider(
                     Modifier.padding(end = 8.dp),
                     color = MaterialTheme.colorScheme.outlineVariant
                 )
-                SetRow(item.exercise, s, numbers[i], null)
+                SetRow(item.exercise, set, numbers[index], onEdit = null)
             }
         }
     }
