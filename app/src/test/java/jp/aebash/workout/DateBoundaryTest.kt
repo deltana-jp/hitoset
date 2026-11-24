@@ -7,6 +7,7 @@ import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModelProvider
 import java.time.Instant
 import java.util.TimeZone
@@ -113,5 +114,16 @@ class DateBoundaryTest {
         compose.onNodeWithText(ja("2026-10-07", "2026-10-07")).assertExists()
         compose.awaitSetLines(1)
         assertEquals(ymd("2026-10-07"), vm.rows.single().date)
+    }
+
+    @Test fun dateChangedBroadcastAndResumeRefreshToday() {
+        compose.runOnIdle { instant = Instant.parse("2026-10-07T08:00:00Z") }
+        notifySystem(Intent.ACTION_DATE_CHANGED)
+        compose.onNodeWithText(ja("2026-10-07", "2026-10-07")).assertExists()
+        compose.activityRule.scenario.moveToState(Lifecycle.State.STARTED)
+        compose.runOnIdle { instant = Instant.parse("2026-10-08T08:00:00Z") }
+        compose.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
+        compose.waitForIdle()
+        compose.onNodeWithText(ja("2026-10-08", "2026-10-08")).assertExists()
     }
 }

@@ -4,6 +4,8 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.os.Handler
+import android.os.Looper
 import android.text.format.DateFormat
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -48,8 +50,17 @@ val LocalToday = compositionLocalOf<LocalDate> { LocalDate.now() }
             today = localToday()
             refreshKey++
         }
+        val mainHandler = Handler(Looper.getMainLooper())
+        val pendingRefresh = Runnable { refresh() }
         val receiver = object : BroadcastReceiver() {
-            override fun onReceive(context: Context, intent: Intent) = refresh()
+            override fun onReceive(context: Context, intent: Intent) {
+                refresh()
+                // Android updates the process default TimeZone asynchronously with ACTION_TIMEZONE_CHANGED.
+                if (intent.action == Intent.ACTION_TIMEZONE_CHANGED) {
+                    mainHandler.removeCallbacks(pendingRefresh)
+                    mainHandler.post(pendingRefresh)
+                }
+            }
         }
         val filter = IntentFilter().apply {
             addAction(Intent.ACTION_DATE_CHANGED)
@@ -67,6 +78,7 @@ val LocalToday = compositionLocalOf<LocalDate> { LocalDate.now() }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose {
+            mainHandler.removeCallbacks(pendingRefresh)
             context.unregisterReceiver(receiver)
             lifecycleOwner.lifecycle.removeObserver(observer)
         }
