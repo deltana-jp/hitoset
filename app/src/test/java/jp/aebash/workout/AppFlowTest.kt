@@ -157,7 +157,10 @@ class AppFlowTest {
         compose.onNodeWithText("記録する").performClick()
         awaitRows(2)
         compose.awaitSetLines(1)
-        compose.onNodeWithText("最近の種目").assertExists()
+        // With only plank recorded and selected, recent exercises stays hidden until another exercise exists to switch to.
+        compose.onNodeWithText("最近の種目").assertDoesNotExist()
+        compose.startSet("ベンチプレス")
+        shown("最近の種目")
         compose.runOnIdle {
             org.junit.Assert.assertNotEquals(ymd("2020-01-06"), vm.rows.first().date)
         }

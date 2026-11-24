@@ -56,6 +56,7 @@ import java.time.LocalDate
     val dayRows = remember(rows, date) { rows.filter { it.date == date } }
     val selectedId =
         vm.selected[date] ?: dayRows.lastOrNull()?.exerciseId ?: choices.firstOrNull()?.id
+    val showChoices = choices.size > 1 || choices.any { it.id != selectedId }
     val ex = selectedId?.let(catalog::get)
     val side = ex?.let { if (it.unilateral) vm.sides[it.id] ?: Side.LEFT else null }
     val sets = remember(dayRows, ex?.id) {
@@ -77,7 +78,7 @@ import java.time.LocalDate
         LazyColumn(Modifier.weight(1f).fillMaxWidth().testTag("records"), state = list) {
             item(key = "choices-head") {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    if (choices.isNotEmpty()) {
+                    if (showChoices) {
                         TextButton(onClick = vm::toggleRecent) {
                             Icon(
                                 painterResource(
@@ -106,7 +107,7 @@ import java.time.LocalDate
                     }
                 }
             }
-            if (!vm.recentCollapsed && choices.isNotEmpty()) {
+            if (!vm.recentCollapsed && showChoices) {
                 item(key = "choices") {
                     ChoiceGrid(choices, dayRows, selectedId) { vm.select(date, it) }
                 }
