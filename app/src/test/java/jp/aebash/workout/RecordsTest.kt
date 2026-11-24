@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import java.time.LocalDate
 import java.util.UUID
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -214,7 +215,7 @@ class RecordsTest {
         records.save(sample(ymd("2026-10-02")).copy(exerciseId = "barbell-squat"), false)
         assertEquals(
             listOf("deadlift", "barbell-squat", "bench-press", "walking"),
-            db.exercises().byLastRecorded().take(4).map { it.id }
+            records.snapshots.first().second.take(4).map { it.id }
         )
     }
 }

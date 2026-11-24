@@ -67,17 +67,6 @@ interface ExerciseDao {
     @Query("SELECT * FROM exercises ORDER BY rowid")
     suspend fun all(): List<Exercise>
 
-    @Query(
-        "SELECT e.* FROM exercises e LEFT JOIN (" +
-            "SELECT s1.exerciseId, s1.date AS lastDate, MAX(s1.rowid) AS lastRowid FROM sets s1 " +
-            "WHERE s1.date = " +
-            "(SELECT MAX(s2.date) FROM sets s2 WHERE s2.exerciseId = s1.exerciseId) " +
-            "GROUP BY s1.exerciseId" +
-            ") s ON s.exerciseId = e.id " +
-            "ORDER BY s.lastDate IS NULL, s.lastDate DESC, s.lastRowid DESC, e.rowid"
-    )
-    suspend fun byLastRecorded(): List<Exercise>
-
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insert(e: Exercise)
 

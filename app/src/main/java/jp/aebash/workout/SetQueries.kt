@@ -9,6 +9,23 @@ fun lastSet(rows: List<SetRecord>, exerciseId: String, side: Side?): SetRecord? 
     return sets.lastOrNull { it.date == sets.first().date }
 }
 
+// rows are ordered date DESC, rowid ASC, so scanning each date block backwards visits the most
+// recently recorded exercise first in a single O(N) pass, followed by unrecorded exercises.
+fun exercisesByLastRecorded(rows: List<SetRecord>, exercises: List<Exercise>): List<Exercise> {
+    val catalog = exercises.associateBy { it.id }
+    val ordered = LinkedHashSet<Exercise>(exercises.size)
+    var start = 0
+    while (start < rows.size) {
+        val day = rows[start].date
+        var end = start + 1
+        while (end < rows.size && rows[end].date == day) end++
+        for (i in end - 1 downTo start) ordered.add(catalog.getValue(rows[i].exerciseId))
+        start = end
+    }
+    ordered.addAll(exercises)
+    return ordered.toList()
+}
+
 fun recentExercises(
     rows: List<SetRecord>,
     catalog: Map<String, Exercise>,

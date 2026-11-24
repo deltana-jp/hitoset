@@ -11,8 +11,12 @@ class Records(private val db: WorkoutDb) {
     val snapshots: Flow<Pair<List<SetRecord>, List<Exercise>>> = db.invalidationTracker.createFlow(
         "sets",
         "exercises"
-    )
-        .map { db.withTransaction { db.sets().all() to db.exercises().byLastRecorded() } }
+    ).map {
+        db.withTransaction {
+            val sets = db.sets().all()
+            sets to exercisesByLastRecorded(sets, db.exercises().all())
+        }
+    }
     suspend fun all() = db.sets().all()
     suspend fun allExercises() = db.exercises().all()
 
