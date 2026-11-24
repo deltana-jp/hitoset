@@ -194,4 +194,27 @@ class RecordsTest {
         assertThrows(Exception::class.java) { runBlocking { records.save(sample(), false) } }
         assertEquals(listOf(original), records.all())
     }
+
+    // Exercises in the picker follow the same order as recentExercises: newest workout date first,
+    // then the latest set added on that date, so backfilling an older day does not jump to the top.
+    @Test fun exercisesByLastRecordedFollowWorkoutDateThenOrderOnThatDate() = runBlocking {
+        records.save(sample(ymd("2026-10-05")).copy(exerciseId = "bench-press"), false)
+        records.save(sample(ymd("2026-10-06")).copy(exerciseId = "barbell-squat"), false)
+        records.save(sample(ymd("2026-10-06")).copy(exerciseId = "deadlift"), false)
+        records.save(
+            sample(ymd("2026-10-03")).copy(
+                exerciseId = "walking",
+                weightGrams = null,
+                reps = null,
+                seconds = 600
+            ),
+            false
+        )
+        // Backfilling an older date for barbell-squat must not move it ahead of deadlift on 2026-10-06.
+        records.save(sample(ymd("2026-10-02")).copy(exerciseId = "barbell-squat"), false)
+        assertEquals(
+            listOf("deadlift", "barbell-squat", "bench-press", "walking"),
+            db.exercises().byLastRecorded().take(4).map { it.id }
+        )
+    }
 }

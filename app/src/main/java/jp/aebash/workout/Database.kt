@@ -68,7 +68,13 @@ interface ExerciseDao {
     suspend fun all(): List<Exercise>
 
     @Query(
-        "SELECT e.* FROM exercises e LEFT JOIN (SELECT exerciseId, MAX(rowid) AS lastRowid FROM sets GROUP BY exerciseId) s ON s.exerciseId = e.id ORDER BY s.lastRowid IS NULL, s.lastRowid DESC, e.rowid"
+        "SELECT e.* FROM exercises e LEFT JOIN (" +
+            "SELECT s1.exerciseId, s1.date AS lastDate, MAX(s1.rowid) AS lastRowid FROM sets s1 " +
+            "WHERE s1.date = " +
+            "(SELECT MAX(s2.date) FROM sets s2 WHERE s2.exerciseId = s1.exerciseId) " +
+            "GROUP BY s1.exerciseId" +
+            ") s ON s.exerciseId = e.id " +
+            "ORDER BY s.lastDate IS NULL, s.lastDate DESC, s.lastRowid DESC, e.rowid"
     )
     suspend fun byLastRecorded(): List<Exercise>
 
