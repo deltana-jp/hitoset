@@ -34,7 +34,7 @@ class RecordsTest {
     }
 
     @Test fun seedKindsAndIds() = runBlocking {
-        assertEquals(31, Exercises.builtIn.map { it.id }.distinct().size)
+        assertEquals(48, Exercises.builtIn.map { it.id }.distinct().size)
         assertEquals(Exercises.builtIn, records.allExercises())
     }
 

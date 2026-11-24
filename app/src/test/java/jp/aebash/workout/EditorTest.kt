@@ -121,6 +121,8 @@ class EditorTest {
         var saved: SetRecord? = null
         editor("treadmill") { saved = it }
         compose.onNodeWithText("時間（分）").assertTextContains("10")
+        compose.onNodeWithContentDescription("時間（秒）を10増やす").performScrollTo().performClick()
+        compose.onNodeWithText("時間（秒）").assertTextContains("10")
         compose.onNodeWithText("時間（秒）").performTextReplacement("60")
         compose.onNodeWithText("保存する").performClick()
         compose.onNodeWithText("秒は0〜59の整数で入力してください").assertIsDisplayed()

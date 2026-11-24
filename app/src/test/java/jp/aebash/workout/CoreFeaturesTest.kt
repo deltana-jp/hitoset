@@ -36,7 +36,7 @@ private fun id(n: Int) = "00000000-0000-0000-0000-%012d".format(n)
 private fun custom(n: Int, name: String, kind: Kind) =
     Exercise(CUSTOM_ID_PREFIX + id(n), name, kind)
 private fun Exercise.named(name: String) = copy(name = name)
-private val pullUp = custom(900, "懸垂", Kind.BODYWEIGHT)
+private val invertedRow = custom(900, "斜め懸垂", Kind.BODYWEIGHT)
 private fun set(
     n: Int,
     date: LocalDate,
@@ -64,23 +64,23 @@ class CustomExerciseTest {
     }
 
     @Test fun setOfAnAddedExerciseIsSavedOnlyAfterTheExerciseExists() = runBlocking<Unit> {
-        val row = set(1, ymd("2026-11-01"), pullUp.id, grams = null)
+        val row = set(1, ymd("2026-11-01"), invertedRow.id, grams = null)
         assertThrows(Exception::class.java) { runBlocking { records.save(row, false) } }
-        records.saveExercise(pullUp)
-        assertEquals(pullUp, records.allExercises().last())
+        records.saveExercise(invertedRow)
+        assertEquals(invertedRow, records.allExercises().last())
         records.save(row, false)
         assertEquals(listOf(row), records.all())
     }
 
     @Test fun invalidExercisesAreRejected() = runBlocking<Unit> {
         listOf(
-            pullUp.copy(id = "bench-press"),
-            pullUp.named(""),
-            pullUp.named(" 懸垂"),
-            pullUp.named("a".repeat(41)),
-            pullUp.named("a\nb"),
-            pullUp.copy(en = "Pull-up"),
-            pullUp.named("ベンチプレス")
+            invertedRow.copy(id = "bench-press"),
+            invertedRow.named(""),
+            invertedRow.named(" 斜め懸垂"),
+            invertedRow.named("a".repeat(41)),
+            invertedRow.named("a\nb"),
+            invertedRow.copy(en = "Inverted row"),
+            invertedRow.named("ベンチプレス")
         ).forEach { bad ->
             assertThrows(Exception::class.java) { runBlocking { records.saveExercise(bad) } }
         }
@@ -88,28 +88,30 @@ class CustomExerciseTest {
     }
 
     @Test fun renameKeepsRecordsButKindIsFixedAndNamesStayUnique() = runBlocking<Unit> {
-        records.saveExercise(pullUp)
-        val row = set(1, ymd("2026-11-01"), pullUp.id, grams = null)
+        records.saveExercise(invertedRow)
+        val row = set(1, ymd("2026-11-01"), invertedRow.id, grams = null)
         records.save(row, false)
-        records.saveExercise(pullUp.named("チンニング"))
-        assertEquals("チンニング", records.allExercises().last().name)
+        records.saveExercise(invertedRow.named("インバーテッドロウ"))
+        assertEquals("インバーテッドロウ", records.allExercises().last().name)
         assertEquals(listOf(row), records.all())
         assertThrows(Exception::class.java) {
-            runBlocking { records.saveExercise(pullUp.copy(kind = Kind.TIME)) }
+            runBlocking { records.saveExercise(invertedRow.copy(kind = Kind.TIME)) }
         }
-        val other = custom(901, "チンニング", Kind.WEIGHT)
+        val other = custom(901, "インバーテッドロウ", Kind.WEIGHT)
         assertThrows(Exception::class.java) { runBlocking { records.saveExercise(other) } }
         assertEquals(Exercises.builtIn.size + 1, records.allExercises().size)
     }
 
     @Test fun onlyAnUnusedExerciseCanBeDeleted() = runBlocking<Unit> {
-        records.saveExercise(pullUp)
-        val row = set(1, ymd("2026-11-01"), pullUp.id, grams = null)
+        records.saveExercise(invertedRow)
+        val row = set(1, ymd("2026-11-01"), invertedRow.id, grams = null)
         records.save(row, false)
-        assertThrows(Exception::class.java) { runBlocking { records.deleteExercise(pullUp.id) } }
-        assertEquals(pullUp, records.allExercises().last())
+        assertThrows(Exception::class.java) {
+            runBlocking { records.deleteExercise(invertedRow.id) }
+        }
+        assertEquals(invertedRow, records.allExercises().last())
         records.delete(row.id)
-        records.deleteExercise(pullUp.id)
+        records.deleteExercise(invertedRow.id)
         assertEquals(Exercises.builtIn, records.allExercises())
     }
 
@@ -121,8 +123,8 @@ class CustomExerciseTest {
     }
 
     @Test fun backupCarriesAddedExercisesToAnotherDevice() = runBlocking<Unit> {
-        records.saveExercise(pullUp)
-        records.save(set(1, ymd("2026-11-01"), pullUp.id, grams = null), false)
+        records.saveExercise(invertedRow)
+        records.save(set(1, ymd("2026-11-01"), invertedRow.id, grams = null), false)
         records.save(set(2, ymd("2026-11-01")), false)
         val text = Backup.encode(records.backup())
         assertTrue(text.contains("\"version\":1"))
@@ -138,9 +140,9 @@ class CustomExerciseTest {
     }
 
     @Test fun restoreReplacesAddedExercisesAndKeepsTheBuiltInOnes() = runBlocking<Unit> {
-        records.saveExercise(pullUp)
-        records.save(set(1, ymd("2026-11-01"), pullUp.id, grams = null), false)
-        val extra = custom(902, "ディップス", Kind.BODYWEIGHT)
+        records.saveExercise(invertedRow)
+        records.save(set(1, ymd("2026-11-01"), invertedRow.id, grams = null), false)
+        val extra = custom(902, "マッスルアップ", Kind.BODYWEIGHT)
         records.restore(
             BackupData(listOf(set(2, ymd("2026-11-02"), extra.id, grams = null)), listOf(extra))
         )
@@ -214,7 +216,7 @@ class CoreFeaturesFlowTest {
     @Test fun addExerciseRecordItAndSeeItsProgress() {
         gone("記録を読み込んでいます")
         compose.openPicker()
-        compose.onNodeWithText("種目名で検索").performTextInput("懸垂")
+        compose.onNodeWithText("種目名で検索").performTextInput("斜め懸垂")
         compose.onNodeWithText("新しい種目を作る").performClick()
         compose.onNodeWithText("自重×回数").performClick()
         compose.onNodeWithText("種目を保存").performClick()
@@ -224,7 +226,7 @@ class CoreFeaturesFlowTest {
         compose.enterValues("回数" to "7")
         compose.onNodeWithText("記録する").performClick()
         compose.awaitSetLines(1)
-        compose.onAllNodesWithText("懸垂")[0].assertExists()
+        compose.onAllNodesWithText("斜め懸垂")[0].assertExists()
         compose.onNodeWithContentDescription("回数 7").assertExists()
         compose.onNodeWithText("推移").performClick()
         compose.onNodeWithText("自己ベスト（最大回数）").assertExists()
@@ -232,12 +234,12 @@ class CoreFeaturesFlowTest {
         compose.onNodeWithContentDescription("戻る").performClick()
         // A recorded exercise can be renamed but not deleted.
         compose.onNodeWithText("ほかの種目").performClick()
-        compose.onNodeWithText("種目名で検索").performTextInput("懸垂")
+        compose.onNodeWithText("種目名で検索").performTextInput("斜め懸垂")
         compose.onAllNodesWithText("編集")[0].performClick()
         compose.onNodeWithText("この種目を削除").assertIsNotEnabled()
-        compose.onNodeWithText("種目名").performTextReplacement("チンニング")
+        compose.onNodeWithText("種目名").performTextReplacement("インバーテッドロウ")
         compose.onNodeWithText("種目を保存").performClick()
         gone("種目を編集")
-        shown("チンニング")
+        shown("インバーテッドロウ")
     }
 }

@@ -14,11 +14,11 @@ class Records(private val db: WorkoutDb) {
     ).map {
         db.withTransaction {
             val sets = db.sets().all()
-            sets to exercisesByLastRecorded(sets, db.exercises().all())
+            sets to exercisesByLastRecorded(sets, Exercises.ordered(db.exercises().all()))
         }
     }
     suspend fun all() = db.sets().all()
-    suspend fun allExercises() = db.exercises().all()
+    suspend fun allExercises() = Exercises.ordered(db.exercises().all())
 
     // The built-in exercises come with the app, so a backup carries only the added ones.
     suspend fun backup() = db.withTransaction {

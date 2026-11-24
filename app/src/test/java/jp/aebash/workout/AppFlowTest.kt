@@ -126,14 +126,14 @@ class AppFlowTest {
         gone("記録を読み込んでいます")
         compose.openPicker()
         compose.onNodeWithText("新しい種目を作る").performClick()
-        compose.onNodeWithText("種目名").performTextInput("懸垂")
+        compose.onNodeWithText("種目名").performTextInput("斜め懸垂")
         compose.onNodeWithText("自重×回数").performClick()
         compose.onNodeWithText("種目を保存").performClick()
         shown("記録する")
         compose.enterValues("回数" to "5")
         compose.onNodeWithText("記録する").performClick()
         compose.awaitSetLines(1)
-        compose.onAllNodesWithText("懸垂", substring = true)[0].assertExists()
+        compose.onAllNodesWithText("斜め懸垂", substring = true)[0].assertExists()
     }
 
     @Test fun recentExerciseStartsFromLastTimeAndStaysOffered() {

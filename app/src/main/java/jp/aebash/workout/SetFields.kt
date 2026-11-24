@@ -109,7 +109,7 @@ import java.math.BigDecimal
                     stringResource(R.string.seconds_label),
                     values.cardioSeconds,
                     { onChange(values.copy(cardioSeconds = it)) },
-                    BigDecimal.ONE,
+                    BigDecimal.TEN,
                     decimal = false,
                     error = error(SetField.CARDIO_SECONDS)
                 )

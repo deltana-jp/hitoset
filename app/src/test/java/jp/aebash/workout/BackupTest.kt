@@ -8,8 +8,9 @@ import org.junit.Test
 class BackupTest {
     private val day = ymd("2026-10-06")
     private fun id(n: Int) = "00000000-0000-0000-0000-${n.toString().padStart(12, '0')}"
-    private val pullUp = Exercise(CUSTOM_ID_PREFIX + id(900), "懸垂", Kind.BODYWEIGHT)
-    private val pullUpJson = """{"id":"${pullUp.id}","name":"懸垂","kind":"BODYWEIGHT"}"""
+    private val customExercise = Exercise(CUSTOM_ID_PREFIX + id(900), "斜め懸垂", Kind.BODYWEIGHT)
+    private val customExerciseJson =
+        """{"id":"${customExercise.id}","name":"斜め懸垂","kind":"BODYWEIGHT"}"""
     private fun rejects(text: String) {
         assertThrows(Exception::class.java) { Backup.decode(text) }
     }
@@ -42,16 +43,16 @@ class BackupTest {
     @Test fun addedExercisesTravelWithTheFile() {
         val data =
             BackupData(
-                listOf(SetRecord(id(1), day, pullUp.id, null, 8, null, null, false)),
-                listOf(pullUp)
+                listOf(SetRecord(id(1), day, customExercise.id, null, 8, null, null, false)),
+                listOf(customExercise)
             )
         val decoded = Backup.decode(Backup.encode(data))
         assertEquals(data.sets, decoded.sets)
         assertEquals(data.customExercises, decoded.customExercises)
         assertEquals(
-            listOf(pullUp),
+            listOf(customExercise),
             Backup.decode(
-                """{"format":"hitoset","version":1,"exercises":[$pullUpJson],"sets":[]}"""
+                """{"format":"hitoset","version":1,"exercises":[$customExerciseJson],"sets":[]}"""
             ).customExercises
         )
     }
@@ -74,12 +75,12 @@ class BackupTest {
             fixture.replace("\"warmup\":true", "\"warmup\":1"),
             fixture.replace("\"weightGrams\":22500", "\"weightGrams\":22500.5"),
             fixture.replace("\"exerciseId\":\"treadmill\"", "\"exerciseId\":42"),
-            """{"format":"hitoset","version":1,"exercises":[${pullUpJson.replace(
+            """{"format":"hitoset","version":1,"exercises":[${customExerciseJson.replace(
                 "BODYWEIGHT",
                 "x"
             )}],"sets":[]}""",
-            """{"format":"hitoset","version":1,"exercises":[${pullUpJson.replace(
-                "\"懸垂\"",
+            """{"format":"hitoset","version":1,"exercises":[${customExerciseJson.replace(
+                "\"斜め懸垂\"",
                 "1"
             )}],"sets":[]}"""
         ).forEach(::rejects)
@@ -115,13 +116,16 @@ class BackupTest {
             """{"format":"hitoset","version":1,"exercises":[$exercises],"sets":[{"id":"${id(
                 1
             )}","date":"2026-11-01","exerciseId":"$exerciseId","weightGrams":null,"reps":8,"seconds":null,"side":null,"warmup":false}]}"""
-        assertEquals(pullUp.id, decodeSets(file(pullUpJson, pullUp.id)).single().exerciseId)
+        assertEquals(
+            customExercise.id,
+            decodeSets(file(customExerciseJson, customExercise.id)).single().exerciseId
+        )
         assertEquals("push-up", decodeSets(file("", "push-up")).single().exerciseId)
-        rejects(file("", pullUp.id))
+        rejects(file("", customExercise.id))
         rejects(fixture.replace("treadmill", "not-a-known-exercise"))
         // An added exercise may not take a built-in name, nor appear twice.
-        rejects(file(pullUpJson.replace("懸垂", "ベンチプレス"), pullUp.id))
-        rejects(file("$pullUpJson,$pullUpJson", pullUp.id))
+        rejects(file(customExerciseJson.replace("斜め懸垂", "ベンチプレス"), customExercise.id))
+        rejects(file("$customExerciseJson,$customExerciseJson", customExercise.id))
         // Nor may two sets share an id.
         rejects(fixture.replace(id(2), id(1)))
     }
@@ -135,7 +139,7 @@ class BackupTest {
             BackupData(listOf(expected()[0], expected()[0]), emptyList())
         }
         assertThrows(Exception::class.java) {
-            BackupData(emptyList(), listOf(pullUp.copy(id = "bench-press")))
+            BackupData(emptyList(), listOf(customExercise.copy(id = "bench-press")))
         }
     }
 

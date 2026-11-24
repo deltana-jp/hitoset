@@ -83,7 +83,12 @@ class LocalizationTest {
         assertEquals("Bench press", bench.nameIn(Lang.EN))
         assertEquals("ベンチプレス", bench.nameIn(Lang.JA))
         assertTrue(Exercises.builtIn.all { it.name.isNotBlank() && !it.en.isNullOrBlank() })
+        assertEquals(Exercises.builtIn.size, Exercises.builtIn.map { it.name }.distinct().size)
         assertEquals(Exercises.builtIn.size, Exercises.builtIn.map { it.en }.distinct().size)
+        assertEquals(
+            Exercises.builtIn.size * 2,
+            Exercises.builtIn.flatMap { it.names }.distinct().size
+        )
         assertTrue(bench.matches("bench") && bench.matches("ベンチ"))
     }
 
@@ -91,7 +96,7 @@ class LocalizationTest {
         val own =
             Exercise(
                 "${CUSTOM_ID_PREFIX}00000000-0000-0000-0000-000000000900",
-                "懸垂",
+                "斜め懸垂",
                 Kind.BODYWEIGHT
             )
         assertEquals(own.nameIn(Lang.JA), own.nameIn(Lang.EN))
