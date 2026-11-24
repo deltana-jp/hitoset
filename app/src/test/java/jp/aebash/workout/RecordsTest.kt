@@ -22,8 +22,18 @@ class RecordsTest {
     private lateinit var db: WorkoutDb
     private lateinit var records: Records
     private val context: Context get() = ApplicationProvider.getApplicationContext()
-    private fun sample(date: LocalDate = ymd("2026-10-06")) =
-        SetRecord(UUID.randomUUID().toString(), date, "bench-press", 22500, 10, null, null, false)
+    private var clock = 1_700_000_000_000L
+    private fun sample(date: LocalDate = ymd("2026-10-06"), createdAt: Long = ++clock) = SetRecord(
+        UUID.randomUUID().toString(),
+        date,
+        "bench-press",
+        22500,
+        10,
+        null,
+        null,
+        false,
+        createdAt
+    )
 
     @Before fun setup() {
         db = WorkoutDb.open(context, null)
@@ -70,6 +80,15 @@ class RecordsTest {
         val added = List(3) { sample() }
         added.forEach { records.save(it, false) }
         assertEquals(added, records.all())
+    }
+
+    @Test fun setsOrderByCreatedAtEvenWhenInsertedOutOfOrder() = runBlocking {
+        val later = sample(createdAt = 2_000L)
+        val earlier = sample(createdAt = 1_000L)
+        records.save(later, false)
+        records.save(earlier, false)
+        assertEquals(listOf(earlier, later), records.all())
+        assertEquals(listOf(earlier, later), records.backup().sets)
     }
 
     @Test fun editPreservesIdAndOrder() = runBlocking {

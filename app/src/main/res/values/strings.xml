@@ -37,6 +37,7 @@
     <string name="err_unknown_exercise">Unsupported exercise</string>
     <string name="err_date_required">Please choose a date</string>
     <string name="err_date_range">The date must be between 1900 and 2100</string>
+    <string name="err_created_at">Invalid creation timestamp</string>
     <string name="err_weight_format">Enter the weight as a number with up to 3 decimal places</string>
     <string name="err_weight_range">The weight must be greater than 0 and at most 2000 kg</string>
     <string name="err_weight_required">Enter a weight</string>

@@ -51,6 +51,7 @@ object Rules {
         }
         need((s.side != null) == ex.unilateral, R.string.err_side)
         need(!s.warmup || ex.kind.allowsWarmup, R.string.err_time_fields)
+        need(s.createdAt >= 0, R.string.err_created_at)
         return s
     }
 }

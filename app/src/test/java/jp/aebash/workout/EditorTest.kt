@@ -50,7 +50,8 @@ class EditorTest {
             if (ex.kind.timed) null else 10,
             if (ex.kind.timed) 600 else null,
             if (ex.unilateral) Side.LEFT else null,
-            false
+            false,
+            1_700_000_000_000L
         )
     }
     private fun editor(exerciseId: String, close: () -> Unit = {}, save: (SetRecord) -> Unit) =
@@ -82,6 +83,7 @@ class EditorTest {
         compose.onNodeWithText("保存する").performClick()
         compose.runOnIdle {
             assertEquals(sid, saved?.id)
+            assertEquals(1_700_000_000_000L, saved?.createdAt)
             assertEquals(6, saved?.reps)
         }
     }

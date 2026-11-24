@@ -7,8 +7,17 @@ import org.junit.Assert.assertThrows
 import org.junit.Test
 
 class ModelTest {
-    private fun row(date: LocalDate, exerciseId: String) =
-        SetRecord(UUID.randomUUID().toString(), date, exerciseId, null, 10, null, null, false)
+    private fun row(date: LocalDate, exerciseId: String) = SetRecord(
+        UUID.randomUUID().toString(),
+        date,
+        exerciseId,
+        null,
+        10,
+        null,
+        null,
+        false,
+        1_700_000_000_000L
+    )
 
     @Test fun decimalWeightExact() {
         assertEquals(22500L, Rules.gramsFromKg("22.5"))

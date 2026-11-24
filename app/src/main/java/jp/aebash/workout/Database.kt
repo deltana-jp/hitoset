@@ -17,12 +17,13 @@ import java.time.LocalDate
 
 @Dao
 interface SetDao {
-    // Newest day first, each day in the order its sets were added. The rest of the app keeps to this order.
-    @Query("SELECT * FROM sets ORDER BY date DESC, rowid ASC")
+    // Newest day first, each day in creation order (rowid breaks same-millisecond ties).
+    // The rest of the app keeps to this order.
+    @Query("SELECT * FROM sets ORDER BY date DESC, createdAt ASC, rowid ASC")
     suspend fun all(): List<SetRecord>
 
-    // Every set in the order it was added, whatever its date, so a restore that inserts them in turn keeps that order.
-    @Query("SELECT * FROM sets ORDER BY rowid")
+    // Every set in creation order, whatever its date, so backups keep the canonical order.
+    @Query("SELECT * FROM sets ORDER BY createdAt ASC, rowid ASC")
     suspend fun inOrderAdded(): List<SetRecord>
 
     @Query("SELECT * FROM sets WHERE id = :id")
@@ -39,9 +40,12 @@ interface SetDao {
     @Query("SELECT rowid FROM sets WHERE id = :id")
     suspend fun rowidOf(id: String): Long?
 
-    // Puts a deleted set back under its old row id, and so in its old place among the sets of its day.
+    // Puts a deleted set back under its old row id, keeping its exact place even on same-ms ties.
     @Query(
-        "INSERT INTO sets (rowid, id, date, exerciseId, weightGrams, reps, seconds, side, warmup) VALUES (:rowid, :id, :date, :exerciseId, :weightGrams, :reps, :seconds, :side, :warmup)"
+        "INSERT INTO sets " +
+            "(rowid, id, date, exerciseId, weightGrams, reps, seconds, side, warmup, createdAt) " +
+            "VALUES (:rowid, :id, :date, :exerciseId, :weightGrams, :reps, :seconds, :side, " +
+            ":warmup, :createdAt)"
     )
     suspend fun insertAt(
         rowid: Long,
@@ -52,7 +56,8 @@ interface SetDao {
         reps: Int?,
         seconds: Int?,
         side: Side?,
-        warmup: Boolean
+        warmup: Boolean,
+        createdAt: Long
     )
 
     @Query("DELETE FROM sets")

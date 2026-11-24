@@ -124,7 +124,8 @@ fun SetEditor(
                 Button(
                     onClick = {
                         try {
-                            val record = values.form(date, side, warmup).toRecord(id, ex)
+                            val record =
+                                values.form(date, side, warmup).toRecord(id, ex, existing.createdAt)
                             error = null
                             onSave(record)
                         } catch (e: InvalidFieldException) {

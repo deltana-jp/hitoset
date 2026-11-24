@@ -17,7 +17,7 @@ fun lastSet(
     return sets.lastOrNull { it.date == sets.first().date }
 }
 
-// rows are ordered date DESC, rowid ASC, so scanning each date block backwards visits the most
+// rows are ordered date DESC, createdAt ASC, rowid ASC, so scanning each date block backwards visits the most
 // recently recorded exercise first in a single O(N) pass, followed by unrecorded exercises.
 fun exercisesByLastRecorded(rows: List<SetRecord>, exercises: List<Exercise>): List<Exercise> {
     val catalog = exercises.associateBy { it.id }

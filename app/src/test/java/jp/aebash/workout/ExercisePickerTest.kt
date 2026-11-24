@@ -24,8 +24,17 @@ import org.robolectric.annotation.Config
 @Config(sdk = [35], qualifiers = "ja")
 class ExercisePickerTest {
     @get:Rule val compose = createComposeRule()
-    private fun row(date: LocalDate, exerciseId: String) =
-        SetRecord(UUID.randomUUID().toString(), date, exerciseId, null, 10, null, null, false)
+    private fun row(date: LocalDate, exerciseId: String) = SetRecord(
+        UUID.randomUUID().toString(),
+        date,
+        exerciseId,
+        null,
+        10,
+        null,
+        null,
+        false,
+        1_700_000_000_000L
+    )
 
     @Test fun changedExerciseDraftAsksBeforeDiscarding() {
         var closed = false

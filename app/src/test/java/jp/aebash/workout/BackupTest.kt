@@ -17,20 +17,20 @@ class BackupTest {
 
     private val fixture = """
         {"format":"hitoset","version":1,"exercises":[],"sets":[
-          {"id":"00000000-0000-0000-0000-000000000001","date":"2026-10-06","exerciseId":"bench-press","weightGrams":22500,"reps":8,"seconds":null,"side":null,"warmup":true},
-          {"id":"00000000-0000-0000-0000-000000000002","date":"2026-10-06","exerciseId":"bodyweight-squat","weightGrams":null,"reps":12,"seconds":null,"side":null,"warmup":false},
-          {"id":"00000000-0000-0000-0000-000000000003","date":"2026-10-06","exerciseId":"plank","weightGrams":null,"reps":null,"seconds":45,"side":null,"warmup":true},
-          {"id":"00000000-0000-0000-0000-000000000004","date":"2026-10-06","exerciseId":"treadmill","weightGrams":null,"reps":null,"seconds":600,"side":null,"warmup":false},
-          {"id":"00000000-0000-0000-0000-000000000005","date":"2026-10-06","exerciseId":"push-up","weightGrams":10000,"reps":10,"seconds":null,"side":null,"warmup":false}
+          {"id":"00000000-0000-0000-0000-000000000001","date":"2026-10-06","exerciseId":"bench-press","weightGrams":22500,"reps":8,"seconds":null,"side":null,"warmup":true,"createdAt":1791244800000},
+          {"id":"00000000-0000-0000-0000-000000000002","date":"2026-10-06","exerciseId":"bodyweight-squat","weightGrams":null,"reps":12,"seconds":null,"side":null,"warmup":false,"createdAt":1791244860000},
+          {"id":"00000000-0000-0000-0000-000000000003","date":"2026-10-06","exerciseId":"plank","weightGrams":null,"reps":null,"seconds":45,"side":null,"warmup":true,"createdAt":1791244920000},
+          {"id":"00000000-0000-0000-0000-000000000004","date":"2026-10-06","exerciseId":"treadmill","weightGrams":null,"reps":null,"seconds":600,"side":null,"warmup":false,"createdAt":1791244980000},
+          {"id":"00000000-0000-0000-0000-000000000005","date":"2026-10-06","exerciseId":"push-up","weightGrams":10000,"reps":10,"seconds":null,"side":null,"warmup":false,"createdAt":1791245040000}
         ]}
     """.trimIndent()
 
     private fun expected() = listOf(
-        SetRecord(id(1), day, "bench-press", 22500, 8, null, null, true),
-        SetRecord(id(2), day, "bodyweight-squat", null, 12, null, null, false),
-        SetRecord(id(3), day, "plank", null, null, 45, null, true),
-        SetRecord(id(4), day, "treadmill", null, null, 600, null, false),
-        SetRecord(id(5), day, "push-up", 10000, 10, null, null, false)
+        SetRecord(id(1), day, "bench-press", 22500, 8, null, null, true, 1791244800000L),
+        SetRecord(id(2), day, "bodyweight-squat", null, 12, null, null, false, 1791244860000L),
+        SetRecord(id(3), day, "plank", null, null, 45, null, true, 1791244920000L),
+        SetRecord(id(4), day, "treadmill", null, null, 600, null, false, 1791244980000L),
+        SetRecord(id(5), day, "push-up", 10000, 10, null, null, false, 1791245040000L)
     )
 
     @Test fun theFileReadsEveryFieldForAllFourKinds() {
@@ -43,7 +43,9 @@ class BackupTest {
     @Test fun addedExercisesTravelWithTheFile() {
         val data =
             BackupData(
-                listOf(SetRecord(id(1), day, customExercise.id, null, 8, null, null, false)),
+                listOf(
+                    SetRecord(id(1), day, customExercise.id, null, 8, null, null, false, 1000L)
+                ),
                 listOf(customExercise)
             )
         val decoded = Backup.decode(Backup.encode(data))
@@ -68,11 +70,13 @@ class BackupTest {
             fixture.replace("\"weightGrams\":22500,", ""),
             fixture.replace("\"seconds\":null,", ""),
             fixture.replace(",\"warmup\":true", ""),
+            fixture.replace(",\"createdAt\":1791244800000", ""),
             fixture.replace("\"date\":\"2026-10-06\",", ""),
             // A key the format does not have.
             fixture.replace("\"reps\":8,", "\"reps\":8,\"position\":0,"),
             // Wrong types.
             fixture.replace("\"warmup\":true", "\"warmup\":1"),
+            fixture.replace("\"createdAt\":1791244800000", "\"createdAt\":\"now\""),
             fixture.replace("\"weightGrams\":22500", "\"weightGrams\":22500.5"),
             fixture.replace("\"exerciseId\":\"treadmill\"", "\"exerciseId\":42"),
             """{"format":"hitoset","version":1,"exercises":[${customExerciseJson.replace(
@@ -98,6 +102,7 @@ class BackupTest {
             fixture.replace("\"reps\":8", "\"reps\":10001"),
             fixture.replace("\"weightGrams\":22500", "\"weightGrams\":0"),
             fixture.replace("\"weightGrams\":22500", "\"weightGrams\":2000001"),
+            fixture.replace("\"createdAt\":1791244800000", "\"createdAt\":-1"),
             fixture.replace("\"date\":\"2026-10-06\"", "\"date\":\"2026-02-29\""),
             fixture.replace("\"reps\":null,\"seconds\":45", "\"reps\":8,\"seconds\":45"),
             // The kind decides what a weight means: a weight exercise needs one, time and cardio take none,
@@ -115,7 +120,7 @@ class BackupTest {
         fun file(exercises: String, exerciseId: String) =
             """{"format":"hitoset","version":1,"exercises":[$exercises],"sets":[{"id":"${id(
                 1
-            )}","date":"2026-11-01","exerciseId":"$exerciseId","weightGrams":null,"reps":8,"seconds":null,"side":null,"warmup":false}]}"""
+            )}","date":"2026-11-01","exerciseId":"$exerciseId","weightGrams":null,"reps":8,"seconds":null,"side":null,"warmup":false,"createdAt":1793491200000}]}"""
         assertEquals(
             customExercise.id,
             decodeSets(file(customExerciseJson, customExercise.id)).single().exerciseId

@@ -47,11 +47,11 @@ data class Exercise(
     val custom get() = id.startsWith(CUSTOM_ID_PREFIX)
 }
 
-enum class Side(@StringRes val label: Int) { LEFT(R.string.side_left), RIGHT(R.string.side_right) }
-
 fun Iterable<Exercise>.nameTaken(name: String, exceptId: String) = any {
     it.id != exceptId && name in it.names
 }
+
+enum class Side(@StringRes val label: Int) { LEFT(R.string.side_left), RIGHT(R.string.side_right) }
 
 @Entity(
     tableName = "sets",
@@ -75,7 +75,8 @@ data class SetRecord(
     val reps: Int?,
     val seconds: Int?,
     val side: Side?,
-    val warmup: Boolean
+    val warmup: Boolean,
+    val createdAt: Long
 )
 
 object DateSerializer : KSerializer<LocalDate> {

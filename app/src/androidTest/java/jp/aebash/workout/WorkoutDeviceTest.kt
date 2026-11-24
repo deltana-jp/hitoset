@@ -120,7 +120,7 @@ class WorkoutDeviceTest {
 
     @Test fun cardioMinutesAndSecondsValidateAndSaveInDarkTheme() {
         var saved: SetRecord? = null
-        val existing = SetRecord(id(), date, "treadmill", null, null, 600, null, false)
+        val existing = SetRecord(id(), date, "treadmill", null, null, 600, null, false, 1000L)
         compose.setContent {
             HitoTheme(darkTheme = true) {
                 SetEditor(
@@ -143,7 +143,7 @@ class WorkoutDeviceTest {
     }
 
     @Test fun backupIsWrittenToTheChosenFile() {
-        val good = SetRecord(id(), date, "bench-press", 40000, 10, null, null, false)
+        val good = SetRecord(id(), date, "bench-press", 40000, 10, null, null, false, 1000L)
         launch(listOf(good))
         compose.onNodeWithContentDescription(label(R.string.settings)).performClick()
         val file = File(app.cacheDir, "ui-backup-${id()}.json")

@@ -58,7 +58,8 @@ class Records(private val db: WorkoutDb) {
                 reps,
                 seconds,
                 side,
-                warmup
+                warmup,
+                createdAt
             )
         }
     }

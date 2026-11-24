@@ -37,6 +37,7 @@
     <string name="err_unknown_exercise">対応していない種目です</string>
     <string name="err_date_required">日付を選んでください</string>
     <string name="err_date_range">日付は1900〜2100年にしてください</string>
+    <string name="err_created_at">作成日時の値が正しくありません</string>
     <string name="err_weight_format">重量は小数3桁までの数値で入力してください</string>
     <string name="err_weight_range">重量は0より大きく2000kg以下にしてください</string>
     <string name="err_weight_required">重量を入力してください</string>

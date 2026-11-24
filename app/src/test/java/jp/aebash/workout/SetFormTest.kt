@@ -8,7 +8,9 @@ import org.junit.Test
 
 class SetFormTest {
     private val id = "00000000-0000-0000-0000-000000000001"
-    private fun read(form: SetForm, exerciseId: String) = form.toRecord(id, builtIn(exerciseId))
+    private val created = 1_700_000_000_000L
+    private fun read(form: SetForm, exerciseId: String) =
+        form.toRecord(id, builtIn(exerciseId), created)
     private fun fieldOf(form: SetForm, exerciseId: String) =
         assertThrows(InvalidFieldException::class.java) { read(form, exerciseId) }.field
 
@@ -19,7 +21,7 @@ class SetFormTest {
                 "bench-press"
             )
         assertEquals(
-            SetRecord(id, ymd("2026-10-06"), "bench-press", 22_500, 8, null, null, true),
+            SetRecord(id, ymd("2026-10-06"), "bench-press", 22_500, 8, null, null, true, created),
             s
         )
     }

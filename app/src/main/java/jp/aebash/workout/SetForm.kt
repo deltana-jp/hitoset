@@ -26,7 +26,11 @@ private fun <T> SetField.check(block: () -> T): T = try {
 }
 
 // Reads the form into a set of ex, or throws InvalidFieldException naming the first field at fault.
-fun SetForm.toRecord(id: String, ex: Exercise): SetRecord {
+fun SetForm.toRecord(
+    id: String,
+    ex: Exercise,
+    createdAt: Long = System.currentTimeMillis()
+): SetRecord {
     val grams = SetField.WEIGHT.check {
         when (ex.kind) {
             Kind.WEIGHT -> Rules.gramsFromKg(weight)
@@ -75,7 +79,8 @@ fun SetForm.toRecord(id: String, ex: Exercise): SetRecord {
         count,
         duration,
         side,
-        warmup && ex.kind.allowsWarmup
+        warmup && ex.kind.allowsWarmup,
+        createdAt
     )
     return SetField.OTHER.check { Rules.validate(record) { ex } }
 }

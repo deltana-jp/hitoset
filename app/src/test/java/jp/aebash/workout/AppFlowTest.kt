@@ -147,7 +147,8 @@ class AppFlowTest {
                 null,
                 45,
                 null,
-                false
+                false,
+                1_700_000_000_000L
             )
         compose.closePicker()
         compose.runOnIdle { vm.save(past, false) {} }
@@ -279,7 +280,8 @@ class AppFlowTest {
                         if (ex.kind.timed) null else 10,
                         if (ex.kind.timed) 60 else null,
                         null,
-                        false
+                        false,
+                        1_700_000_000_000L + i * 1000L
                     ),
                     false
                 ) {
@@ -353,7 +355,8 @@ class AppFlowTest {
                     10,
                     null,
                     null,
-                    false
+                    false,
+                    1_700_000_000_001L
                 ),
                 false
             ) {}
@@ -366,7 +369,8 @@ class AppFlowTest {
                     5,
                     null,
                     null,
-                    false
+                    false,
+                    1_700_000_000_002L
                 ),
                 false
             ) {}

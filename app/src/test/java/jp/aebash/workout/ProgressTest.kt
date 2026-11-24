@@ -14,8 +14,9 @@ class ProgressTest {
         grams: Long? = 40000,
         reps: Int? = 8,
         seconds: Int? = null,
-        warmup: Boolean = false
-    ) = SetRecord(id(n), date, exerciseId, grams, reps, seconds, null, warmup)
+        warmup: Boolean = false,
+        createdAt: Long = 1_700_000_000_000L + n * 1000L
+    ) = SetRecord(id(n), date, exerciseId, grams, reps, seconds, null, warmup, createdAt)
     private val bench = builtIn("bench-press")
 
     @Test fun lastSetIsTheNewestWhateverTheDate() {
