@@ -58,7 +58,12 @@ import java.time.LocalDate
         vm.selected[date] ?: dayRows.lastOrNull()?.exerciseId ?: choices.firstOrNull()?.id
     val ex = selectedId?.let(catalog::get)
     val side = ex?.let { if (it.unilateral) vm.sides[it.id] ?: Side.LEFT else null }
-    val sets = ex?.let { e -> dayRows.filter { it.exerciseId == e.id } }.orEmpty()
+    val sets = remember(dayRows, ex?.id) {
+        ex?.let { e -> dayRows.filter { it.exerciseId == e.id } }.orEmpty()
+    }
+    val reference = remember(rows, ex?.id, side, date) {
+        ex?.let { referenceSets(rows.filter { r -> r.side == side }, it.id, date) }.orEmpty()
+    }
     val list = rememberLazyListState()
     // Only a new set brings the list to its end; choosing another exercise leaves the choices where they are.
     var seen by remember { mutableStateOf(ex?.id to sets.size) }
@@ -120,7 +125,7 @@ import java.time.LocalDate
                     ExerciseHeader(
                         ex,
                         sets,
-                        referenceSets(rows.filter { it.side == side }, ex.id, date),
+                        reference,
                         onProgress
                     )
                 }
