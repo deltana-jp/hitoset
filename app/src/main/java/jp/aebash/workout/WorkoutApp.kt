@@ -54,9 +54,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import java.io.Serializable
 import java.time.Instant
 import java.time.LocalDate
-import java.time.ZoneId
 import java.util.UUID
-import kotlinx.coroutines.delay
 
 data class OpenDay(val date: LocalDate, val editing: Boolean) : Serializable
 
@@ -100,15 +98,8 @@ fun WorkoutApp(
         viewModel { WorkoutViewModel(this[APPLICATION_KEY]!!, saved = createSavedStateHandle()) },
     now: () -> Instant = { Instant.now() }
 ) {
-    // Resolve the current device zone on each poll; an open draft keeps the date it was started on.
-    fun localToday() = now().atZone(ZoneId.systemDefault()).toLocalDate()
-    var today by remember { mutableStateOf(localToday()) }
-    LaunchedEffect(Unit) {
-        while (true) {
-            today = localToday()
-            delay(1000)
-        }
-    }
+    // An open draft keeps the date it was started on; today follows midnight, clock and timezone changes.
+    val today = rememberToday(now)
     var tab by rememberSaveable { mutableStateOf(Tab.RECORD) }
     var settings by rememberSaveable { mutableStateOf(false) }
     var openDay by rememberSaveable { mutableStateOf<OpenDay?>(null) }

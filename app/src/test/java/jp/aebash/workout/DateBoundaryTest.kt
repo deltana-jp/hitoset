@@ -1,5 +1,6 @@
 package jp.aebash.workout
 
+import android.content.Intent
 import androidx.activity.compose.setContent
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
@@ -45,8 +46,12 @@ class DateBoundaryTest {
         compose.onAllNodes(isRoot()).fetchSemanticsNodes()
         condition()
     }
-    private fun pollDate() {
+    private fun advanceToMidnight() {
         compose.mainClock.advanceTimeBy(1200)
+        compose.waitForIdle()
+    }
+    private fun notifySystem(action: String) {
+        compose.runOnIdle { compose.activity.sendBroadcast(Intent(action)) }
         compose.waitForIdle()
     }
     private fun add(weight: String = "22.5") {
@@ -64,7 +69,7 @@ class DateBoundaryTest {
         save(1)
         assertEquals(ymd("2026-10-06"), vm.rows.single().date)
         compose.runOnIdle { instant = Instant.parse("2026-10-07T00:00:01Z") }
-        pollDate()
+        advanceToMidnight()
         compose.onNodeWithText(ja("2026-10-07", "2026-10-07")).assertExists()
         compose.awaitSetLines(0)
         add("30")
@@ -80,7 +85,7 @@ class DateBoundaryTest {
         compose.onNodeWithText("履歴").performClick()
         compose.onNodeWithText(ja("2026-10-06", "2026-10-06", weekday = true)).performClick()
         compose.runOnIdle { instant = Instant.parse("2026-10-07T00:00:01Z") }
-        pollDate()
+        advanceToMidnight()
         compose.awaitSetLines(1)
         compose.onNodeWithText("記録する").assertDoesNotExist()
         compose.onNodeWithContentDescription("編集").performClick()
@@ -94,17 +99,17 @@ class DateBoundaryTest {
 
     @Test fun timezoneChangesTodayInBothDirectionsWithoutRedatingSavedRows() {
         compose.runOnIdle { instant = Instant.parse("2026-10-07T00:30:00Z") }
-        pollDate()
+        notifySystem(Intent.ACTION_TIME_CHANGED)
         compose.onNodeWithText(ja("2026-10-07", "2026-10-07")).assertExists()
         add()
         save(1)
         compose.runOnIdle { TimeZone.setDefault(TimeZone.getTimeZone("America/Los_Angeles")) }
-        pollDate()
+        notifySystem(Intent.ACTION_TIMEZONE_CHANGED)
         compose.onNodeWithText(ja("2026-10-06", "2026-10-06")).assertExists()
         assertEquals(ymd("2026-10-07"), vm.rows.single().date)
         compose.awaitSetLines(0)
         compose.runOnIdle { TimeZone.setDefault(TimeZone.getTimeZone("Asia/Tokyo")) }
-        pollDate()
+        notifySystem(Intent.ACTION_TIMEZONE_CHANGED)
         compose.onNodeWithText(ja("2026-10-07", "2026-10-07")).assertExists()
         compose.awaitSetLines(1)
         assertEquals(ymd("2026-10-07"), vm.rows.single().date)
