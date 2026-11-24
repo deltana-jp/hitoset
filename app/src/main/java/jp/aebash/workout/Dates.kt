@@ -4,8 +4,6 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
-import android.os.Handler
-import android.os.Looper
 import android.text.format.DateFormat
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -39,27 +37,28 @@ val LocalToday = compositionLocalOf<LocalDate> { LocalDate.now() }
 // and sleeps until the next local midnight.
 @Composable fun rememberToday(now: () -> Instant = { Instant.now() }): LocalDate {
     val currentNow by rememberUpdatedState(now)
-    fun localToday() = currentNow().atZone(ZoneId.systemDefault()).toLocalDate()
-    var today by remember { mutableStateOf(localToday()) }
+    var zone by remember { mutableStateOf(ZoneId.systemDefault()) }
+    var today by remember { mutableStateOf(currentNow().atZone(zone).toLocalDate()) }
     var refreshKey by remember { mutableIntStateOf(0) }
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
 
     DisposableEffect(context, lifecycleOwner) {
-        fun refresh() {
-            today = localToday()
+        fun refresh(nextZone: ZoneId = ZoneId.systemDefault()) {
+            zone = nextZone
+            today = currentNow().atZone(nextZone).toLocalDate()
             refreshKey++
         }
-        val mainHandler = Handler(Looper.getMainLooper())
-        val pendingRefresh = Runnable { refresh() }
         val receiver = object : BroadcastReceiver() {
             override fun onReceive(context: Context, intent: Intent) {
-                refresh()
-                // Android updates the process default TimeZone asynchronously with ACTION_TIMEZONE_CHANGED.
-                if (intent.action == Intent.ACTION_TIMEZONE_CHANGED) {
-                    mainHandler.removeCallbacks(pendingRefresh)
-                    mainHandler.post(pendingRefresh)
+                val nextZone = if (intent.action == Intent.ACTION_TIMEZONE_CHANGED) {
+                    intent.getStringExtra("time-zone")
+                        ?.let { runCatching { ZoneId.of(it) }.getOrNull() }
+                        ?: ZoneId.systemDefault()
+                } else {
+                    ZoneId.systemDefault()
                 }
+                refresh(nextZone)
             }
         }
         val filter = IntentFilter().apply {
@@ -78,20 +77,18 @@ val LocalToday = compositionLocalOf<LocalDate> { LocalDate.now() }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose {
-            mainHandler.removeCallbacks(pendingRefresh)
             context.unregisterReceiver(receiver)
             lifecycleOwner.lifecycle.removeObserver(observer)
         }
     }
 
-    LaunchedEffect(today, refreshKey) {
+    LaunchedEffect(zone, today, refreshKey) {
         while (true) {
-            val zone = ZoneId.systemDefault()
             val zoned = currentNow().atZone(zone)
             val nextMidnight = zoned.toLocalDate().plusDays(1).atStartOfDay(zone)
             val waitMillis = Duration.between(zoned, nextMidnight).toMillis().coerceAtLeast(1L)
             delay(waitMillis)
-            val updated = localToday()
+            val updated = currentNow().atZone(zone).toLocalDate()
             if (updated != today) {
                 today = updated
                 break

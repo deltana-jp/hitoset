@@ -51,8 +51,8 @@ class DateBoundaryTest {
         compose.mainClock.advanceTimeBy(1200)
         compose.waitForIdle()
     }
-    private fun notifySystem(action: String) {
-        compose.runOnIdle { compose.activity.sendBroadcast(Intent(action)) }
+    private fun notifySystem(action: String, configure: Intent.() -> Unit = {}) {
+        compose.runOnIdle { compose.activity.sendBroadcast(Intent(action).apply(configure)) }
         compose.waitForIdle()
     }
     private fun add(weight: String = "22.5") {
@@ -104,13 +104,15 @@ class DateBoundaryTest {
         compose.onNodeWithText(ja("2026-10-07", "2026-10-07")).assertExists()
         add()
         save(1)
-        compose.runOnIdle { TimeZone.setDefault(TimeZone.getTimeZone("America/Los_Angeles")) }
-        notifySystem(Intent.ACTION_TIMEZONE_CHANGED)
+        // Even if the broadcast arrives before TimeZone.setDefault updates, the intent extra switches today.
+        notifySystem(Intent.ACTION_TIMEZONE_CHANGED) {
+            putExtra("time-zone", "America/Los_Angeles")
+        }
         compose.onNodeWithText(ja("2026-10-06", "2026-10-06")).assertExists()
         assertEquals(ymd("2026-10-07"), vm.rows.single().date)
         compose.awaitSetLines(0)
         compose.runOnIdle { TimeZone.setDefault(TimeZone.getTimeZone("Asia/Tokyo")) }
-        notifySystem(Intent.ACTION_TIMEZONE_CHANGED)
+        notifySystem(Intent.ACTION_TIMEZONE_CHANGED) { putExtra("time-zone", "Asia/Tokyo") }
         compose.onNodeWithText(ja("2026-10-07", "2026-10-07")).assertExists()
         compose.awaitSetLines(1)
         assertEquals(ymd("2026-10-07"), vm.rows.single().date)
