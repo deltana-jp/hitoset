@@ -279,10 +279,17 @@ fun WorkoutApp(
                 }
                 screens.SaveableStateProvider(screen.key) {
                     when (screen) {
-                        is Screen.Progress -> ProgressScreen(screen.exercise, vm.rows, body)
+                        is Screen.Progress -> ProgressScreen(
+                            screen.exercise,
+                            vm.rows,
+                            body,
+                            defaultUnit = vm.defaultWeightUnit
+                        )
 
                         Screen.Settings -> SettingsScreen(
                             enabled = vm.ready && !vm.isBackupRunning,
+                            defaultWeightUnit = vm.defaultWeightUnit,
+                            onDefaultWeightUnitChange = vm::chooseDefaultWeightUnit,
                             onExport = { export.launch("hitoset-$today.json") },
                             onRestore = {
                                 restore.launch(
@@ -378,7 +385,8 @@ fun WorkoutApp(
                     s,
                     onClose = { editingSet = null },
                     onSave = { vm.save(it, editing = true) { editingSet = null } },
-                    onDelete = { vm.delete(s) { editingSet = null } }
+                    onDelete = { vm.delete(s) { editingSet = null } },
+                    defaultUnit = vm.defaultWeightUnit
                 )
             }
         }

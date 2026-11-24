@@ -16,7 +16,8 @@ data class SetForm(
     val minutes: String = "",
     val cardioSeconds: String = "",
     val side: Side? = null,
-    val warmup: Boolean = false
+    val warmup: Boolean = false,
+    val weightUnit: WeightUnit = WeightUnit.KG
 )
 
 private fun <T> SetField.check(block: () -> T): T = try {
@@ -31,16 +32,16 @@ fun SetForm.toRecord(
     ex: Exercise,
     createdAt: Long = System.currentTimeMillis()
 ): SetRecord {
-    val grams = SetField.WEIGHT.check {
+    val (milli, unit) = SetField.WEIGHT.check {
         when (ex.kind) {
-            Kind.WEIGHT -> Rules.gramsFromKg(weight)
+            Kind.WEIGHT -> Rules.milliFromWeight(weight, weightUnit) to weightUnit
 
             // An empty or zero added weight is bodyweight alone.
             Kind.BODYWEIGHT -> weight.takeIf {
                 it.isNotBlank() && it.trim().toBigDecimalOrNull()?.signum() != 0
-            }?.let(Rules::gramsFromKg)
+            }?.let { Rules.milliFromWeight(it, weightUnit) to weightUnit } ?: (null to null)
 
-            Kind.TIME, Kind.CARDIO -> null
+            Kind.TIME, Kind.CARDIO -> null to null
         }
     }
     val count = if (ex.kind.timed) {
@@ -75,7 +76,8 @@ fun SetForm.toRecord(
         id,
         date,
         ex.id,
-        grams,
+        milli,
+        unit,
         count,
         duration,
         side,

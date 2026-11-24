@@ -45,8 +45,9 @@ private fun set(
     reps: Int? = 8,
     seconds: Int? = null,
     warmup: Boolean = false,
-    createdAt: Long = 1_700_000_000_000L + n * 1000L
-) = SetRecord(id(n), date, exerciseId, grams, reps, seconds, null, warmup, createdAt)
+    createdAt: Long = 1_700_000_000_000L + n * 1000L,
+    unit: WeightUnit? = grams?.let { WeightUnit.KG }
+) = SetRecord(id(n), date, exerciseId, grams, unit, reps, seconds, null, warmup, createdAt)
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [26, 35], qualifiers = "ja")

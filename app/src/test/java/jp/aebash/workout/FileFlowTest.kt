@@ -32,6 +32,7 @@ class FileFlowTest {
                 ymd("2026-10-06"),
                 "bench-press",
                 22500,
+                WeightUnit.KG,
                 8,
                 null,
                 null,

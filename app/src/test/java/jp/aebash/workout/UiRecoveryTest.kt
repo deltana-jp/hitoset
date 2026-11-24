@@ -108,14 +108,16 @@ class UiRecoveryTest {
         awaitSavedCount(1)
         compose.runOnIdle {
             assertNull(vm.error)
-            assertEquals(22500L, vm.rows.single().weightGrams)
+            assertEquals(22500L, vm.rows.single().weightMilli)
+            assertEquals(WeightUnit.KG, vm.rows.single().weightUnit)
             assertEquals(8, vm.rows.single().reps)
         }
         database().let { db ->
-            db.query("SELECT weightGrams, reps FROM sets").use { cursor ->
+            db.query("SELECT weightMilli, weightUnit, reps FROM sets").use { cursor ->
                 assertTrue(cursor.moveToFirst())
                 assertEquals(22500L, cursor.getLong(0))
-                assertEquals(8, cursor.getInt(1))
+                assertEquals("KG", cursor.getString(1))
+                assertEquals(8, cursor.getInt(2))
                 assertFalse(cursor.moveToNext())
             }
         }

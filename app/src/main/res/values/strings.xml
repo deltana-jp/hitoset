@@ -17,15 +17,16 @@
     <string name="delete">Delete</string>
     <string name="duration_min_sec">%1$d min %2$d s</string>
     <string name="duration_sec">%1$d s</string>
-    <string name="weight_kg">%1$s kg</string>
+    <string name="weight_value">%1$s %2$s</string>
+    <string name="weight_approx">≈ %1$s %2$s</string>
     <string name="weight_bodyweight">Bodyweight</string>
     <string name="set_summary">%1$s × %2$d reps</string>
     <string name="editor_edit">Edit set</string>
     <string name="seconds_label">Time (seconds)</string>
     <string name="seconds_name">Seconds</string>
-    <string name="weight_label">Weight (kg)</string>
-    <string name="added_weight_label">Added weight (kg, optional)</string>
-    <string name="weight_added">Bodyweight + %1$s kg</string>
+    <string name="weight_label">Weight (%1$s)</string>
+    <string name="added_weight_label">Added weight (%1$s, optional)</string>
+    <string name="weight_added">Bodyweight + %1$s %2$s</string>
     <string name="reps_label">Reps</string>
     <string name="warmup">Warm-up</string>
     <string name="check_input">Please check your input</string>
@@ -39,7 +40,7 @@
     <string name="err_date_range">The date must be between 1900 and 2100</string>
     <string name="err_created_at">Invalid creation timestamp</string>
     <string name="err_weight_format">Enter the weight as a number with up to 3 decimal places</string>
-    <string name="err_weight_range">The weight must be greater than 0 and at most 2000 kg</string>
+    <string name="err_weight_range">The weight must be greater than 0 and at most %1$d %2$s</string>
     <string name="err_weight_required">Enter a weight</string>
     <string name="err_int_range">%1$s must be a whole number from 1 to %2$d</string>
     <string name="err_weight">Invalid weight</string>
@@ -117,7 +118,7 @@
     <string name="metric_longest_duration">Longest time</string>
     <string name="metric_total_duration">Total time</string>
     <string name="reps_count">%1$d reps</string>
-    <string name="estimated_max">Estimated 1RM about %1$s kg (from %3$s kg × %4$d reps on %2$s)</string>
+    <string name="estimated_max">Estimated 1RM about %1$s %2$s (from %4$s %5$s × %6$d reps on %3$s)</string>
     <string name="chart_needs_two_days">A chart appears here once you have records on two days.</string>
     <string name="chart_title">%1$s over time</string>
     <string name="chart_description">%1$s over time, %2$d days. First %3$s, latest %4$s, best %5$s</string>
@@ -160,6 +161,10 @@
     </plurals>
     <string name="side_set_count">%1$s %2$s</string>
     <string name="unit_kg">kg</string>
+    <string name="unit_lb">lb</string>
+    <string name="settings_units_title">Units</string>
+    <string name="default_weight_unit">Weight unit for new exercises</string>
+    <string name="weight_unit_label">Weight unit</string>
     <string name="unit_sec">s</string>
     <string name="unit_min">min</string>
     <string name="unit_reps">reps</string>

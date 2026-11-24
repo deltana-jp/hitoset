@@ -29,6 +29,7 @@ class ExercisePickerTest {
         date,
         exerciseId,
         null,
+        null,
         10,
         null,
         null,

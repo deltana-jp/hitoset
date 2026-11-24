@@ -40,6 +40,7 @@ class LocalizationTest {
             ymd("2025-01-02"),
             "bench-press",
             22500,
+            WeightUnit.KG,
             8,
             null,
             null,
@@ -52,7 +53,16 @@ class LocalizationTest {
         val ja = resources(Locale.JAPANESE)
         assertEquals("22.5 kg × 8 reps", row.summary(Kind.WEIGHT).resolve(en))
         assertEquals("22.5 kg × 8 回", row.summary(Kind.WEIGHT).resolve(ja))
-        val timed = row.copy(exerciseId = "plank", weightGrams = null, reps = null, seconds = 75)
+        val lbRow = row.copy(weightMilli = 135000, weightUnit = WeightUnit.LB)
+        assertEquals("135 lb × 8 reps", lbRow.summary(Kind.WEIGHT).resolve(en))
+        assertEquals("135 lb × 8 回", lbRow.summary(Kind.WEIGHT).resolve(ja))
+        val timed = row.copy(
+            exerciseId = "plank",
+            weightMilli = null,
+            weightUnit = null,
+            reps = null,
+            seconds = 75
+        )
         assertEquals("1 min 15 s", timed.summary(Kind.TIME).resolve(en))
         assertEquals("1分 15秒", timed.summary(Kind.TIME).resolve(ja))
         assertEquals("1 day", plural(R.plurals.count_days, 1).resolve(en))
@@ -61,6 +71,10 @@ class LocalizationTest {
         assertEquals(Lang.JA, Lang.of(ja.configuration.locales[0]))
         assertEquals(Lang.EN, Lang.of(en.configuration.locales[0]))
         assertEquals(Lang.EN, Lang.of(Locale.FRENCH))
+        assertEquals(WeightUnit.LB, WeightUnit.systemDefault(Locale.US))
+        assertEquals(WeightUnit.KG, WeightUnit.systemDefault(Locale.UK))
+        assertEquals(WeightUnit.KG, WeightUnit.systemDefault(Locale.JAPAN))
+        assertEquals(WeightUnit.KG, WeightUnit.systemDefault(Locale.ENGLISH))
     }
 
     @Test fun validationErrorsAreLocalizedWithNestedArguments() {

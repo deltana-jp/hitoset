@@ -21,29 +21,58 @@ class SetFormTest {
                 "bench-press"
             )
         assertEquals(
-            SetRecord(id, ymd("2026-10-06"), "bench-press", 22_500, 8, null, null, true, created),
+            SetRecord(
+                id,
+                ymd("2026-10-06"),
+                "bench-press",
+                22_500,
+                WeightUnit.KG,
+                8,
+                null,
+                null,
+                true,
+                created
+            ),
             s
         )
+        val lb =
+            read(
+                SetForm(
+                    ymd("2026-10-06"),
+                    weight = "135",
+                    reps = "5",
+                    weightUnit = WeightUnit.LB
+                ),
+                "bench-press"
+            )
+        assertEquals(135_000L, lb.weightMilli)
+        assertEquals(WeightUnit.LB, lb.weightUnit)
     }
 
     @Test fun bodyweightTreatsEmptyOrZeroAsNoAddedLoad() {
-        assertNull(
-            read(SetForm(ymd("2026-10-06"), weight = "", reps = "12"), "push-up").weightGrams
+        val empty = read(SetForm(ymd("2026-10-06"), weight = "", reps = "12"), "push-up")
+        assertNull(empty.weightMilli)
+        assertNull(empty.weightUnit)
+        val zero = read(
+            SetForm(ymd("2026-10-06"), weight = "0.0", reps = "12", weightUnit = WeightUnit.LB),
+            "push-up"
         )
-        assertNull(
-            read(SetForm(ymd("2026-10-06"), weight = "0.0", reps = "12"), "push-up").weightGrams
+        assertNull(zero.weightMilli)
+        assertNull(zero.weightUnit)
+        val loaded = read(
+            SetForm(ymd("2026-10-06"), weight = "25", reps = "12", weightUnit = WeightUnit.LB),
+            "push-up"
         )
-        assertEquals(
-            5_000L,
-            read(SetForm(ymd("2026-10-06"), weight = "5", reps = "12"), "push-up").weightGrams
-        )
+        assertEquals(25_000L, loaded.weightMilli)
+        assertEquals(WeightUnit.LB, loaded.weightUnit)
     }
 
     @Test fun holdReadsSeconds() {
         val s = read(SetForm(ymd("2026-10-06"), weight = "9", reps = "9", seconds = "45"), "plank")
         assertEquals(45, s.seconds)
         assertNull(s.reps)
-        assertNull(s.weightGrams)
+        assertNull(s.weightMilli)
+        assertNull(s.weightUnit)
     }
 
     @Test fun cardioAddsMinutesAndSecondsAndHasNoWarmup() {

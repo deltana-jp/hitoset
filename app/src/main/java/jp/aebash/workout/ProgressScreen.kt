@@ -42,9 +42,14 @@ import kotlin.math.abs
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ProgressScreen(ex: Exercise, rows: List<SetRecord>, modifier: Modifier = Modifier) {
+fun ProgressScreen(
+    ex: Exercise,
+    rows: List<SetRecord>,
+    modifier: Modifier = Modifier,
+    defaultUnit: WeightUnit = WeightUnit.KG
+) {
     var side by rememberSaveable(ex.id) { mutableStateOf(if (ex.unilateral) Side.LEFT else null) }
-    val p = remember(ex, rows, side) { progress(rows, ex, side) }
+    val p = remember(ex, rows, side, defaultUnit) { progress(rows, ex, side, defaultUnit) }
     LazyColumn(
         modifier.testTag("progress"),
         verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -62,7 +67,7 @@ fun ProgressScreen(ex: Exercise, rows: List<SetRecord>, modifier: Modifier = Mod
                     modifier = Modifier.semantics { heading() }
                 )
                 Text(
-                    p.metric.text(best.value).str(),
+                    best.text.str(),
                     style = MaterialTheme.typography.headlineMedium,
                     fontWeight = FontWeight.Bold
                 )
@@ -72,15 +77,17 @@ fun ProgressScreen(ex: Exercise, rows: List<SetRecord>, modifier: Modifier = Mod
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 if (p.metric == Metric.MAX_WEIGHT) {
-                    estimateOneRepMax(p.days.flatMap { it.sets })?.let { (grams, set) ->
-                        // Rounded down to 0.1 kg: an estimate should not look exact.
+                    estimateOneRepMax(p.days.flatMap { it.sets }, p.displayUnit)?.let { est ->
+                        // Rounded down to 0.1 unit: an estimate should not look exact.
                         Text(
                             stringResource(
                                 R.string.estimated_max,
-                                kgText(grams / 100 * 100),
-                                dateText(set.date),
-                                kgText(set.weightGrams!!),
-                                set.reps ?: 0
+                                weightText(est.milli / 100 * 100),
+                                stringResource(est.unit.label),
+                                dateText(est.set.date),
+                                weightText(est.set.weightMilli!!),
+                                stringResource(est.set.weightUnit!!.label),
+                                est.set.reps ?: 0
                             ),
                             style = MaterialTheme.typography.bodySmall,
                             modifier = Modifier.padding(top = 4.dp)
@@ -129,8 +136,10 @@ fun ProgressScreen(ex: Exercise, rows: List<SetRecord>, modifier: Modifier = Mod
 fun ProgressChart(metric: Metric, points: List<DayPoint>, modifier: Modifier = Modifier) {
     val values = points.map { it.value }
     val epochDays = points.map { it.date.toEpochDay() }
-    val low = values.min()
-    val high = values.max()
+    val lowPoint = points.minBy { it.value }
+    val highPoint = points.maxBy { it.value }
+    val low = lowPoint.value
+    val high = highPoint.value
     var picked by remember(points) { mutableIntStateOf(points.lastIndex) }
     val line = MaterialTheme.colorScheme.primary
     val grid = MaterialTheme.colorScheme.outlineVariant
@@ -146,9 +155,9 @@ fun ProgressChart(metric: Metric, points: List<DayPoint>, modifier: Modifier = M
         R.string.chart_description,
         label,
         points.size,
-        metric.text(values.first()).str(),
-        metric.text(values.last()).str(),
-        metric.text(high).str()
+        points.first().text.str(),
+        points.last().text.str(),
+        highPoint.text.str()
     )
     Column(modifier.fillMaxWidth().semantics { contentDescription = description }) {
         Text(
@@ -160,7 +169,7 @@ fun ProgressChart(metric: Metric, points: List<DayPoint>, modifier: Modifier = M
             stringResource(
                 R.string.day_summary,
                 dateText(points[picked].date),
-                metric.text(values[picked]).str()
+                points[picked].text.str()
             ),
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.Bold
@@ -173,13 +182,13 @@ fun ProgressChart(metric: Metric, points: List<DayPoint>, modifier: Modifier = M
                 horizontalAlignment = Alignment.End
             ) {
                 Text(
-                    metric.text(high).str(),
+                    highPoint.text.str(),
                     style = MaterialTheme.typography.labelSmall,
                     color = muted
                 )
                 if (low != high) {
                     Text(
-                        metric.text(low).str(),
+                        lowPoint.text.str(),
                         style = MaterialTheme.typography.labelSmall,
                         color = muted
                     )

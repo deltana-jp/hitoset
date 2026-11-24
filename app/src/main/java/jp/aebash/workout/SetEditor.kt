@@ -27,6 +27,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -49,17 +50,28 @@ fun SetEditor(
     existing: SetRecord,
     onClose: () -> Unit,
     onSave: (SetRecord) -> Unit,
-    onDelete: () -> Unit
+    onDelete: () -> Unit,
+    defaultUnit: WeightUnit = WeightUnit.KG
 ) {
     val id = existing.id
+    val initial = remember(id) { Draft.of(existing, defaultUnit) }
     var date by rememberSaveable(id) { mutableStateOf(existing.date) }
-    var values by rememberSaveable(id) { mutableStateOf(Draft.of(existing)) }
+    var values by rememberSaveable(id) { mutableStateOf(initial) }
     var side by rememberSaveable(id) { mutableStateOf(existing.side) }
     var warmup by rememberSaveable(id) { mutableStateOf(existing.warmup) }
     var error by rememberSaveable(id) { mutableStateOf<Pair<SetField, String>?>(null) }
     var pickingDate by rememberSaveable(id) { mutableStateOf(false) }
     var discarding by rememberSaveable(id) { mutableStateOf(false) }
-    val changed = date != existing.date || values != Draft.of(existing) ||
+    // On a plain bodyweight set with no added weight, changing only the unit toggle leaves the saved set identical.
+    val valuesChanged = if (ex.kind == Kind.BODYWEIGHT &&
+        values.weight.isBlank() &&
+        initial.weight.isBlank()
+    ) {
+        values.copy(weightUnit = initial.weightUnit) != initial
+    } else {
+        values != initial
+    }
+    val changed = date != existing.date || valuesChanged ||
         side != existing.side || warmup != existing.warmup
     val close = { if (changed) discarding = true else onClose() }
     val resources = LocalResources.current

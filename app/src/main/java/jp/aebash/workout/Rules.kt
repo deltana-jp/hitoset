@@ -10,11 +10,16 @@ object Rules {
     fun date(value: String): LocalDate =
         runCatching { LocalDate.parse(value) }.getOrNull() ?: fail(R.string.err_date_required)
 
-    fun gramsFromKg(value: String): Long {
+    fun milliFromWeight(value: String, unit: WeightUnit): Long {
         need(value.isNotBlank(), R.string.err_weight_required)
         need(Regex("[0-9]+(?:\\.[0-9]{1,3})?").matches(value.trim()), R.string.err_weight_format)
         val result = BigDecimal(value.trim()).movePointRight(3).longValueExact()
-        need(result in 1..2_000_000, R.string.err_weight_range)
+        need(
+            result in 1..unit.maxMilli,
+            R.string.err_weight_range,
+            unit.maxUnits,
+            text(unit.label)
+        )
         return result
     }
     fun positiveInt(value: String, max: Int, @StringRes label: Int): Int {
@@ -38,11 +43,14 @@ object Rules {
     fun validate(s: SetRecord, find: (String) -> Exercise?): SetRecord {
         need(s.date.year in years, R.string.err_date_range)
         val ex = find(s.exerciseId) ?: fail(R.string.err_unknown_exercise)
-        if (s.weightGrams != null) need(s.weightGrams in 1..2_000_000, R.string.err_weight)
+        need((s.weightMilli == null) == (s.weightUnit == null), R.string.err_weight)
+        if (s.weightMilli != null) {
+            need(s.weightMilli in 1..s.weightUnit!!.maxMilli, R.string.err_weight)
+        }
         when (ex.kind) {
-            Kind.WEIGHT -> need(s.weightGrams != null, R.string.err_weight_required)
+            Kind.WEIGHT -> need(s.weightMilli != null, R.string.err_weight_required)
             Kind.BODYWEIGHT -> {}
-            Kind.TIME, Kind.CARDIO -> need(s.weightGrams == null, R.string.err_weight_mismatch)
+            Kind.TIME, Kind.CARDIO -> need(s.weightMilli == null, R.string.err_weight_mismatch)
         }
         if (ex.kind.timed) {
             need(s.seconds != null && s.seconds in 1..86400 && s.reps == null, R.string.err_time)

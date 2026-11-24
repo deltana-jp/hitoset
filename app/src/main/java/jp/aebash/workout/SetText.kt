@@ -1,8 +1,22 @@
 package jp.aebash.workout
 
 import java.math.BigDecimal
+import java.math.RoundingMode
 
-fun kgText(grams: Long) = BigDecimal(grams).movePointLeft(3).stripTrailingZeros().toPlainString()
+fun weightText(milli: Long) =
+    BigDecimal(milli).movePointLeft(3).stripTrailingZeros().toPlainString()
+
+fun approxWeightText(milli: Long) = BigDecimal(milli)
+    .movePointLeft(3)
+    .setScale(1, RoundingMode.HALF_UP)
+    .stripTrailingZeros()
+    .toPlainString()
+
+fun weightLabel(milli: Long, unit: WeightUnit): UiText =
+    text(R.string.weight_value, weightText(milli), text(unit.label))
+
+fun approxWeightLabel(milli: Long, unit: WeightUnit): UiText =
+    text(R.string.weight_approx, approxWeightText(milli), text(unit.label))
 
 fun durationText(seconds: Long): UiText = if (seconds >= 60) {
     text(R.string.duration_min_sec, seconds / 60, seconds % 60)
@@ -16,9 +30,15 @@ fun SetRecord.summary(kind: Kind): UiText = if (seconds != null) {
 } else {
     val bodyweight = kind == Kind.BODYWEIGHT
     val weight = when {
-        weightGrams == null -> text(R.string.weight_bodyweight)
-        bodyweight -> text(R.string.weight_added, kgText(weightGrams))
-        else -> text(R.string.weight_kg, kgText(weightGrams))
+        weightMilli == null -> text(R.string.weight_bodyweight)
+
+        bodyweight -> text(
+            R.string.weight_added,
+            weightText(weightMilli),
+            text(weightUnit!!.label)
+        )
+
+        else -> weightLabel(weightMilli, weightUnit!!)
     }
     text(R.string.set_summary, weight, reps ?: 0)
 }

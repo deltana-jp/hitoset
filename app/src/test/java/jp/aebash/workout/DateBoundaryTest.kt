@@ -76,7 +76,7 @@ class DateBoundaryTest {
         add("30")
         save(2)
         assertEquals(listOf(ymd("2026-10-07"), ymd("2026-10-06")), vm.rows.map { it.date })
-        assertEquals(listOf(30000L, 22500L), vm.rows.map { it.weightGrams })
+        assertEquals(listOf(30000L, 22500L), vm.rows.map { it.weightMilli })
     }
 
     @Test fun historySelectionAndPastDayInputRemainFixedAcrossMidnight() {

@@ -1,11 +1,17 @@
 package jp.aebash.workout
 
+import android.icu.util.LocaleData
+import android.icu.util.ULocale
+import android.os.Build
 import androidx.annotation.StringRes
 import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
 import androidx.room.PrimaryKey
+import java.math.BigDecimal
+import java.math.RoundingMode
 import java.time.LocalDate
+import java.util.Locale
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.descriptors.PrimitiveKind
@@ -53,6 +59,41 @@ fun Iterable<Exercise>.nameTaken(name: String, exceptId: String) = any {
 
 enum class Side(@StringRes val label: Int) { LEFT(R.string.side_left), RIGHT(R.string.side_right) }
 
+// Exact integer scale in 10^-8 grams per milli-unit (1 kg = 1000 g, 1 lb = 453.59237 g).
+// Keeping exact integer keys avoids rounding drift when comparing mixed kg/lb sets or 1RM.
+enum class WeightUnit(@StringRes val label: Int, val maxUnits: Int, val exactScale: Long) {
+    KG(R.string.unit_kg, 2000, 100_000_000L),
+    LB(R.string.unit_lb, 5000, 45_359_237L);
+
+    val maxMilli: Long get() = maxUnits * 1_000L
+    val step: BigDecimal get() = if (this == KG) BigDecimal("2.5") else BigDecimal("5")
+    val defaultText: String get() = if (this == KG) "10" else "20"
+    val other: WeightUnit get() = if (this == KG) LB else KG
+
+    fun exactKey(milli: Long): Long = milli * exactScale
+
+    fun convert(milli: Long, to: WeightUnit): Long = if (this == to) {
+        milli
+    } else {
+        BigDecimal(milli)
+            .multiply(BigDecimal(exactScale))
+            .divide(BigDecimal(to.exactScale), 0, RoundingMode.HALF_UP)
+            .longValueExact()
+    }
+
+    companion object {
+        fun systemDefault(locale: Locale?): WeightUnit {
+            if (locale == null || locale.country.isEmpty()) return KG
+            return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                val ms = LocaleData.getMeasurementSystem(ULocale.forLocale(locale))
+                if (ms == LocaleData.MeasurementSystem.US) LB else KG
+            } else {
+                if (locale.country in setOf("US", "LR", "MM")) LB else KG
+            }
+        }
+    }
+}
+
 @Entity(
     tableName = "sets",
     foreignKeys = [
@@ -69,15 +110,19 @@ data class SetRecord(
     @PrimaryKey val id: String,
     @Serializable(with = DateSerializer::class) val date: LocalDate,
     val exerciseId: String,
-    // Exact thousandths of kg. The exercise's kind says what it means: the load for a weight exercise (required),
-    // the added load for a bodyweight one (null means bodyweight alone), and nothing for time or cardio.
-    val weightGrams: Long?,
+    // Exact thousandths of weightUnit. The exercise's kind says what it means: the load for a weight
+    // exercise (required), the added load for a bodyweight one (null means bodyweight alone), and
+    // nothing for time or cardio.
+    val weightMilli: Long?,
+    val weightUnit: WeightUnit?,
     val reps: Int?,
     val seconds: Int?,
     val side: Side?,
     val warmup: Boolean,
     val createdAt: Long
-)
+) {
+    val exactWeight: Long? get() = weightMilli?.let { m -> weightUnit?.exactKey(m) }
+}
 
 object DateSerializer : KSerializer<LocalDate> {
     override val descriptor = PrimitiveSerialDescriptor("LocalDate", PrimitiveKind.STRING)

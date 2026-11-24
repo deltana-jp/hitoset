@@ -59,6 +59,12 @@ class WorkoutViewModel(
     val drafts: Map<DraftKey, Draft> get() = draftsState
     var recentCollapsed by mutableStateOf(prefs.getBoolean("recentCollapsed", false))
         private set
+    var defaultWeightUnit by mutableStateOf(
+        prefs.getString("defaultWeightUnit", null)
+            ?.let { runCatching { WeightUnit.valueOf(it) }.getOrNull() }
+            ?: WeightUnit.systemDefault(app.resources.configuration.locales[0])
+    )
+        private set
 
     // The chosen exercise of each day and side of each exercise outlive the process, as a values sheet restored with it
     // must still belong to them.
@@ -127,6 +133,11 @@ class WorkoutViewModel(
     fun toggleRecent() {
         recentCollapsed = !recentCollapsed
         prefs.edit().putBoolean("recentCollapsed", recentCollapsed).apply()
+    }
+
+    fun chooseDefaultWeightUnit(unit: WeightUnit) {
+        defaultWeightUnit = unit
+        prefs.edit().putString("defaultWeightUnit", unit.name).apply()
     }
 
     fun clearError() {

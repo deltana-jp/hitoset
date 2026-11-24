@@ -47,6 +47,7 @@ class EditorTest {
             ymd("2026-10-06"),
             exerciseId,
             if (ex.kind == Kind.WEIGHT) 20000 else null,
+            if (ex.kind == Kind.WEIGHT) WeightUnit.KG else null,
             if (ex.kind.timed) null else 10,
             if (ex.kind.timed) 600 else null,
             if (ex.unilateral) Side.LEFT else null,
@@ -72,7 +73,8 @@ class EditorTest {
         compose.onNodeWithText("保存する").performClick()
         compose.runOnIdle {
             assertTrue(saved!!.warmup)
-            assertEquals(22500L, saved.weightGrams)
+            assertEquals(22500L, saved.weightMilli)
+            assertEquals(WeightUnit.KG, saved.weightUnit)
         }
     }
 
@@ -146,9 +148,10 @@ class EditorTest {
         compose.onNodeWithText("10分 5秒").assertDoesNotExist()
         compose.onNodeWithText("保存する").performClick()
         compose.runOnIdle {
+            assertNull(saved?.weightMilli)
+            assertNull(saved?.weightUnit)
             assertEquals(45, saved?.seconds)
             assertNull(saved?.reps)
-            assertNull(saved?.weightGrams)
         }
     }
 
@@ -167,12 +170,16 @@ class EditorTest {
         editor("push-up") { saved = it }
         compose.onNodeWithText("保存する").performClick()
         compose.runOnIdle {
-            assertNull(saved!!.weightGrams)
+            assertNull(saved!!.weightMilli)
+            assertNull(saved!!.weightUnit)
             saved = null
         }
         compose.onNodeWithContentDescription("加重（kg・任意）を2.5増やす").performScrollTo().performClick()
         compose.onNodeWithText("保存する").performClick()
-        compose.runOnIdle { assertEquals(2500L, saved!!.weightGrams) }
+        compose.runOnIdle {
+            assertEquals(2500L, saved!!.weightMilli)
+            assertEquals(WeightUnit.KG, saved!!.weightUnit)
+        }
     }
 
     @Test fun addedWeightCanBeTypedThroughALeadingZeroAndStepsDownToNone() {
@@ -183,7 +190,8 @@ class EditorTest {
         compose.onNodeWithText("加重（kg・任意）").assertTextContains("0.5")
         compose.onNodeWithText("保存する").performClick()
         compose.runOnIdle {
-            assertEquals(500L, saved!!.weightGrams)
+            assertEquals(500L, saved!!.weightMilli)
+            assertEquals(WeightUnit.KG, saved!!.weightUnit)
             saved = null
         }
         compose.onNodeWithContentDescription("加重（kg・任意）を2.5減らす").performScrollTo().performClick()
@@ -194,7 +202,33 @@ class EditorTest {
             )
         )
         compose.onNodeWithText("保存する").performClick()
-        compose.runOnIdle { assertNull(saved!!.weightGrams) }
+        compose.runOnIdle {
+            assertNull(saved!!.weightMilli)
+            assertNull(saved!!.weightUnit)
+        }
+    }
+
+    @Test fun switchingWeightUnitKeepsNumberUsesFiveLbStepAndShowsApprox() {
+        var saved: SetRecord? = null
+        editor("bench-press") { saved = it }
+        compose.onNodeWithText("lb").performClick()
+        compose.onNodeWithText("重量（lb）").assertTextContains("20")
+        compose.onNodeWithText("約 9.1 kg").assertExists()
+        compose.onNodeWithContentDescription("重量（lb）を5増やす").performScrollTo().performClick()
+        compose.onNodeWithText("重量（lb）").assertTextContains("25")
+        compose.onNodeWithText("保存する").performClick()
+        compose.runOnIdle {
+            assertEquals(25000L, saved?.weightMilli)
+            assertEquals(WeightUnit.LB, saved?.weightUnit)
+        }
+    }
+
+    @Test fun switchingUnitOnPlainBodyweightSetDoesNotAskToDiscard() {
+        var closed = false
+        editor("push-up", close = { closed = true }) {}
+        compose.onNodeWithText("lb").performScrollTo().performClick()
+        compose.onNodeWithText("キャンセル").performClick()
+        compose.runOnIdle { assertTrue(closed) }
     }
 
     @Test fun cardioHasNoWarmUp() {

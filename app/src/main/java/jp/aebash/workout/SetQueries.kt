@@ -17,6 +17,19 @@ fun lastSet(
     return sets.lastOrNull { it.date == sets.first().date }
 }
 
+// Unit follows the exercise's equipment regardless of side: the latest weighted set on or before the date.
+fun lastWeightUnit(
+    rows: List<SetRecord>,
+    exerciseId: String,
+    onOrBefore: LocalDate? = null
+): WeightUnit? {
+    val sets = rows.filter {
+        it.exerciseId == exerciseId && it.weightUnit != null &&
+            (onOrBefore == null || it.date <= onOrBefore)
+    }
+    return sets.lastOrNull { it.date == sets.first().date }?.weightUnit
+}
+
 // rows are ordered date DESC, createdAt ASC, rowid ASC, so scanning each date block backwards visits the most
 // recently recorded exercise first in a single O(N) pass, followed by unrecorded exercises.
 fun exercisesByLastRecorded(rows: List<SetRecord>, exercises: List<Exercise>): List<Exercise> {

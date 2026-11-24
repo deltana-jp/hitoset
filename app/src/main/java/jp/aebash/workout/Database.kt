@@ -43,16 +43,18 @@ interface SetDao {
     // Puts a deleted set back under its old row id, keeping its exact place even on same-ms ties.
     @Query(
         "INSERT INTO sets " +
-            "(rowid, id, date, exerciseId, weightGrams, reps, seconds, side, warmup, createdAt) " +
-            "VALUES (:rowid, :id, :date, :exerciseId, :weightGrams, :reps, :seconds, :side, " +
-            ":warmup, :createdAt)"
+            "(rowid, id, date, exerciseId, weightMilli, weightUnit, reps, seconds, side, " +
+            "warmup, createdAt) " +
+            "VALUES (:rowid, :id, :date, :exerciseId, :weightMilli, :weightUnit, :reps, " +
+            ":seconds, :side, :warmup, :createdAt)"
     )
     suspend fun insertAt(
         rowid: Long,
         id: String,
         date: LocalDate,
         exerciseId: String,
-        weightGrams: Long?,
+        weightMilli: Long?,
+        weightUnit: WeightUnit?,
         reps: Int?,
         seconds: Int?,
         side: Side?,

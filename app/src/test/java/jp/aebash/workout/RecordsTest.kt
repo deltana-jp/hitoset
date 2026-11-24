@@ -23,11 +23,16 @@ class RecordsTest {
     private lateinit var records: Records
     private val context: Context get() = ApplicationProvider.getApplicationContext()
     private var clock = 1_700_000_000_000L
-    private fun sample(date: LocalDate = ymd("2026-10-06"), createdAt: Long = ++clock) = SetRecord(
+    private fun sample(
+        date: LocalDate = ymd("2026-10-06"),
+        createdAt: Long = ++clock,
+        unit: WeightUnit = WeightUnit.KG
+    ) = SetRecord(
         UUID.randomUUID().toString(),
         date,
         "bench-press",
         22500,
+        unit,
         10,
         null,
         null,
@@ -52,13 +57,19 @@ class RecordsTest {
 
     @Test fun theKindDecidesWhetherAWeightIsNeeded() = runBlocking {
         assertThrows(Exception::class.java) {
-            runBlocking { records.save(sample().copy(weightGrams = null), false) }
+            runBlocking {
+                records.save(sample().copy(weightMilli = null, weightUnit = null), false)
+            }
         }
-        val plain = sample().copy(exerciseId = "push-up", weightGrams = null)
-        val loaded = sample().copy(exerciseId = "push-up", weightGrams = 10000)
+        val plain = sample().copy(exerciseId = "push-up", weightMilli = null, weightUnit = null)
+        val loaded = sample().copy(
+            exerciseId = "push-up",
+            weightMilli = 10000,
+            weightUnit = WeightUnit.KG
+        )
         records.save(plain, false)
         records.save(loaded, false)
-        assertEquals(setOf(null, 10000L), records.all().map { it.weightGrams }.toSet())
+        assertEquals(setOf(null, 10000L), records.all().map { it.weightMilli }.toSet())
     }
 
     @Test fun sameDraftRepeatedOnce() = runBlocking {
@@ -110,12 +121,14 @@ class RecordsTest {
     }
 
     @Test fun deleteSingleOnly() = runBlocking {
-        val a = sample()
+        val a = sample(unit = WeightUnit.LB)
         val b = sample()
         records.save(a, false)
         records.save(b, false)
-        records.delete(a.id)
+        val deleted = records.delete(a.id)!!
         assertEquals(listOf(b), records.all())
+        records.undelete(deleted)
+        assertEquals(listOf(a, b), records.all())
     }
 
     @Test fun invalidSavePreservesExisting() = runBlocking {
@@ -151,15 +164,23 @@ class RecordsTest {
     @Test fun restoreIntoFreshDbKeepsEveryKindAndOrder() = runBlocking {
         val source = listOf(
             sample(),
-            sample().copy(exerciseId = "push-up", weightGrams = null),
+            sample(unit = WeightUnit.LB),
+            sample().copy(exerciseId = "push-up", weightMilli = null, weightUnit = null),
             sample().copy(
                 exerciseId = "plank",
-                weightGrams = null,
+                weightMilli = null,
+                weightUnit = null,
                 reps = null,
                 seconds = 45,
                 warmup = true
             ),
-            sample().copy(exerciseId = "treadmill", weightGrams = null, reps = null, seconds = 600)
+            sample().copy(
+                exerciseId = "treadmill",
+                weightMilli = null,
+                weightUnit = null,
+                reps = null,
+                seconds = 600
+            )
         )
         records.restore(decodeSets(Backup.encode(source)))
         assertEquals(source, records.all())
@@ -260,7 +281,8 @@ class RecordsTest {
         records.save(
             sample(ymd("2026-10-03")).copy(
                 exerciseId = "walking",
-                weightGrams = null,
+                weightMilli = null,
+                weightUnit = null,
                 reps = null,
                 seconds = 600
             ),

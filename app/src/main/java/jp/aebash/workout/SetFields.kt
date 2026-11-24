@@ -39,7 +39,7 @@ import java.math.BigDecimal
     error: (SetField) -> String?,
     modifier: Modifier = Modifier
 ) {
-    val kg = BigDecimal("2.5")
+    val unitLabel = stringResource(values.weightUnit.label)
 
     @Composable fun Reps() = NumberInput(
         stringResource(R.string.reps_label),
@@ -49,33 +49,58 @@ import java.math.BigDecimal
         decimal = false,
         error = error(SetField.REPS)
     )
+
+    @Composable fun ApproxConversion() {
+        val milli = runCatching {
+            Rules.milliFromWeight(values.weight, values.weightUnit)
+        }.getOrNull() ?: return
+        val other = values.weightUnit.other
+        Text(
+            approxWeightLabel(values.weightUnit.convert(milli, other), other).str(),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+
     Column(modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
         when (kind) {
             Kind.WEIGHT -> {
+                WeightUnitSelector(
+                    values.weightUnit,
+                    { onChange(values.copy(weightUnit = it)) },
+                    Modifier.fillMaxWidth()
+                )
                 NumberInput(
-                    stringResource(R.string.weight_label),
+                    stringResource(R.string.weight_label, unitLabel),
                     values.weight,
                     { onChange(values.copy(weight = it)) },
-                    kg,
+                    values.weightUnit.step,
                     decimal = true,
                     error = error(SetField.WEIGHT)
                 )
+                ApproxConversion()
                 Reps()
             }
 
             Kind.BODYWEIGHT -> {
                 Reps()
+                WeightUnitSelector(
+                    values.weightUnit,
+                    { onChange(values.copy(weightUnit = it)) },
+                    Modifier.fillMaxWidth()
+                )
                 // Stepping down to nothing added is plain bodyweight, not a zero load. Typed text is left as typed,
                 // so "0.5" can be entered through its leading zero.
                 NumberInput(
-                    stringResource(R.string.added_weight_label),
+                    stringResource(R.string.added_weight_label, unitLabel),
                     values.weight,
                     { onChange(values.copy(weight = it)) },
-                    kg,
+                    values.weightUnit.step,
                     decimal = true,
                     error = error(SetField.WEIGHT),
                     zeroIsEmpty = true
                 )
+                ApproxConversion()
             }
 
             Kind.TIME -> {
@@ -127,6 +152,24 @@ fun SideSelector(selected: Side, onSelect: (Side) -> Unit, modifier: Modifier = 
                 onClick = { onSelect(s) },
                 shape = SegmentedButtonDefaults.itemShape(i, Side.entries.size)
             ) { Text(stringResource(s.label)) }
+        }
+    }
+}
+
+@Composable
+fun WeightUnitSelector(
+    selected: WeightUnit,
+    onSelect: (WeightUnit) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val label = stringResource(R.string.weight_unit_label)
+    SingleChoiceSegmentedButtonRow(modifier.semantics { contentDescription = label }) {
+        WeightUnit.entries.forEachIndexed { i, u ->
+            SegmentedButton(
+                selected = selected == u,
+                onClick = { onSelect(u) },
+                shape = SegmentedButtonDefaults.itemShape(i, WeightUnit.entries.size)
+            ) { Text(stringResource(u.label)) }
         }
     }
 }

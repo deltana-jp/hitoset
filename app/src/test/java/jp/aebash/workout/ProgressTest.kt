@@ -15,8 +15,9 @@ class ProgressTest {
         reps: Int? = 8,
         seconds: Int? = null,
         warmup: Boolean = false,
-        createdAt: Long = 1_700_000_000_000L + n * 1000L
-    ) = SetRecord(id(n), date, exerciseId, grams, reps, seconds, null, warmup, createdAt)
+        createdAt: Long = 1_700_000_000_000L + n * 1000L,
+        unit: WeightUnit? = grams?.let { WeightUnit.KG }
+    ) = SetRecord(id(n), date, exerciseId, grams, unit, reps, seconds, null, warmup, createdAt)
     private val bench = builtIn("bench-press")
 
     @Test fun lastSetIsTheNewestWhateverTheDate() {
@@ -45,15 +46,15 @@ class ProgressTest {
         assertEquals(Metric.MAX_WEIGHT, p.metric)
         assertEquals(
             listOf(
-                ymd("2026-11-01") to 40000L,
+                ymd("2026-11-01") to WeightUnit.KG.exactKey(40000L),
                 ymd("2026-11-02") to null,
-                ymd("2026-11-03") to 45000L
+                ymd("2026-11-03") to WeightUnit.KG.exactKey(45000L)
             ),
             p.days.map { it.date to it.value }
         )
         assertEquals(listOf(ymd("2026-11-01"), ymd("2026-11-03")), p.points.map { it.date })
         assertEquals(ymd("2026-11-03"), p.best?.date)
-        assertEquals(text(R.string.weight_kg, "45"), p.metric.text(p.best!!.value))
+        assertEquals(weightLabel(45000L, WeightUnit.KG), p.best!!.text)
     }
 
     @Test fun metricFollowsWhatWasRecorded() {
@@ -122,8 +123,32 @@ class ProgressTest {
                 set(3, ymd("2026-11-01"), grams = 100000, reps = 5, warmup = true),
                 set(4, ymd("2026-11-01"), grams = 40000, reps = 30)
             )
-        assertEquals(80000L to id(1), estimateOneRepMax(sets)?.let { it.first to it.second.id })
-        assertEquals(70000L, estimateOneRepMax(sets.drop(1))?.first)
+        assertEquals(80000L to id(1), estimateOneRepMax(sets)?.let { it.milli to it.set.id })
+        assertEquals(70000L, estimateOneRepMax(sets.drop(1))?.milli)
         assertNull(estimateOneRepMax(sets.drop(2)))
+    }
+
+    @Test fun mixedUnitsCompareByPhysicalWeightAndDisplayInLatestUnit() {
+        val rows =
+            listOf(
+                // 50 kg > 100 lb (≈ 45.4 kg), and 120 lb (≈ 54.4 kg) > 50 kg.
+                set(1, ymd("2026-11-01"), grams = 100000, reps = 8, unit = WeightUnit.LB),
+                set(2, ymd("2026-11-02"), grams = 50000, reps = 8, unit = WeightUnit.KG),
+                set(3, ymd("2026-11-03"), grams = 120000, reps = 8, unit = WeightUnit.LB)
+            )
+        val p = progress(rows, bench)
+        assertEquals(WeightUnit.LB, p.displayUnit)
+        assertEquals(ymd("2026-11-03"), p.best?.date)
+        // Same-unit days keep exact value without conversion drift; different-unit days show approx.
+        assertEquals(weightLabel(100000L, WeightUnit.LB), p.points[0].text)
+        assertEquals(
+            approxWeightLabel(WeightUnit.KG.convert(50000L, WeightUnit.LB), WeightUnit.LB),
+            p.points[1].text
+        )
+        assertEquals(weightLabel(120000L, WeightUnit.LB), p.points[2].text)
+        val est = estimateOneRepMax(rows, p.displayUnit)!!
+        assertEquals(WeightUnit.LB, est.unit)
+        assertEquals(id(3), est.set.id)
+        assertEquals(152000L, est.milli)
     }
 }

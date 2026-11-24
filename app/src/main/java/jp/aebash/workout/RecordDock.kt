@@ -41,13 +41,13 @@ import java.util.UUID
 
 @Composable private fun valueText(kind: Kind, d: Draft): String? = when (kind) {
     Kind.WEIGHT -> d.weight.trim().takeIf { it.isNotEmpty() }
-        ?.let { stringResource(R.string.weight_kg, it) }
+        ?.let { stringResource(R.string.weight_value, it, stringResource(d.weightUnit.label)) }
 
     Kind.BODYWEIGHT -> d.weight.trim().takeIf {
         it.isNotEmpty() &&
             it.toBigDecimalOrNull()?.signum() != 0
     }
-        ?.let { stringResource(R.string.weight_added, it) }
+        ?.let { stringResource(R.string.weight_added, it, stringResource(d.weightUnit.label)) }
         ?: stringResource(R.string.weight_bodyweight)
 
     Kind.TIME -> d.seconds.trim().toLongOrNull()?.let { durationText(it).str() }
@@ -66,11 +66,14 @@ fun RecordDock(
     rows: List<SetRecord>,
     saved: Draft?,
     recording: Boolean,
+    defaultUnit: WeightUnit = WeightUnit.KG,
     onDraftChange: (Draft) -> Unit,
     onSideChange: (Side) -> Unit,
     onRecord: (SetRecord) -> Unit
 ) {
-    val initial = remember(rows, ex.id, side, date) { Draft.start(rows, ex, side, date) }
+    val initial = remember(rows, ex.id, side, date, defaultUnit) {
+        Draft.start(rows, ex, side, date, defaultUnit)
+    }
     val draft = saved ?: initial
     var editing by rememberSaveable(date, ex.id, side) { mutableStateOf(false) }
     Surface(

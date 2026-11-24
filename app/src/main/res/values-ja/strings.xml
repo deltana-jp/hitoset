@@ -17,15 +17,16 @@
     <string name="delete">削除</string>
     <string name="duration_min_sec">%1$d分 %2$d秒</string>
     <string name="duration_sec">%1$d秒</string>
-    <string name="weight_kg">%1$s kg</string>
+    <string name="weight_value">%1$s %2$s</string>
+    <string name="weight_approx">約 %1$s %2$s</string>
     <string name="weight_bodyweight">自重</string>
     <string name="set_summary">%1$s × %2$d 回</string>
     <string name="editor_edit">セットを編集</string>
     <string name="seconds_label">時間（秒）</string>
     <string name="seconds_name">秒数</string>
-    <string name="weight_label">重量（kg）</string>
-    <string name="added_weight_label">加重（kg・任意）</string>
-    <string name="weight_added">自重＋%1$s kg</string>
+    <string name="weight_label">重量（%1$s）</string>
+    <string name="added_weight_label">加重（%1$s・任意）</string>
+    <string name="weight_added">自重＋%1$s %2$s</string>
     <string name="reps_label">回数</string>
     <string name="warmup">ウォームアップ</string>
     <string name="check_input">入力を確認してください</string>
@@ -39,7 +40,7 @@
     <string name="err_date_range">日付は1900〜2100年にしてください</string>
     <string name="err_created_at">作成日時の値が正しくありません</string>
     <string name="err_weight_format">重量は小数3桁までの数値で入力してください</string>
-    <string name="err_weight_range">重量は0より大きく2000kg以下にしてください</string>
+    <string name="err_weight_range">重量は0より大きく%1$d%2$s以下にしてください</string>
     <string name="err_weight_required">重量を入力してください</string>
     <string name="err_int_range">%1$s は1〜%2$d の整数で入力してください</string>
     <string name="err_weight">重量の値が正しくありません</string>
@@ -115,7 +116,7 @@
     <string name="metric_longest_duration">最長時間</string>
     <string name="metric_total_duration">合計時間</string>
     <string name="reps_count">%1$d 回</string>
-    <string name="estimated_max">推定1RM 約 %1$s kg（%2$s の %3$s kg × %4$d 回から）</string>
+    <string name="estimated_max">推定1RM 約 %1$s %2$s（%3$s の %4$s %5$s × %6$d 回から）</string>
     <string name="chart_needs_two_days">2日分の記録がたまると、ここに推移のグラフが出ます。</string>
     <string name="chart_title">%1$sの推移</string>
     <string name="chart_description">%1$sの推移。%2$d日分。最初 %3$s、最新 %4$s、最高 %5$s</string>
@@ -154,6 +155,10 @@
     </plurals>
     <string name="side_set_count">%1$s %2$s</string>
     <string name="unit_kg">kg</string>
+    <string name="unit_lb">lb</string>
+    <string name="settings_units_title">単位</string>
+    <string name="default_weight_unit">新しい種目の重量単位</string>
+    <string name="weight_unit_label">重量の単位</string>
     <string name="unit_sec">秒</string>
     <string name="unit_min">分</string>
     <string name="unit_reps">回</string>

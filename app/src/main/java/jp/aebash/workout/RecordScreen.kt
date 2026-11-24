@@ -153,6 +153,7 @@ import java.time.LocalDate
                 rows,
                 saved = vm.drafts[DraftKey(date, ex.id, side)],
                 recording = vm.recording,
+                defaultUnit = vm.defaultWeightUnit,
                 onDraftChange = { vm.updateDraft(date, ex.id, side, it) },
                 onSideChange = { vm.chooseSide(ex.id, it) },
                 onRecord = vm::record
