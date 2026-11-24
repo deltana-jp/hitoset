@@ -1,0 +1,260 @@
+package jp.co.deltana.hitoset
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedIconButton
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import java.time.LocalDate
+import java.util.UUID
+
+@Composable private fun valueText(kind: Kind, draft: Draft): String? = when (kind) {
+    Kind.WEIGHT -> draft.weight.trim().takeIf { it.isNotEmpty() }
+        ?.let { stringResource(R.string.weight_value, it, stringResource(draft.weightUnit.label)) }
+
+    Kind.BODYWEIGHT -> if (Rules.hasNonZeroWeight(draft.weight)) {
+        stringResource(
+            R.string.weight_added,
+            draft.weight.trim(),
+            stringResource(draft.weightUnit.label)
+        )
+    } else {
+        stringResource(R.string.weight_bodyweight)
+    }
+
+    Kind.TIME -> draft.seconds.trim().toLongOrNull()?.let { durationText(it).str() }
+
+    Kind.CARDIO -> draft.minutes.trim().toLongOrNull()?.let { minutes ->
+        val seconds = draft.cardioSeconds.trim().toLongOrNull() ?: 0
+        durationText(minutes * 60 + seconds).str()
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun RecordDock(
+    ex: Exercise,
+    side: Side?,
+    date: LocalDate,
+    rows: List<SetRecord>,
+    saved: Draft?,
+    recording: Boolean,
+    defaultUnit: WeightUnit = WeightUnit.KG,
+    onDraftChange: (Draft) -> Unit,
+    onSideChange: (Side) -> Unit,
+    onRecord: (SetRecord) -> Unit
+) {
+    val initial = remember(rows, ex.id, side, date, defaultUnit) {
+        Draft.start(rows, ex, side, date, defaultUnit)
+    }
+    val draft = saved ?: initial
+    var editing by rememberSaveable(date, ex.id, side) { mutableStateOf(false) }
+
+    Surface(
+        Modifier.fillMaxWidth(),
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp)
+    ) {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                DraftValueButton(
+                    text = valueText(ex.kind, draft) ?: "—",
+                    onClick = { editing = true }
+                )
+                Spacer(Modifier.weight(1f))
+                if (!ex.kind.timed) RepsStepper(draft, onDraftChange)
+            }
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                if (side != null) SideSelector(side, onSideChange, Modifier.width(120.dp))
+                Button(
+                    onClick = {
+                        val record = runCatching {
+                            draft.form(date, side).toRecord(UUID.randomUUID().toString(), ex)
+                        }.getOrNull()
+                        if (record == null) editing = true else onRecord(record)
+                    },
+                    enabled = !recording,
+                    modifier = Modifier.weight(1f).heightIn(min = 56.dp)
+                ) {
+                    Text(
+                        side?.let { stringResource(R.string.record_side, stringResource(it.label)) }
+                            ?: stringResource(R.string.record)
+                    )
+                }
+            }
+        }
+    }
+    if (editing) {
+        ValuesSheet(
+            exercise = ex,
+            side = side,
+            date = date,
+            initialDraft = draft,
+            onApply = {
+                onDraftChange(it)
+                editing = false
+            },
+            onDismiss = { editing = false }
+        )
+    }
+}
+
+@Composable
+private fun DraftValueButton(text: String, onClick: () -> Unit) {
+    val changeLabel = stringResource(R.string.change_values)
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(8.dp),
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+        modifier = Modifier.heightIn(min = 48.dp).semantics { contentDescription = changeLabel }
+    ) {
+        Row(
+            Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(text, style = MaterialTheme.typography.titleLarge)
+            Spacer(Modifier.width(8.dp))
+            Icon(
+                painterResource(R.drawable.ic_edit),
+                contentDescription = null,
+                modifier = Modifier.size(16.dp),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+}
+
+private const val VALIDATION_PLACEHOLDER_ID = "validation-check"
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ValuesSheet(
+    exercise: Exercise,
+    side: Side?,
+    date: LocalDate,
+    initialDraft: Draft,
+    onApply: (Draft) -> Unit,
+    onDismiss: () -> Unit
+) {
+    var draft by rememberSaveable { mutableStateOf(initialDraft) }
+    var error by remember { mutableStateOf<FieldError?>(null) }
+    val resources = LocalResources.current
+
+    fun applyIfValid() {
+        try {
+            draft.form(date, side).toRecord(VALIDATION_PLACEHOLDER_ID, exercise)
+            onApply(draft)
+        } catch (e: InvalidFieldException) {
+            error = FieldError(e.field, e.text.resolve(resources))
+        }
+    }
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    ) {
+        Column(
+            Modifier.padding(horizontal = 20.dp).padding(bottom = 16.dp).imePadding(),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            val title = side?.let {
+                stringResource(R.string.side_set_count, exercise.label(), stringResource(it.label))
+            } ?: exercise.label()
+            // Beside the title, so the keyboard never covers it.
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    title,
+                    style = MaterialTheme.typography.titleLarge,
+                    modifier = Modifier.weight(1f).semantics { heading() }
+                )
+                Button(onClick = ::applyIfValid, modifier = Modifier.heightIn(min = 48.dp)) {
+                    Text(stringResource(R.string.apply))
+                }
+            }
+            SetValueFields(
+                kind = exercise.kind,
+                values = draft,
+                onChange = { draft = it },
+                error = { field -> error?.messageFor(field) }
+            )
+            error?.messageFor(SetField.OTHER)?.let {
+                Text(it, color = MaterialTheme.colorScheme.error)
+            }
+        }
+    }
+}
+
+@Composable private fun RepsStepper(draft: Draft, onDraftChange: (Draft) -> Unit) {
+    val reps = draft.reps.trim().toIntOrNull()
+    val label = stringResource(R.string.reps_label)
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        OutlinedIconButtonText(
+            text = "−",
+            description = stringResource(R.string.decrease_value, label, "1"),
+            enabled = reps != null && reps > 1
+        ) {
+            if (reps != null && reps > 1) onDraftChange(draft.copy(reps = (reps - 1).toString()))
+        }
+        Text(
+            reps?.toString() ?: "—",
+            style = MaterialTheme.typography.titleLarge,
+            modifier = Modifier.padding(horizontal = 12.dp).semantics {
+                contentDescription = "$label ${reps ?: ""}"
+            }
+        )
+        Text(stringResource(R.string.unit_reps), modifier = Modifier.padding(end = 12.dp))
+        OutlinedIconButtonText(
+            text = "+",
+            description = stringResource(R.string.increase_value, label, "1"),
+            enabled = reps == null || reps < Rules.MAX_REPS
+        ) { onDraftChange(draft.copy(reps = ((reps ?: 0) + 1).toString())) }
+    }
+}
+
+@Composable private fun OutlinedIconButtonText(
+    text: String,
+    description: String,
+    enabled: Boolean,
+    onClick: () -> Unit
+) {
+    OutlinedIconButton(
+        onClick = onClick,
+        enabled = enabled,
+        modifier = Modifier.size(48.dp).semantics { contentDescription = description }
+    ) { Text(text, style = MaterialTheme.typography.titleLarge) }
+}

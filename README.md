@@ -76,7 +76,7 @@ git config blame.ignoreRevsFile .git-blame-ignore-revs
 - Room schema v1を `app/schemas` に出力。DBはセットと種目の2テーブル。
 - 初回ビルドとRobolectricテストはGoogle Maven/Maven Central等から依存ライブラリを取得する。
 
-debugビルドは、Gitで管理しているこのアプリ専用の `signing/debug.keystore` で署名する。Android StudioでもローカルのCLIでも同じapplicationId `jp.aebash.hitoset` と鍵を使うため、別のPCでビルドしたAPKでも上書きインストールできる。鍵を個別に置く作業は要らない。
+debugビルドは、Gitで管理しているこのアプリ専用の `signing/debug.keystore` で署名する。Android StudioでもローカルのCLIでも同じapplicationId `jp.co.deltana.hitoset` と鍵を使うため、別のPCでビルドしたAPKでも上書きインストールできる。鍵を個別に置く作業は要らない。
 
 この鍵とパスワードは公開前提の開発用で、誰でも同じ署名のAPKを作れる。自分でビルドしたAPKか、信頼できるソースから取得したAPKだけをインストールする。本番署名や他のアプリには絶対に流用せず、release用の秘密鍵はGitの管理外に別に保管する。releaseビルドにはこの鍵を設定していない。リリースの手順は [docs/RELEASE.md](docs/RELEASE.md)、プライバシーポリシーの原稿は [docs/privacy-policy.md](docs/privacy-policy.md) にある。
 
@@ -86,7 +86,7 @@ debugビルドは、Gitで管理しているこのアプリ専用の `signing/de
 テスト: `app/build/reports/tests/testDebugUnitTest/index.html`
 lint: `app/build/reports/lint-results-debug.html`
 
-エミュレーター／端末でのUIテストは `./gradlew connectedUiTestAndroidTest`。テスト専用のアプリID `jp.aebash.hitoset.uitest` とメモリー内DBを使う。テストAPKのインストール・削除は通常アプリの記録に影響しない。通知表示中の複製・セット追加・編集・削除、有酸素の分・秒入力、バックアップの書き出しを検証する。バックアップの保存先選択はテスト用の保存先で応答し、アプリによるファイル書き込みと復元可能な内容まで確認する。
+エミュレーター／端末でのUIテストは `./gradlew connectedUiTestAndroidTest`。テスト専用のアプリID `jp.co.deltana.hitoset.uitest` とメモリー内DBを使う。テストAPKのインストール・削除は通常アプリの記録に影響しない。通知表示中の複製・セット追加・編集・削除、有酸素の分・秒入力、バックアップの書き出しを検証する。バックアップの保存先選択はテスト用の保存先で応答し、アプリによるファイル書き込みと復元可能な内容まで確認する。
 
 ## 構成
 
