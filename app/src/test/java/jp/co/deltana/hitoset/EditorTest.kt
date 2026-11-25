@@ -30,8 +30,8 @@ import jp.co.deltana.hitoset.model.SetRecord
 import jp.co.deltana.hitoset.model.Side
 import jp.co.deltana.hitoset.model.WeightUnit
 import jp.co.deltana.hitoset.ui.DayPickerDialog
-import jp.co.deltana.hitoset.ui.HitoTheme
 import jp.co.deltana.hitoset.ui.SetEditor
+import jp.co.deltana.hitoset.ui.WorkoutTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -64,7 +64,7 @@ class EditorTest {
     }
     private fun editor(exerciseId: String, close: () -> Unit = {}, save: (SetRecord) -> Unit) =
         compose.setContent {
-            HitoTheme { SetEditor(builtIn(exerciseId), old(exerciseId), close, save, {}) }
+            WorkoutTheme { SetEditor(builtIn(exerciseId), old(exerciseId), close, save, {}) }
         }
 
     @Test fun checkboxesHaveLabelsAndIncrementButtonsIdentifyTheirField() {
@@ -165,7 +165,7 @@ class EditorTest {
     @Test fun draftSurvivesSavedStateRestore() {
         val restoration = StateRestorationTester(compose)
         restoration.setContent {
-            HitoTheme { SetEditor(builtIn("bench-press"), old("bench-press"), {}, {}, {}) }
+            WorkoutTheme { SetEditor(builtIn("bench-press"), old("bench-press"), {}, {}, {}) }
         }
         compose.onNodeWithText("重量（kg）").performTextReplacement("17.5")
         restoration.emulateSavedInstanceStateRestore()
@@ -256,7 +256,7 @@ class EditorTest {
         var picked: LocalDate? = null
         val restoration = StateRestorationTester(compose)
         restoration.setContent {
-            HitoTheme {
+            WorkoutTheme {
                 var open by rememberSaveable { mutableStateOf(false) }
                 TextButton(onClick = { open = true }) { Text("日付を選ぶ") }
                 if (open) {

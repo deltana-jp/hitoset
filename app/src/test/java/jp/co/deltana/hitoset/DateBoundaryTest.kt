@@ -11,8 +11,8 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModelProvider
 import java.time.Instant
 import java.util.TimeZone
-import jp.co.deltana.hitoset.ui.HitoTheme
 import jp.co.deltana.hitoset.ui.WorkoutApp
+import jp.co.deltana.hitoset.ui.WorkoutTheme
 import jp.co.deltana.hitoset.ui.WorkoutViewModel
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -37,7 +37,7 @@ class DateBoundaryTest {
         compose.runOnIdle {
             vm = ViewModelProvider(compose.activity)[WorkoutViewModel::class.java]
             vm.offerPicker()
-            compose.activity.setContent { HitoTheme { WorkoutApp(vm, now = { instant }) } }
+            compose.activity.setContent { WorkoutTheme { WorkoutApp(vm, now = { instant }) } }
         }
         await { vm.ready }
         compose.onNodeWithText(ja("2026-10-06", "2026-10-06")).assertExists()

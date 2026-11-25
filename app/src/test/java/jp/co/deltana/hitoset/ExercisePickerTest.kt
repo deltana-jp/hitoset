@@ -16,7 +16,7 @@ import jp.co.deltana.hitoset.model.Exercises
 import jp.co.deltana.hitoset.model.SetRecord
 import jp.co.deltana.hitoset.ui.ExerciseEditor
 import jp.co.deltana.hitoset.ui.ExercisePicker
-import jp.co.deltana.hitoset.ui.HitoTheme
+import jp.co.deltana.hitoset.ui.WorkoutTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -46,7 +46,7 @@ class ExercisePickerTest {
     @Test fun changedExerciseDraftAsksBeforeDiscarding() {
         var closed = false
         compose.setContent {
-            HitoTheme {
+            WorkoutTheme {
                 ExerciseEditor(builtIns, "${CUSTOM_ID_PREFIX}test", null, "新種目", false, {}, {}, {
                     closed = true
                 })
@@ -65,7 +65,7 @@ class ExercisePickerTest {
     @Test fun searchFiltersList() {
         var picked: String? = null
         compose.setContent {
-            HitoTheme { ExercisePicker(Exercises.builtIn, { picked = it }, {}, {}, {}) }
+            WorkoutTheme { ExercisePicker(Exercises.builtIn, { picked = it }, {}, {}, {}) }
         }
         compose.onNodeWithText("種目名で検索").performTextInput("ベンチ")
         compose.onNodeWithText("プランク").assertDoesNotExist()
@@ -76,7 +76,7 @@ class ExercisePickerTest {
     // Exactly one kind is chosen, so each chip reads as a radio button, not a checkbox.
     @Test fun kindChipsReadAsRadioButtons() {
         compose.setContent {
-            HitoTheme {
+            WorkoutTheme {
                 ExerciseEditor(builtIns, "${CUSTOM_ID_PREFIX}test", null, "新種目", false, {}, {}, {})
             }
         }

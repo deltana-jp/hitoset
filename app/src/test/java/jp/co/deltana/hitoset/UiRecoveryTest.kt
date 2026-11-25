@@ -14,8 +14,8 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 import androidx.test.core.app.ApplicationProvider
 import jp.co.deltana.hitoset.data.WorkoutDb
 import jp.co.deltana.hitoset.model.WeightUnit
-import jp.co.deltana.hitoset.ui.HitoTheme
 import jp.co.deltana.hitoset.ui.WorkoutApp
+import jp.co.deltana.hitoset.ui.WorkoutTheme
 import jp.co.deltana.hitoset.ui.WorkoutViewModel
 import kotlinx.coroutines.cancel
 import org.junit.After
@@ -43,7 +43,7 @@ class UiRecoveryTest {
         val app = ApplicationProvider.getApplicationContext<Application>()
         db = WorkoutDb.open(app, null)
         vm = WorkoutViewModel(app, db)
-        compose.setContent { HitoTheme { WorkoutApp(vm) } }
+        compose.setContent { WorkoutTheme { WorkoutApp(vm) } }
         // Reading the semantics lets Robolectric run the main looper, where the first load arrives.
         compose.waitUntil(15000) {
             compose.onAllNodes(isRoot()).fetchSemanticsNodes()

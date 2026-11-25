@@ -34,9 +34,9 @@ import jp.co.deltana.hitoset.model.Exercises
 import jp.co.deltana.hitoset.model.Kind
 import jp.co.deltana.hitoset.model.SetRecord
 import jp.co.deltana.hitoset.model.WeightUnit
-import jp.co.deltana.hitoset.ui.HitoTheme
 import jp.co.deltana.hitoset.ui.SetEditor
 import jp.co.deltana.hitoset.ui.WorkoutApp
+import jp.co.deltana.hitoset.ui.WorkoutTheme
 import jp.co.deltana.hitoset.ui.WorkoutViewModel
 import jp.co.deltana.hitoset.ui.label
 import kotlinx.coroutines.cancel
@@ -76,7 +76,7 @@ class WorkoutDeviceTest {
             rows.forEach { db.sets().insert(it) }
         }
         instrumentation.runOnMainSync { vm = WorkoutViewModel(app, db) }
-        compose.setContent { HitoTheme { WorkoutApp(vm!!) } }
+        compose.setContent { WorkoutTheme { WorkoutApp(vm!!) } }
         compose.waitUntil(15000) { vm!!.ready }
     }
     private fun capture(name: String) {
@@ -135,7 +135,7 @@ class WorkoutDeviceTest {
         var saved: SetRecord? = null
         val existing = SetRecord(id(), date, "treadmill", null, null, null, 600, null, false, 1000L)
         compose.setContent {
-            HitoTheme(darkTheme = true) {
+            WorkoutTheme(darkTheme = true) {
                 SetEditor(
                     Exercises.builtIn.single { it.id == "treadmill" },
                     existing,

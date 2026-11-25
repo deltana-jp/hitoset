@@ -14,7 +14,7 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.core.graphics.ColorUtils
 import androidx.test.core.app.ApplicationProvider
-import jp.co.deltana.hitoset.ui.HitoTheme
+import jp.co.deltana.hitoset.ui.WorkoutTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -35,7 +35,7 @@ class AppearanceTest {
     fun followsSystemNightMode() {
         lateinit var colors: ColorScheme
         compose.setContent {
-            HitoTheme {
+            WorkoutTheme {
                 colors = MaterialTheme.colorScheme
                 Text("夜")
             }
@@ -63,7 +63,7 @@ class AppearanceTest {
         val dark = mutableStateOf(false)
         lateinit var colors: ColorScheme
         compose.setContent {
-            HitoTheme(darkTheme = dark.value) {
+            WorkoutTheme(darkTheme = dark.value) {
                 colors = MaterialTheme.colorScheme
                 Text("テーマ")
             }
@@ -84,7 +84,7 @@ class AppearanceTest {
         val dark = mutableStateOf(false)
         lateinit var colors: ColorScheme
         compose.setContent {
-            HitoTheme(darkTheme = dark.value) {
+            WorkoutTheme(darkTheme = dark.value) {
                 colors = MaterialTheme.colorScheme
                 Text("通知")
             }
