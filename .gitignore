@@ -3,11 +3,5 @@
 **/build/
 local.properties
 *.jks
-signing/*
 *.keystore
-!signing/debug.keystore
-
 .kotlin/
-apk-artifact/
-
-verification/
