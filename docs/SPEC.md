@@ -94,31 +94,31 @@
 
 `app/src/main/java/jp/co/deltana/hitoset/` 配下の全ファイル一覧です。
 
-| 領域 | ファイル | 役割 |
+| パッケージ | ファイル | 役割 |
 | --- | --- | --- |
-| モデル・ドメイン | `Model.kt` | 種目（日英名）とセットのエンティティ、`WeightUnit` の厳密整数スケール定義 |
+| ルート | `MainActivity.kt` | エントリポイント |
+| `model` | `Model.kt` | 種目（日英名）とセットのエンティティ、`WeightUnit` の厳密整数スケール定義 |
 | | `Exercises.kt` | 内蔵種目の一覧定義 |
 | | `Rules.kt` | 入力値とバックアップデータの検証ルール |
 | | `SetForm.kt` | セット編集フォームの入力状態とエンティティ変換 |
 | | `Draft.kt` | 記録ドックの入力中ドラフト値（`Draft`） |
 | | `SetQueries.kt` | セット一覧からの集計（前回セット、最近の種目、当日の種目など） |
 | | `Progress.kt` | 種目別推移の集計と推定 1RM 算出 |
-| | `SetText.kt` | 重量・時間・セットの表示書式 |
-| | `Dates.kt` | 日付フォーマット・境界処理 |
-| | `Lang.kt` | 表示言語と種目名の選択 |
-| | `UiText.kt` / `Errors.kt` | 文字列リソース解決（`UiText`）と検証エラー表現 |
-| 永続化・IO | `Database.kt` | Room DAO / DB 定義と内蔵種目の同期投入 |
+| | `SetFormat.kt` | 重量・時間・セットの表示用文字列フォーマット |
+| | `Lang.kt` | 表示言語（`Lang`）の判定 |
+| | `UiText.kt` / `Errors.kt` | リソース文字列の表現（`UiText`）と検証エラー表現 |
+| `data` | `Database.kt` | Room DAO / DB 定義と内蔵種目の同期投入 |
 | | `Records.kt` | 保存・削除・復元・種目操作のトランザクション |
 | | `Backup.kt` | `kotlinx.serialization` による JSON 入出力・50 MiB 上限・全体検証 |
-| 状態管理 | `WorkoutViewModel.kt` | 記録・種目の状態、通知・エラー、バックアップ実行、`SavedStateHandle` 復元 |
-| UI（Compose） | `MainActivity.kt` / `Theme.kt` | エントリポイント、Material 3 テーマ |
-| | `WorkoutApp.kt` | タブ、画面遷移（`Screen`）、スナックバー・ダイアログ統合 |
+| `ui` | `WorkoutViewModel.kt` | 記録・種目の状態、通知・エラー、バックアップ実行、`SavedStateHandle` 復元 |
+| | `WorkoutApp.kt` / `Theme.kt` | タブ、画面遷移（`Screen`）、スナックバー・ダイアログ統合、Material 3 テーマ |
+| | `Dates.kt` | 日付表示フォーマットと日付・タイムゾーン変更追従（`LocalToday` / `rememberToday`） |
 | | `RecordScreen.kt` / `RecordDock.kt` | 記録画面、記録ドック、値の入力シート |
 | | `HistoryScreen.kt` / `DayScreen.kt` | 履歴タブ（日付別・種目別）と1日分の記録画面 |
 | | `ProgressScreen.kt` | 推移画面と折れ線グラフ |
 | | `SetEditor.kt` / `SetFields.kt` | 記録済みセットの編集ダイアログと共通入力フィールド |
 | | `ExercisePicker.kt` / `SettingsScreen.kt` / `DatePicker.kt` | 種目選択・作成、設定、日付選択 |
-| | `AppDialogs.kt` / `Components.kt` | 復元確認・エラーダイアログ、画面横断の共通部品 |
+| | `AppDialogs.kt` / `Components.kt` | 復元確認・エラーダイアログ、共通 UI 部品・Compose 表示補助拡張 |
 | テスト | `app/src/test/` | JVM / Robolectric / Compose UI テスト |
 | | `app/src/androidTest/` | 実機・エミュレーター向け Instrumented UI テスト |
 

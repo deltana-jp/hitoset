@@ -1,4 +1,4 @@
-package jp.co.deltana.hitoset
+package jp.co.deltana.hitoset.ui
 
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme

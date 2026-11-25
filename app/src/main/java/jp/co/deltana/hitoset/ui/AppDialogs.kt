@@ -1,4 +1,4 @@
-package jp.co.deltana.hitoset
+package jp.co.deltana.hitoset.ui
 
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
@@ -6,6 +6,10 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import jp.co.deltana.hitoset.R
+import jp.co.deltana.hitoset.data.BackupData
+import jp.co.deltana.hitoset.model.UiText
+import jp.co.deltana.hitoset.model.text
 
 @Composable fun RestoreDialog(
     data: BackupData,

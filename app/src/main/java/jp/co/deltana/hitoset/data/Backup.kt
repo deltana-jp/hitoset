@@ -1,9 +1,17 @@
-package jp.co.deltana.hitoset
+package jp.co.deltana.hitoset.data
 
 import android.content.ContentResolver
 import android.net.Uri
 import java.io.ByteArrayOutputStream
 import java.io.InputStream
+import jp.co.deltana.hitoset.R
+import jp.co.deltana.hitoset.model.Exercise
+import jp.co.deltana.hitoset.model.Exercises
+import jp.co.deltana.hitoset.model.Rules
+import jp.co.deltana.hitoset.model.SetRecord
+import jp.co.deltana.hitoset.model.fail
+import jp.co.deltana.hitoset.model.need
+import jp.co.deltana.hitoset.model.text
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable

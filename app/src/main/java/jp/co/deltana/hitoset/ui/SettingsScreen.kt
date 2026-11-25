@@ -1,4 +1,4 @@
-package jp.co.deltana.hitoset
+package jp.co.deltana.hitoset.ui
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
@@ -27,6 +27,9 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import jp.co.deltana.hitoset.R
+import jp.co.deltana.hitoset.model.WeightUnit
+import jp.co.deltana.hitoset.model.text
 
 private const val DISABLED_ALPHA = 0.38f
 

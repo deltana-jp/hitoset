@@ -14,6 +14,7 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.core.graphics.ColorUtils
 import androidx.test.core.app.ApplicationProvider
+import jp.co.deltana.hitoset.ui.HitoTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull

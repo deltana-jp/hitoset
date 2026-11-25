@@ -11,6 +11,9 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModelProvider
 import java.time.Instant
 import java.util.TimeZone
+import jp.co.deltana.hitoset.ui.HitoTheme
+import jp.co.deltana.hitoset.ui.WorkoutApp
+import jp.co.deltana.hitoset.ui.WorkoutViewModel
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Before

@@ -11,6 +11,12 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import java.time.LocalDate
 import java.util.UUID
+import jp.co.deltana.hitoset.model.CUSTOM_ID_PREFIX
+import jp.co.deltana.hitoset.model.Exercises
+import jp.co.deltana.hitoset.model.SetRecord
+import jp.co.deltana.hitoset.ui.ExerciseEditor
+import jp.co.deltana.hitoset.ui.ExercisePicker
+import jp.co.deltana.hitoset.ui.HitoTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue

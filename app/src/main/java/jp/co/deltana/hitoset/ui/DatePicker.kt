@@ -1,4 +1,4 @@
-package jp.co.deltana.hitoset
+package jp.co.deltana.hitoset.ui
 
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
@@ -9,6 +9,8 @@ import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
 import java.time.LocalDate
+import jp.co.deltana.hitoset.R
+import jp.co.deltana.hitoset.model.Rules
 
 // The Material picker counts UTC midnights in milliseconds; a LocalDate maps to its own without a zone.
 private const val DAY_MILLIS = 86_400_000L

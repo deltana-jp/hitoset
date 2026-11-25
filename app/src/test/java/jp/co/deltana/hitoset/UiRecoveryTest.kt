@@ -12,6 +12,11 @@ import androidx.compose.ui.test.performClick
 import androidx.lifecycle.viewModelScope
 import androidx.sqlite.db.SupportSQLiteDatabase
 import androidx.test.core.app.ApplicationProvider
+import jp.co.deltana.hitoset.data.WorkoutDb
+import jp.co.deltana.hitoset.model.WeightUnit
+import jp.co.deltana.hitoset.ui.HitoTheme
+import jp.co.deltana.hitoset.ui.WorkoutApp
+import jp.co.deltana.hitoset.ui.WorkoutViewModel
 import kotlinx.coroutines.cancel
 import org.junit.After
 import org.junit.Assert.assertEquals

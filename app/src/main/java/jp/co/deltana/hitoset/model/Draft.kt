@@ -1,4 +1,4 @@
-package jp.co.deltana.hitoset
+package jp.co.deltana.hitoset.model
 
 import java.io.Serializable
 import java.time.LocalDate

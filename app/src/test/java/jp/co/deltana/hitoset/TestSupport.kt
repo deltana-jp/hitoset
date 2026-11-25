@@ -13,6 +13,15 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import java.time.LocalDate
 import java.util.Locale
+import jp.co.deltana.hitoset.data.Backup
+import jp.co.deltana.hitoset.data.BackupData
+import jp.co.deltana.hitoset.data.Records
+import jp.co.deltana.hitoset.model.Exercise
+import jp.co.deltana.hitoset.model.Exercises
+import jp.co.deltana.hitoset.model.SetRecord
+import jp.co.deltana.hitoset.model.text
+import jp.co.deltana.hitoset.ui.dateText
+import jp.co.deltana.hitoset.ui.label
 
 // Shorthand for the many tests that concern sets only; production code always handles exercises too.
 fun decodeSets(text: String): List<SetRecord> = Backup.decode(text).sets

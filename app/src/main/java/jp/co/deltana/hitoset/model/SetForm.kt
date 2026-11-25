@@ -1,7 +1,8 @@
-package jp.co.deltana.hitoset
+package jp.co.deltana.hitoset.model
 
 import java.io.Serializable
 import java.time.LocalDate
+import jp.co.deltana.hitoset.R
 
 enum class SetField { WEIGHT, REPS, SECONDS, MINUTES, CARDIO_SECONDS, OTHER }
 

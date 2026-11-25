@@ -1,4 +1,4 @@
-package jp.co.deltana.hitoset
+package jp.co.deltana.hitoset.ui
 
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -56,6 +56,11 @@ import java.io.Serializable
 import java.time.Instant
 import java.time.LocalDate
 import java.util.UUID
+import jp.co.deltana.hitoset.R
+import jp.co.deltana.hitoset.model.CUSTOM_ID_PREFIX
+import jp.co.deltana.hitoset.model.Exercise
+import jp.co.deltana.hitoset.model.Progress
+import jp.co.deltana.hitoset.model.SetRecord
 
 data class OpenDay(val date: LocalDate, val editing: Boolean) : Serializable
 

@@ -1,4 +1,4 @@
-package jp.co.deltana.hitoset
+package jp.co.deltana.hitoset.ui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -22,6 +22,12 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import java.time.LocalDate
+import jp.co.deltana.hitoset.R
+import jp.co.deltana.hitoset.model.DayExercise
+import jp.co.deltana.hitoset.model.Exercise
+import jp.co.deltana.hitoset.model.SetRecord
+import jp.co.deltana.hitoset.model.dayExercises
+import jp.co.deltana.hitoset.model.sideNumbers
 
 @Composable fun DayScreen(
     rows: List<SetRecord>,

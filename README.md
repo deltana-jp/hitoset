@@ -29,22 +29,22 @@ Kotlin / Jetpack Compose / Room を用い、外部の広告・解析・DI フレ
 
 ## 設計・品質上の見どころ
 
-1. 浮動小数点誤差を排した厳密な重量管理として、重量を選択単位の 1,000 倍整数（`weightMilli`）と単位（`weightUnit`）のペアで保存しています（[`Model.kt`](app/src/main/java/jp/co/deltana/hitoset/Model.kt)）。`kg` / `lb` が混在しても `1 lb = 453.59237 g` の厳密整数スケールで比較し、推定 1RM を算出します。
-2. バックアップ復元では、読み込み時に 50 MiB サイズ制限を確認し、未知キー・未知種目・重複 ID・不正値を全件検証したうえで、単一トランザクションで安全に全置換します（[`Backup.kt`](app/src/main/java/jp/co/deltana/hitoset/Backup.kt), [`Records.kt`](app/src/main/java/jp/co/deltana/hitoset/Records.kt)）。失敗時は既存データを変更しません。
-3. 障害や状態復帰に配慮した状態管理として、[`WorkoutViewModel.kt`](app/src/main/java/jp/co/deltana/hitoset/WorkoutViewModel.kt) の `SavedStateHandle` で選択中の種目・左右を保持するほか、DB 書込み失敗時の入力保持と再試行、二重タップ抑止、削除の「元に戻す」、日付境界、Activity 再生成を [`UiRecoveryTest.kt`](app/src/test/java/jp/co/deltana/hitoset/UiRecoveryTest.kt) などの自動テストで検証しています（OS のファイル選択・戻るジェスチャー・プロセス終了からの復帰は実機確認）。
+1. 浮動小数点誤差を排した厳密な重量管理として、重量を選択単位の 1,000 倍整数（`weightMilli`）と単位（`weightUnit`）のペアで保存しています（[`model/Model.kt`](app/src/main/java/jp/co/deltana/hitoset/model/Model.kt)）。`kg` / `lb` が混在しても `1 lb = 453.59237 g` の厳密整数スケールで比較し、推定 1RM を算出します。
+2. バックアップ復元では、読み込み時に 50 MiB サイズ制限を確認し、未知キー・未知種目・重複 ID・不正値を全件検証したうえで、単一トランザクションで安全に全置換します（[`data/Backup.kt`](app/src/main/java/jp/co/deltana/hitoset/data/Backup.kt), [`data/Records.kt`](app/src/main/java/jp/co/deltana/hitoset/data/Records.kt)）。失敗時は既存データを変更しません。
+3. 障害や状態復帰に配慮した状態管理として、[`ui/WorkoutViewModel.kt`](app/src/main/java/jp/co/deltana/hitoset/ui/WorkoutViewModel.kt) の `SavedStateHandle` で選択中の種目・左右を保持するほか、DB 書込み失敗時の入力保持と再試行、二重タップ抑止、削除の「元に戻す」、日付境界、Activity 再生成を [`UiRecoveryTest.kt`](app/src/test/java/jp/co/deltana/hitoset/UiRecoveryTest.kt) などの自動テストで検証しています（OS のファイル選択・戻るジェスチャー・プロセス終了からの復帰は実機確認）。
 4. 最小限の直接依存として、依存ライブラリを AndroidX / Compose / Room / `kotlinx.*` のみに抑え、JVM / Robolectric / Compose UI テスト、Android Lint、`ktlint`、および実機向け Instrumented テストのビルドを GitHub Actions（[`.github/workflows/ci.yml`](.github/workflows/ci.yml)）で継続検証しています（実機 UI テストの実行はエミュレーター／実機で実施）。
 5. セキュアなリリースビルド自動化として、[`.github/workflows/android-release.yml`](.github/workflows/android-release.yml) で全 GitHub Actions のコミット SHA ピン留め、Environment Secrets、R8 縮小・難読化、`jarsigner` による署名検証、SHA-256 チェックサム出力、一時鍵ファイルの確実な削除までを自動化しています。
 
 ## アーキテクチャ概要
 
-小規模アプリとして見通しの良さと保守性を優先し、過度なマルチモジュール化や抽象化を避けた単一モジュール・単一パッケージ構成を採用しています。責務は UI・状態管理・ドメイン計算・永続化で明確に分離しています。
+小規模アプリとして見通しの良さと保守性を優先し、過度なマルチモジュール化を避けた単一モジュール構成を採用しています。パッケージは `model`・`data`・`ui` の 3 層に分け、`model` は Compose に依存しないドメイン／ロジック層として一方向依存を保っています。
 
 ```mermaid
 flowchart LR
-    UI["UI (Jetpack Compose)<br/>Record / History / Progress / Settings"] --> VM["State<br/>WorkoutViewModel"]
-    VM --> Domain["Domain & Rules<br/>Model / Rules / SetQueries / Progress"]
-    VM --> Data["Persistence & IO<br/>Records / WorkoutDb (Room) / Backup (JSON)"]
-    Data --> Domain
+    Entry["Entry<br/>MainActivity"] --> UI["ui<br/>Compose Screens / WorkoutViewModel / Dates"]
+    UI --> Data["data<br/>Records / WorkoutDb (Room) / Backup"]
+    UI --> Model["model<br/>Model / Rules / SetQueries / Progress / SetFormat"]
+    Data --> Model
 ```
 
 ファイル単位の構成やデータ仕様・操作仕様の詳細は [docs/SPEC.md](docs/SPEC.md) にまとめています。

@@ -1,6 +1,15 @@
 package jp.co.deltana.hitoset
 
 import java.time.LocalDate
+import jp.co.deltana.hitoset.model.Metric
+import jp.co.deltana.hitoset.model.SetRecord
+import jp.co.deltana.hitoset.model.WeightUnit
+import jp.co.deltana.hitoset.model.approxWeightLabel
+import jp.co.deltana.hitoset.model.estimateOneRepMax
+import jp.co.deltana.hitoset.model.lastSet
+import jp.co.deltana.hitoset.model.progress
+import jp.co.deltana.hitoset.model.text
+import jp.co.deltana.hitoset.model.weightLabel
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test

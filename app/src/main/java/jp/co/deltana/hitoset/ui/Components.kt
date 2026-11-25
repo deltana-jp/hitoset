@@ -1,4 +1,4 @@
-package jp.co.deltana.hitoset
+package jp.co.deltana.hitoset.ui
 
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
@@ -17,13 +17,31 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import jp.co.deltana.hitoset.R
+import jp.co.deltana.hitoset.model.Exercise
+import jp.co.deltana.hitoset.model.Lang
+import jp.co.deltana.hitoset.model.SetRecord
+import jp.co.deltana.hitoset.model.UiText
+import jp.co.deltana.hitoset.model.summary
+
+@Composable @ReadOnlyComposable
+fun UiText.str(): String = resolve(LocalResources.current)
+
+@Composable @ReadOnlyComposable
+fun currentLang(): Lang = Lang.of(LocalConfiguration.current.locales[0])
+
+@Composable @ReadOnlyComposable
+fun Exercise.label(): String = nameIn(currentLang())
 
 @Composable
 fun IconTextButton(
