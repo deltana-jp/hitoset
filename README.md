@@ -1,122 +1,98 @@
-# ひとセット
+# ひとセット (HitoSet)
 
-Androidの筋トレ記録アプリ。Kotlin / Jetpack Compose / Room で作る。Android 8.0 (API 26) 以上。
-種目の追加・前回値からの入力・種目別の推移に対応している。
+[![CI](https://github.com/deltana-jp/hitoset/actions/workflows/ci.yml/badge.svg)](https://github.com/deltana-jp/hitoset/actions/workflows/ci.yml)
+![Platform](https://img.shields.io/badge/Android-8.0%2B%20(API%2026--37)-3DDC84)
+![Kotlin](https://img.shields.io/badge/Kotlin-2.4-7F52FF)
+![License](https://img.shields.io/badge/License-All%20Rights%20Reserved-555555)
 
-## 使い方
+1セットずつ淡々と記録するための、オフライン完結型 Android 筋トレ記録アプリです。  
+Kotlin / Jetpack Compose / Room を用い、外部の広告・解析・DI フレームワークに依存せず軽量かつ堅牢に設計しました。
 
-1. [ビルド](#ビルド)の手順でdebug APKを作り、実機に入れる。USBで接続して `installDebug` を使うか、APKを端末へ移してファイルアプリから開く。
-2. 端末から求められた場合、そのファイルアプリに「不明なアプリのインストール」を許可する。
-3. 画面は「記録」「履歴」の2つのタブに分かれる。**記録**は今日の入力、**履歴**は「日付別」「種目別」で過去の記録を閲覧する。バックアップは記録タブの見出し右端の「設定」にある。
-4. 記録タブは、種目を1つ選んで同じ画面でセットを続けて記録する。ほかに切り替えられる種目があるときは、上の「最近の種目」に、最後に記録した順で最大6件と、今日記録した種目が並ぶ。押した種目が選ばれ、今日のセット数を添えて表示する。一覧は「最近の種目」を押すと畳める。ほかの種目は「＋ ほかの種目」で選ぶ。まだ記録が1件もないときは、起動時に一度だけこの選択画面が開く。
-   - 選択画面はすべての種目を、最後にセットを記録した順に並べる。記録のない種目はそのあとに続く。検索すると日英どちらの名前でも絞り込む。
-   - 一覧にない種目は「＋ 新しい種目を作る」で名前と記録方法を決めて追加する。追加した種目は「編集」で名前を変えられる。記録方法は作成後に変えられない。削除できるのは記録が1件もない種目だけ。
-5. 選んだ種目の見出しには、今日のセット数と前回の日のセットの要約を表示する。その下に今日のセットが並ぶ。左右別の種目は、セット数と番号を左右で分けて数える。
-6. 画面下の帯に次のセットの値を表示し、「記録する」で今日の日付のセットとして保存する。初めの値は同じ種目・同じ側の最後のセットの値で、同じ側の記録がなければ反対側の値を使う。重量の単位（kg／lb）は、その種目の直近の重量ありセットから引き継ぎ、未記録種目では設定の「新しい種目の重量単位」を使う。回数は帯の−／＋で変えられる。ほかの値は値の表示を押すと開くシートで入力し、「決定」で帯に戻す。シートでは重量の単位（kg／lb）を切り替えられ、重量は±2.5kg（lb時は±5lb）、回数は±1、キープは±5秒、有酸素は±1分・±10秒のボタンも使える。入力欄は種目の記録方法で決まる。重量×回数は重量（必須）と回数、自重×回数は回数と加重（任意）、キープは秒、有酸素は分・秒。値が足りないまま「記録する」を押すとシートが開く。左右別の種目は帯で左右を切り替え、「左を記録」「右を記録」で記録する。保存中にもう一度押しても2件にはならない。
-7. セットの行を押すと編集画面が開く。値・ウォームアップ・実施日を直したり、削除したりできる。実施日を変えると別の日へ移る。削除した直後は通知の「元に戻す」で元の位置に戻せる。ウォームアップは編集画面でだけ付けられる。
-8. 履歴タブの「日付別」は記録のある日の一覧。日を押すとその日の記録を読み取り専用で表示する。右上の編集アイコンを押すと、その日の記録画面になり、記録タブと同じ操作でその日にセットを足したり直したりできる。記録のない日に入れるときは、右上のカレンダーアイコンで日を選ぶ。記録のない日は最初から記録画面で開く。
-9. 履歴タブの「種目別」は記録のある種目の一覧。押すと自己ベスト、推移グラフ、日ごとの記録を表示する。グラフは記録が2日分以上あると表示する。グラフの点を押すとその日の値を表示する。記録画面の見出しや履歴のカードの「推移」からも開ける。
-10. 設定からバックアップを保存する。保存先は端末内から選ぶ。端末の故障に備えて、保存したファイルはユーザー自身でPC等へコピーして保管する。
+> **HitoSet** is a calm, offline-first workout log app for Android built with Kotlin, Jetpack Compose, and Room. It focuses on fast one-tap set logging from previous values, exact unit-safe weight tracking, transactional JSON backup/restore, and full Japanese/English localization. *(Published by DELTANA LLC for portfolio and reference purposes; All rights reserved.)*
 
-セット編集・種目編集を変更したまま閉じようとすると、破棄してよいか確認する。値のシートは「決定」を押したときだけ帯へ反映し、そのまま閉じると破棄する。セットの削除は確認なしで実行する。入力エラーは該当欄に表示する。保存通知は画面下部に領域を確保して表示し、記録の操作ボタンには重ねない。
-チェック項目はラベルを含む行全体で切り替えられる。読み上げでは増減ボタンの対象・単位やセット編集の操作も案内する。保存成功前に入力画面は閉じない。
-保存した記録はRoom/SQLiteに残り、再起動後も使用できる。アプリを削除するとデータも消えるため、先にバックアップを保存する。
+- **開発・著作権**: デルタナ合同会社（DELTANA LLC）
+- **公開状況**: Google Play 公開準備中（ソースコードは開発実績の閲覧目的で公開）
 
-## データの意味
+## スクリーンショット
 
-- 内蔵の種目もDBを開くときに種目テーブルへ同期する（追加や表示名の更新を反映する）。セットは外部キーで種目を参照するため、種目のないセットはDBに入らない。
-- 独立したUUIDと作成日時（`createdAt`、エポックミリ秒）を各セットに割り当てる。同じ日のセットは作成日時順（同一ミリ秒は追加順）に並ぶ。日付を移したセットも移った先の日で作成日時順に並ぶ。編集しても作成日時は変わらない。
-- 日付は端末のローカル日付。今日画面は日付の変更に追従する。開いている入力画面の日付は固定し、保存日を勝手に切り替えない。
-- 重量は選択単位（`KG`／`LB`）の1000倍の整数（`weightMilli`）と単位（`weightUnit`）のペアで保存する。小数は3桁まで。浮動小数点の丸めを避け、記録した単位のまま正確に再表示する。
-- 重量の意味は記録方法で決まる。重量×回数では負荷そのもので必須、自重×回数では加重分で、空なら自重だけ。キープ・有酸素は重量を持たない。
-- 有酸素にはウォームアップがない（合計時間にすべて数える）。
-- ダンベルの重量は片手分。左右チェック時の回数は片側分。
-- 時間・有酸素は秒数で記録する。
-- 回数1〜10000、秒数1〜86400、重量は0より大きく2000kg以下（lb時は5000lb以下）。これは誤入力や破損を防ぐためのアプリの上限で、運動の推奨値ではない。
-- 推移の指標は種目ごとに1つ。記録方法が重量×回数の種目は日ごとの最大重量（kg／lb混在時は1lb=453.59237gで厳密比較し、その種目の最新ワークセットの単位で表示）、自重×回数の種目は加重したセットがあっても最大回数、時間（キープ）は最長、有酸素は合計時間。ウォームアップは数えない。
-- 推定1RMはEpley式（重量×(1+回数/30)）。指標が最大重量の種目だけに表示する。ウォームアップを除く1〜12回のセットから求め、1回のセットは重量そのものとする。表示単位の0.1未満は切り捨てて表示する。
-- 同日内の複数セッション区分、メモ、傾斜・速度、タイマーは含まない。
+| 記録画面 | 推移グラフ | 履歴一覧 | ダークテーマ |
+| :---: | :---: | :---: | :---: |
+| <img src="docs/images/01-record.png" alt="記録画面" width="200" /> | <img src="docs/images/02-progress.png" alt="推移グラフ" width="200" /> | <img src="docs/images/03-history.png" alt="履歴一覧" width="200" /> | <img src="docs/images/04-dark.png" alt="ダークテーマ" width="200" /> |
 
-## バックアップ／復元
+## 主な特徴
 
-`format: hitoset`, `version: 1`, `exercises`（追加した種目のid・name・kind）, `sets` のJSON。件数の上限はない。読み込めるファイルは50MiBまで（1セット約200バイト）。内蔵の種目はアプリにあるのでファイルには入れない。
-読み込むときは、ファイル全体を内蔵の種目とファイル自身の `exercises` で検証する。破損・不正な値・未知種目・重複IDを拒否する。形式にないキーも拒否する。種目はIDで照合するため、将来の更新で内蔵種目が増えてカスタム種目と名前が重なっても復元できる。セットは追加した順に書き出し、復元ではその順に入れるので、日ごとの並びは保たれる。
-復元は全置換。今のセットと追加した種目をすべて消し、ファイルの内容を単一トランザクションで入れる。失敗すれば何も変わらない。2台の記録を合流させる機能ではない。
-ファイル書込みに失敗した場合、保存先に不完全なJSONが残る可能性がある。その場合は再度書き出し、不要なファイルは削除する。DBは変わらない。
+- **前回値から 1 タップ記録**: 種目を選ぶと前回のセット内容を自動で引き継ぎ、インターバル中に手早く記録できます。
+- **4 種類の記録形式＋左右別対応**: 重量×回数、自重×回数（加重対応）、キープ時間、有酸素（分・秒）に対応。ワンハンド／片脚種目の左右別カウントも可能です。
+- **履歴と推移の振り返り**: 日付別・種目別の一覧に加え、自己ベスト・推移グラフ・推定 1RM（Epley 式）を表示します。過去日の追記やウォームアップ区分にも対応しています。
+- **完全オフライン・ゼロトラッキング**: 広告・アカウント登録・解析 SDK は一切含まず、全データを端末内（Room / SQLite）で管理します。JSON ファイルによるバックアップと復元を備えています。
+- **日英 2 言語・アクセシビリティ対応**: Android 13 以降のアプリ別言語設定、ライト／ダークテーマ、テーマ付きアイコン、TalkBack 向けの読み上げ案内に対応しています。
 
-## 表示言語とテーマ
+## 設計・品質上の見どころ
 
-端末設定に合わせたライト／ダークテーマに対応。アプリアイコンはアダプティブ形式で、Android 13以降のテーマ付きアイコンにも対応。
+1. **浮動小数点誤差を排した厳密な重量管理（[`Model.kt`](app/src/main/java/jp/co/deltana/hitoset/Model.kt)）**  
+   重量を選択単位の 1,000 倍整数（`weightMilli`）と単位（`weightUnit`）のペアで保存し、`kg` / `lb` が混在しても `1 lb = 453.59237 g` の厳密整数スケールで比較・推定 1RM 算出を行います。
+2. **全件検証＋単一トランザクションの安全なバックアップ復元（[`Backup.kt`](app/src/main/java/jp/co/deltana/hitoset/Backup.kt), [`Records.kt`](app/src/main/java/jp/co/deltana/hitoset/Records.kt)）**  
+   読み込み時に 50 MiB サイズ制限、未知キー・未知種目・重複 ID・不正値を全件検証したうえで、単一トランザクションで全置換します。途中で失敗しても既存データは一切壊れません。
+3. **障害・プロセス終了に強い状態管理とテスト（[`WorkoutViewModel.kt`](app/src/main/java/jp/co/deltana/hitoset/WorkoutViewModel.kt), [`UiRecoveryTest.kt`](app/src/test/java/jp/co/deltana/hitoset/UiRecoveryTest.kt)）**  
+   `SavedStateHandle` で選択中の種目・左右をプロセス終了後も復元します。DB 書込み失敗時の入力保持と再試行、二重タップ抑止、削除の「元に戻す」、日付境界などを自動テストで検証しています。
+4. **最小依存・自動検証による品質担保**  
+   依存ライブラリを AndroidX / Compose / Room / `kotlinx.*` のみに抑え、JVM / Robolectric / Compose UI テスト（108件）＋ 実機向け Instrumented テスト（3件）、Android Lint、`ktlint` を GitHub Actions（[`.github/workflows/ci.yml`](.github/workflows/ci.yml)）で継続検証しています。
+5. **セキュアなリリースビルド自動化（[`.github/workflows/android-release.yml`](.github/workflows/android-release.yml)）**  
+   全 GitHub Actions のコミット SHA ピン留め、Environment Secrets、R8 縮小・難読化、`jarsigner` による署名検証、SHA-256 チェックサム出力、一時鍵ファイルの確実な削除までを自動化しています。
 
-日本語と英語に対応。端末の言語が日本語なら日本語、それ以外は英語で表示する。Android 13以降は「設定 > アプリ > ひとセット > 言語」でアプリだけ切り替えられる。
-UI文言は `app/src/main/res/values/strings.xml`（英語・既定）と `values-ja/strings.xml`（日本語）。キーは両方にそろえる（lintのMissingTranslationで検出）。内蔵の種目名は `Exercises.kt` に両言語で持つ。検索はどちらの言語でもできる。
-自分で追加した種目は名前を1つだけ持ち、どの言語でも同じ名前で表示する。
-JSONバックアップの形式は言語に依存しない。
+## アーキテクチャ概要
 
-## ビルド
+小規模アプリとして見通しの良さと保守性を優先し、過度なマルチモジュール化や抽象化を避けた単一モジュール・単一パッケージ構成を採用しています。責務は UI・状態管理・ドメイン計算・永続化で明確に分離しています。
 
-JDK 17以上、Android SDK platform 37.2 / build-tools 37.0.0を用意する。
-`local.properties` に `sdk.dir=/path/to/android-sdk` を書くか、`ANDROID_HOME` を設定する。
+```mermaid
+flowchart LR
+    UI["UI (Jetpack Compose)<br/>Record / History / Progress / Settings"] --> VM["State<br/>WorkoutViewModel"]
+    VM --> Domain["Domain & Rules<br/>Model / Rules / SetQueries / Progress"]
+    VM --> Data["Persistence & IO<br/>Records / WorkoutDb (Room) / Backup (JSON)"]
+    Data --> Domain
+```
+
+ファイル単位の構成やデータ仕様・操作仕様の詳細は [docs/SPEC.md](docs/SPEC.md) にまとめています。
+
+## 技術スタック
+
+| カテゴリ | 採用技術 |
+| --- | --- |
+| 言語・UI | Kotlin 2.4.21 / Jetpack Compose (BOM 2026.11.01) / Material 3 |
+| 永続化・シリアライズ | Room 2.8.5 (KSP 2.3.14, Schema export) / kotlinx.serialization 1.13.0 |
+| 非同期処理 | kotlinx.coroutines 1.11.0 / Lifecycle ViewModel 2.11.1 |
+| テスト・品質 | JUnit 4 / Robolectric 4.18.1 / Compose UI Test / Android Lint / ktlint 1.8.0 |
+| ビルド・CI | AGP 9.5.1 / Gradle 9.9.2 / GitHub Actions (CI & Signed AAB Release) |
+| 対象環境 | minSdk 26 (Android 8.0) / targetSdk 37 / compileSdk 37.2 |
+
+## ビルド・テスト
+
+JDK 17 以上、Android SDK platform 37.2 / build-tools 37.0.0 を用意し、`ANDROID_HOME` または `local.properties`（`sdk.dir=...`）を設定したうえで実行します。
 
 ```sh
 ./gradlew assembleDebug testDebugUnitTest lintDebug assembleUiTestAndroidTest ktlintCheck
 ```
 
-CIはないので、mainに入れる前に手元でこのコマンドを通す。`assembleUiTestAndroidTest` は、端末で動かすUIテストがコンパイルできるかを確かめる。`ktlintCheck` はコードの書式を [Android Kotlin style guide](https://developer.android.com/kotlin/style-guide) に沿って確かめる（ktlint の `android_studio` スタイル、1行100文字まで）。違反は `./gradlew ktlintFormat` で直せる。自動で直せないものは手で直す。
+- フォーマット修正: `./gradlew ktlintFormat`
+- 実機・エミュレーターでの UI テスト（専用アプリID `jp.co.deltana.hitoset.uitest`＋インメモリ DB を使用）:
+  ```sh
+  ./gradlew connectedUiTestAndroidTest
+  ```
+- リリースビルド・Google Play 向け署名手順: [docs/RELEASE.md](docs/RELEASE.md)
 
-一括整形のコミットは `.git-blame-ignore-revs` に並べてある。クローンごとに一度次を実行すると、`git blame` やAndroid StudioのAnnotateがそれらを飛ばす。Git 2.23以上が要る。
+> [!NOTE]
+> debug ビルドには公開前提の開発用キーストア（`signing/debug.keystore`）を使用しています。release 用のアップロード鍵はリポジトリに含めず、CI の Environment Secrets またはローカル環境変数からのみ注入する設計です。
 
-```sh
-git config blame.ignoreRevsFile .git-blame-ignore-revs
-```
+## ドキュメント
 
-- AGP 9.5.1 / Gradle 9.9.2 / Kotlin・Compose compiler plugin 2.4.21 / KSP 2.3.14 / ktlint 1.8.0
-- Compose BOM 2026.11.01 / Activity 1.13.0 / Lifecycle 2.11.1 / Room 2.8.5 / kotlinx.serialization 1.13.0 / kotlinx.coroutines 1.11.0
-- compile SDK 37.2、target SDK 37、min SDK 26
-- Room schema v1を `app/schemas` に出力。DBはセットと種目の2テーブル。
-- 初回ビルドとRobolectricテストはGoogle Maven/Maven Central等から依存ライブラリを取得する。
+- [docs/SPEC.md](docs/SPEC.md) — 画面仕様・データ仕様・バックアップ形式・ファイル構成一覧
+- [docs/RELEASE.md](docs/RELEASE.md) — リリースビルド・署名・Play 配布手順
+- [docs/privacy-policy.md](docs/privacy-policy.md) — プライバシーポリシー（日英）
 
-debugビルドは、Gitで管理しているこのアプリ専用の `signing/debug.keystore` で署名する。Android StudioでもローカルのCLIでも同じapplicationId `jp.co.deltana.hitoset` と鍵を使うため、別のPCでビルドしたAPKでも上書きインストールできる。鍵を個別に置く作業は要らない。
+## ライセンス・開発体制
 
-この鍵とパスワードは公開前提の開発用で、誰でも同じ署名のAPKを作れる。自分でビルドしたAPKか、信頼できるソースから取得したAPKだけをインストールする。本番署名や他のアプリには絶対に流用せず、release用の秘密鍵はGitの管理外に別に保管する。releaseビルドにはこの鍵を設定していない。リリースの手順は [docs/RELEASE.md](docs/RELEASE.md)、プライバシーポリシーの原稿は [docs/privacy-policy.md](docs/privacy-policy.md) にある。
-
-実機をUSBで接続し、ローカルでビルドしたAPKをインストールする場合は `./gradlew installDebug`（Windowsは `.\gradlew.bat installDebug`）を実行する。`versionCode` はv1リリースまで1に固定する。端末に入っているアプリより `versionCode` が低いAPKは通常インストールできないため、それ以前の版が入っている端末ではアンインストールしてから入れる。debugビルドは普段使うアプリと同じなので、上書きすると同じ端末内DBを使う。作業中のブランチのAPKも普段の記録に影響するため、インストール前にJSONバックアップを取る。
-
-成果物: `app/build/outputs/apk/debug/app-debug.apk`
-テスト: `app/build/reports/tests/testDebugUnitTest/index.html`
-lint: `app/build/reports/lint-results-debug.html`
-
-エミュレーター／端末でのUIテストは `./gradlew connectedUiTestAndroidTest`。テスト専用のアプリID `jp.co.deltana.hitoset.uitest` とメモリー内DBを使う。テストAPKのインストール・削除は通常アプリの記録に影響しない。通知表示中の複製・セット追加・編集・削除、有酸素の分・秒入力、バックアップの書き出しを検証する。バックアップの保存先選択はテスト用の保存先で応答し、アプリによるファイル書き込みと復元可能な内容まで確認する。
-
-## 構成
-
-- `Model.kt`: 種目（日英名）とセットのエンティティ。種目はすべてRoomに保存し、追加した種目のIDは `custom-<UUID>`。
-- `SetText.kt`: 重さ・時間・セットの表示用の書式。
-- `Exercises.kt`: 内蔵種目の一覧。
-- `Rules.kt`: 入力とデータの検証。
-- `SetForm.kt`: セット編集の入力値と、セットへの読み取り。
-- `Draft.kt`: 記録ドックの入力中の値（`Draft`）。
-- `SetQueries.kt`: セットの並びから引く集計（前回のセット、最近の種目、その日の種目など）。
-- `Progress.kt`: 種目別の推移の集計と推定1RM。
-- `UiText.kt`: 表示時に解決する文字列（`UiText`）。
-- `Errors.kt`: 文字列リソースを持つ検証エラー（`need`、`fail`）。
-- `Lang.kt`: 表示言語と種目名の選択。
-- `Database.kt`: Room DAO/DBと内蔵種目の投入。
-- `Records.kt`: 保存・削除・復元のトランザクション。
-- `Backup.kt`: kotlinx.serializationによるJSONの読み書き、ファイル入出力、サイズ上限、ファイル全体の検証。
-- `WorkoutViewModel.kt`: 記録と種目の状態、通知とエラー、バックアップ処理。
-- `WorkoutApp.kt`: タブと画面遷移（`Screen`）、各ダイアログの組み立て。
-- `AppDialogs.kt`: 復元の確認とエラーのダイアログ。
-- `RecordScreen.kt`: 記録画面（種目の選択、その日のセット）。
-- `RecordDock.kt`: 記録ドックと値のシート。
-- `HistoryScreen.kt` / `DayScreen.kt`: 履歴タブ（日付一覧・種目一覧）と1日分の記録。
-- `ProgressScreen.kt`: 推移画面とグラフ。
-- `SetEditor.kt`: 記録済みセットの編集ダイアログ。
-- `SetFields.kt`: セットの値の入力欄と左右の選択。
-- `Components.kt`: 画面をまたいで使う部品（セットの行、推移ボタンなど）。
-- `ExercisePicker.kt` / `SettingsScreen.kt` / `DatePicker.kt`: 種目の選択と作成、設定、日付の選択。
-- `app/src/test`: JVM/Robolectric・Composeテスト。
-
-## テストの範囲
-
-テストはJVM/Robolectric・Compose UI test。OSのファイル選択・戻るジェスチャー・プロセス終了からの復帰は別途実機で確認する。
+- **開発・運営**: デルタナ合同会社（DELTANA LLC）
+- **ライセンス**: **All Rights Reserved**（詳細は [LICENSE](LICENSE) を参照）
+  - 本リポジトリは開発実績の閲覧・参照目的で公開しています。事前の書面による許可なく複製・改変・再配布・商用利用（ビルドや公開を含む）はできません。
+  - 外部からの Issue・Pull Request の受付は行っていません。
+  - 利用している第三者オープンソースライブラリのライセンスは [`app/src/main/res/raw/licenses.txt`](app/src/main/res/raw/licenses.txt) に記載しています。

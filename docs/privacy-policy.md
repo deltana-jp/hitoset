@@ -1,12 +1,10 @@
 # プライバシーポリシー / Privacy Policy
 
-<!-- 公開前に【運営者名】【連絡先】【制定日】を埋め、公開URLをPlay Consoleに登録する。 -->
-
-【制定日】 / Effective date: 【制定日】
+制定日: 2026年11月25日 / Effective date: November 25, 2026
 
 ## 日本語
 
-【運営者名】（以下「当社」）は、Androidアプリ「ひとセット」（以下「本アプリ」）における利用者情報の取り扱いを次のとおり定めます。
+デルタナ合同会社（以下「当社」）は、Androidアプリ「ひとセット」（以下「本アプリ」）における利用者情報の取り扱いを次のとおり定めます。
 
 1. 収集する情報：本アプリは利用者の個人情報、端末の識別子、位置情報、利用状況を収集しません。
 2. 記録の保存先：利用者が入力したトレーニングの記録は、利用者の端末内に保存します。
@@ -14,11 +12,11 @@
 4. 第三者への提供：本アプリは広告・解析・クラッシュ報告のSDKを含まず、情報を第三者へ提供しません。
 5. 削除：本アプリをアンインストールすると、端末内の記録はすべて削除されます。
 6. 改定：本ポリシーを改定する場合は、このページで告知します。
-7. お問い合わせ：【連絡先】
+7. お問い合わせ：info@deltana.co.jp
 
 ## English
 
-【Operator name】 ("we") describes below how the Android app "HitoSet" (the "App") handles user information.
+DELTANA LLC ("we") describes below how the Android app "HitoSet" (the "App") handles user information.
 
 1. Information collected: The App does not collect personal information, device identifiers, location, or usage data.
 2. Where records are kept: The workout records you enter are stored on your device.
@@ -26,4 +24,4 @@
 4. Third parties: The App contains no advertising, analytics, or crash-reporting SDKs and shares no information with third parties.
 5. Deletion: Uninstalling the App deletes all records on the device.
 6. Changes: Any changes to this policy will be announced on this page.
-7. Contact: 【Contact】
+7. Contact: info@deltana.co.jp

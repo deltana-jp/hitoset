@@ -1,0 +1,22 @@
+Copyright (c) 2026 DELTANA LLC. All rights reserved.
+
+This repository is made public for portfolio and reference purposes only.
+Without prior written permission from DELTANA LLC, no permission is granted to
+copy, modify, merge, publish, distribute, sublicense, sell, or otherwise use
+any part of this source code or its assets, including building or publishing
+the application or derivative works.
+
+Third-party open source libraries used by this application are subject to their
+respective licenses; see app/src/main/res/raw/licenses.txt.
+
+---
+
+Copyright (c) 2026 デルタナ合同会社. All rights reserved.
+
+本リポジトリは開発実績の公開および閲覧を目的としています。
+デルタナ合同会社の事前の書面による許可なく、本ソースコードおよびアセットの
+複製、改変、公開、再配布、商用利用（本アプリまたは派生アプリのビルド・公開を含む）
+を行うことはできません。
+
+本アプリが利用する第三者のオープンソースライブラリのライセンスについては、
+app/src/main/res/raw/licenses.txt を参照してください。
