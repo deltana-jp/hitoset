@@ -4,6 +4,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -97,7 +98,7 @@ fun RecordDock(
         Draft.start(rows, ex, side, date, defaultUnit)
     }
     val draft = saved ?: initial
-    var editing by rememberSaveable(date, ex.id, side) { mutableStateOf(false) }
+    var editing by rememberSaveable(ex.id, side) { mutableStateOf(false) }
 
     Surface(
         Modifier.fillMaxWidth(),
@@ -105,12 +106,17 @@ fun RecordDock(
         shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp)
     ) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            FlowRow(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                itemVerticalAlignment = Alignment.CenterVertically
+            ) {
                 DraftValueButton(
                     text = valueText(ex.kind, draft) ?: "—",
-                    onClick = { editing = true }
+                    onClick = { editing = true },
+                    modifier = if (ex.kind.timed) Modifier else Modifier.padding(end = 8.dp)
                 )
-                Spacer(Modifier.weight(1f))
                 if (!ex.kind.timed) RepsStepper(draft, onDraftChange)
             }
             Row(
@@ -152,14 +158,14 @@ fun RecordDock(
 }
 
 @Composable
-private fun DraftValueButton(text: String, onClick: () -> Unit) {
+private fun DraftValueButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val changeLabel = stringResource(R.string.change_values)
     val shape = RoundedCornerShape(8.dp)
     Surface(
         shape = shape,
         color = MaterialTheme.colorScheme.surfaceContainer,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-        modifier = Modifier.heightIn(min = 48.dp)
+        modifier = modifier.heightIn(min = 48.dp)
             .clip(shape)
             .clickable(onClickLabel = changeLabel, role = Role.Button, onClick = onClick)
     ) {
@@ -167,7 +173,11 @@ private fun DraftValueButton(text: String, onClick: () -> Unit) {
             Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(text, style = MaterialTheme.typography.titleLarge)
+            Text(
+                text,
+                style = MaterialTheme.typography.titleLarge,
+                modifier = Modifier.weight(1f, fill = false)
+            )
             Spacer(Modifier.width(8.dp))
             Icon(
                 painterResource(R.drawable.ic_edit),

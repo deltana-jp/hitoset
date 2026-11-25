@@ -2,11 +2,13 @@ package jp.co.deltana.hitoset
 
 import android.content.Intent
 import androidx.activity.compose.setContent
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextReplacement
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModelProvider
 import java.time.Instant
@@ -77,6 +79,22 @@ class DateBoundaryTest {
         compose.onNodeWithText(ja("2026-10-07", "2026-10-07")).assertExists()
         compose.awaitSetLines(0)
         add("30")
+        save(2)
+        assertEquals(listOf(ymd("2026-10-07"), ymd("2026-10-06")), vm.rows.map { it.date })
+        assertEquals(listOf(30000L, 22500L), vm.rows.map { it.weightMilli })
+    }
+
+    @Test fun openValuesSheetKeepsPendingInputAcrossMidnightAndAppliesToNewDay() {
+        add()
+        save(1)
+        compose.onNode(hasClickLabel("値を変える")).performClick()
+        compose.onNodeWithText("重量（kg）").performTextReplacement("30")
+        compose.runOnIdle { instant = Instant.parse("2026-10-07T00:00:01Z") }
+        advanceToMidnight()
+        compose.onNodeWithText("決定").assertExists()
+        compose.onNodeWithText("重量（kg）").assertTextContains("30")
+        compose.onNodeWithText("決定").performClick()
+        compose.onNodeWithText("30 kg").assertExists()
         save(2)
         assertEquals(listOf(ymd("2026-10-07"), ymd("2026-10-06")), vm.rows.map { it.date })
         assertEquals(listOf(30000L, 22500L), vm.rows.map { it.weightMilli })
