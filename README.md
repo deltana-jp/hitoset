@@ -32,11 +32,11 @@ Kotlin / Jetpack Compose / Room を用い、外部の広告・解析・DI フレ
 1. **浮動小数点誤差を排した厳密な重量管理（[`Model.kt`](app/src/main/java/jp/co/deltana/hitoset/Model.kt)）**  
    重量を選択単位の 1,000 倍整数（`weightMilli`）と単位（`weightUnit`）のペアで保存し、`kg` / `lb` が混在しても `1 lb = 453.59237 g` の厳密整数スケールで比較・推定 1RM 算出を行います。
 2. **全件検証＋単一トランザクションの安全なバックアップ復元（[`Backup.kt`](app/src/main/java/jp/co/deltana/hitoset/Backup.kt), [`Records.kt`](app/src/main/java/jp/co/deltana/hitoset/Records.kt)）**  
-   読み込み時に 50 MiB サイズ制限、未知キー・未知種目・重複 ID・不正値を全件検証したうえで、単一トランザクションで全置換します。途中で失敗しても既存データは一切壊れません。
-3. **障害・プロセス終了に強い状態管理とテスト（[`WorkoutViewModel.kt`](app/src/main/java/jp/co/deltana/hitoset/WorkoutViewModel.kt), [`UiRecoveryTest.kt`](app/src/test/java/jp/co/deltana/hitoset/UiRecoveryTest.kt)）**  
-   `SavedStateHandle` で選択中の種目・左右をプロセス終了後も復元します。DB 書込み失敗時の入力保持と再試行、二重タップ抑止、削除の「元に戻す」、日付境界などを自動テストで検証しています。
-4. **最小依存・自動検証による品質担保**  
-   依存ライブラリを AndroidX / Compose / Room / `kotlinx.*` のみに抑え、JVM / Robolectric / Compose UI テスト（108件）＋ 実機向け Instrumented テスト（3件）、Android Lint、`ktlint` を GitHub Actions（[`.github/workflows/ci.yml`](.github/workflows/ci.yml)）で継続検証しています。
+   読み込み時に 50 MiB サイズ制限、未知キー・未知種目・重複 ID・不正値を全件検証したうえで、単一トランザクションで全置換します。失敗時は既存データを変更しません。
+3. **障害・状態復帰に配慮した状態管理と自動テスト（[`WorkoutViewModel.kt`](app/src/main/java/jp/co/deltana/hitoset/WorkoutViewModel.kt), [`UiRecoveryTest.kt`](app/src/test/java/jp/co/deltana/hitoset/UiRecoveryTest.kt)）**  
+   `SavedStateHandle` で選択中の種目・左右を保持するほか、DB 書込み失敗時の入力保持と再試行、二重タップ抑止、削除の「元に戻す」、日付境界、Activity 再生成を自動テストで検証しています（OS のファイル選択・戻るジェスチャー・プロセス終了からの復帰は実機確認）。
+4. **最小限の直接依存と CI による継続検証**  
+   直接依存を AndroidX / Compose / Room / `kotlinx.*` のみに抑え、JVM / Robolectric / Compose UI テスト、Android Lint、`ktlint`、および実機向け Instrumented テストのビルドを GitHub Actions（[`.github/workflows/ci.yml`](.github/workflows/ci.yml)）で継続検証しています（実機 UI テストの実行はエミュレーター／実機で実施）。
 5. **セキュアなリリースビルド自動化（[`.github/workflows/android-release.yml`](.github/workflows/android-release.yml)）**  
    全 GitHub Actions のコミット SHA ピン留め、Environment Secrets、R8 縮小・難読化、`jarsigner` による署名検証、SHA-256 チェックサム出力、一時鍵ファイルの確実な削除までを自動化しています。
 
@@ -92,7 +92,8 @@ JDK 17 以上、Android SDK platform 37.2 / build-tools 37.0.0 を用意し、`A
 ## ライセンス・開発体制
 
 - **開発・運営**: デルタナ合同会社（DELTANA LLC）
+- **お問い合わせ**: `info@deltana.co.jp`
 - **ライセンス**: **All Rights Reserved**（詳細は [LICENSE](LICENSE) を参照）
-  - 本リポジトリは開発実績の閲覧・参照目的で公開しています。事前の書面による許可なく複製・改変・再配布・商用利用（ビルドや公開を含む）はできません。
+  - 本リポジトリは開発実績の閲覧・参照目的で公開しています。GitHub 利用規約上の閲覧・fork および評価目的のローカルビルド・テスト実行を除き、事前の書面による許可なく複製・改変・再配布・商用利用（ビルド済み成果物や派生アプリの公開・配布を含む）はできません。
   - 外部からの Issue・Pull Request の受付は行っていません。
   - 利用している第三者オープンソースライブラリのライセンスは [`app/src/main/res/raw/licenses.txt`](app/src/main/res/raw/licenses.txt) に記載しています。

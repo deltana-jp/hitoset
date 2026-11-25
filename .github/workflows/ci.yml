@@ -1,5 +1,5 @@
 name: CI
-# Runs build, unit tests, Android lint, UI test compilation, and ktlint on every push and PR.
+# Runs build, unit tests, Android lint, UI test compilation, and ktlint on pushes to main and PRs.
 on:
   push:
     branches: [main]
