@@ -10,8 +10,8 @@ Kotlin / Jetpack Compose / Room を用い、外部の広告・解析・DI フレ
 
 > **HitoSet** is a calm, offline-first workout log app for Android built with Kotlin, Jetpack Compose, and Room. It focuses on fast one-tap set logging from previous values, exact unit-safe weight tracking, transactional JSON backup/restore, and full Japanese/English localization. *(Published by DELTANA LLC for portfolio and reference purposes; All rights reserved.)*
 
-- **開発・著作権**: デルタナ合同会社（DELTANA LLC）
-- **公開状況**: Google Play 公開準備中（ソースコードは開発実績の閲覧目的で公開）
+- 開発・著作権: デルタナ合同会社（DELTANA LLC）
+- 公開状況: Google Play 公開準備中（ソースコードは開発実績の閲覧目的で公開）
 
 ## スクリーンショット
 
@@ -21,24 +21,19 @@ Kotlin / Jetpack Compose / Room を用い、外部の広告・解析・DI フレ
 
 ## 主な特徴
 
-- **前回値から 1 タップ記録**: 種目を選ぶと前回のセット内容を自動で引き継ぎ、インターバル中に手早く記録できます。
-- **4 種類の記録形式＋左右別対応**: 重量×回数、自重×回数（加重対応）、キープ時間、有酸素（分・秒）に対応。ワンハンド／片脚種目の左右別カウントも可能です。
-- **履歴と推移の振り返り**: 日付別・種目別の一覧に加え、自己ベスト・推移グラフ・推定 1RM（Epley 式）を表示します。過去日の追記やウォームアップ区分にも対応しています。
-- **完全オフライン・ゼロトラッキング**: 広告・アカウント登録・解析 SDK は一切含まず、全データを端末内（Room / SQLite）で管理します。JSON ファイルによるバックアップと復元を備えています。
-- **日英 2 言語・アクセシビリティ対応**: Android 13 以降のアプリ別言語設定、ライト／ダークテーマ、テーマ付きアイコン、TalkBack 向けの読み上げ案内に対応しています。
+- 種目を選ぶと前回のセット内容を自動で引き継ぎ、インターバル中に前回値から 1 タップで手早く記録できます。
+- 重量×回数、自重×回数（加重対応）、キープ時間、有酸素（分・秒）の 4 種類の記録形式に対応し、ワンハンド／片脚種目の左右別カウントも可能です。
+- 履歴と推移を振り返る画面として、日付別・種目別の一覧に加え、自己ベスト・推移グラフ・推定 1RM（Epley 式）を表示します。過去日の追記やウォームアップ区分にも対応しています。
+- 広告・アカウント登録・解析 SDK を一切含まない完全オフライン・ゼロトラッキング設計で、全データを端末内（Room / SQLite）で管理します。JSON ファイルによるバックアップと復元を備えています。
+- 日英 2 言語と Android 13 以降のアプリ別言語設定、ライト／ダークテーマ、テーマ付きアイコン、アクセシビリティ（TalkBack 向けの読み上げ案内）に対応しています。
 
 ## 設計・品質上の見どころ
 
-1. **浮動小数点誤差を排した厳密な重量管理（[`Model.kt`](app/src/main/java/jp/co/deltana/hitoset/Model.kt)）**  
-   重量を選択単位の 1,000 倍整数（`weightMilli`）と単位（`weightUnit`）のペアで保存し、`kg` / `lb` が混在しても `1 lb = 453.59237 g` の厳密整数スケールで比較・推定 1RM 算出を行います。
-2. **全件検証＋単一トランザクションの安全なバックアップ復元（[`Backup.kt`](app/src/main/java/jp/co/deltana/hitoset/Backup.kt), [`Records.kt`](app/src/main/java/jp/co/deltana/hitoset/Records.kt)）**  
-   読み込み時に 50 MiB サイズ制限、未知キー・未知種目・重複 ID・不正値を全件検証したうえで、単一トランザクションで全置換します。失敗時は既存データを変更しません。
-3. **障害・状態復帰に配慮した状態管理と自動テスト（[`WorkoutViewModel.kt`](app/src/main/java/jp/co/deltana/hitoset/WorkoutViewModel.kt), [`UiRecoveryTest.kt`](app/src/test/java/jp/co/deltana/hitoset/UiRecoveryTest.kt)）**  
-   `SavedStateHandle` で選択中の種目・左右を保持するほか、DB 書込み失敗時の入力保持と再試行、二重タップ抑止、削除の「元に戻す」、日付境界、Activity 再生成を自動テストで検証しています（OS のファイル選択・戻るジェスチャー・プロセス終了からの復帰は実機確認）。
-4. **最小限の直接依存と CI による継続検証**  
-   直接依存を AndroidX / Compose / Room / `kotlinx.*` のみに抑え、JVM / Robolectric / Compose UI テスト、Android Lint、`ktlint`、および実機向け Instrumented テストのビルドを GitHub Actions（[`.github/workflows/ci.yml`](.github/workflows/ci.yml)）で継続検証しています（実機 UI テストの実行はエミュレーター／実機で実施）。
-5. **セキュアなリリースビルド自動化（[`.github/workflows/android-release.yml`](.github/workflows/android-release.yml)）**  
-   全 GitHub Actions のコミット SHA ピン留め、Environment Secrets、R8 縮小・難読化、`jarsigner` による署名検証、SHA-256 チェックサム出力、一時鍵ファイルの確実な削除までを自動化しています。
+1. 浮動小数点誤差を排した厳密な重量管理として、重量を選択単位の 1,000 倍整数（`weightMilli`）と単位（`weightUnit`）のペアで保存しています（[`Model.kt`](app/src/main/java/jp/co/deltana/hitoset/Model.kt)）。`kg` / `lb` が混在しても `1 lb = 453.59237 g` の厳密整数スケールで比較し、推定 1RM を算出します。
+2. バックアップ復元では、読み込み時に 50 MiB サイズ制限を確認し、未知キー・未知種目・重複 ID・不正値を全件検証したうえで、単一トランザクションで安全に全置換します（[`Backup.kt`](app/src/main/java/jp/co/deltana/hitoset/Backup.kt), [`Records.kt`](app/src/main/java/jp/co/deltana/hitoset/Records.kt)）。失敗時は既存データを変更しません。
+3. 障害や状態復帰に配慮した状態管理として、[`WorkoutViewModel.kt`](app/src/main/java/jp/co/deltana/hitoset/WorkoutViewModel.kt) の `SavedStateHandle` で選択中の種目・左右を保持するほか、DB 書込み失敗時の入力保持と再試行、二重タップ抑止、削除の「元に戻す」、日付境界、Activity 再生成を [`UiRecoveryTest.kt`](app/src/test/java/jp/co/deltana/hitoset/UiRecoveryTest.kt) などの自動テストで検証しています（OS のファイル選択・戻るジェスチャー・プロセス終了からの復帰は実機確認）。
+4. 最小限の直接依存として、依存ライブラリを AndroidX / Compose / Room / `kotlinx.*` のみに抑え、JVM / Robolectric / Compose UI テスト、Android Lint、`ktlint`、および実機向け Instrumented テストのビルドを GitHub Actions（[`.github/workflows/ci.yml`](.github/workflows/ci.yml)）で継続検証しています（実機 UI テストの実行はエミュレーター／実機で実施）。
+5. セキュアなリリースビルド自動化として、[`.github/workflows/android-release.yml`](.github/workflows/android-release.yml) で全 GitHub Actions のコミット SHA ピン留め、Environment Secrets、R8 縮小・難読化、`jarsigner` による署名検証、SHA-256 チェックサム出力、一時鍵ファイルの確実な削除までを自動化しています。
 
 ## アーキテクチャ概要
 
@@ -74,10 +69,7 @@ JDK 17 以上、Android SDK platform 37.2 / build-tools 37.0.0 を用意し、`A
 ```
 
 - フォーマット修正: `./gradlew ktlintFormat`
-- 実機・エミュレーターでの UI テスト（専用アプリID `jp.co.deltana.hitoset.uitest`＋インメモリ DB を使用）:
-  ```sh
-  ./gradlew connectedUiTestAndroidTest
-  ```
+- 実機・エミュレーターでの UI テスト（専用アプリID `jp.co.deltana.hitoset.uitest` とインメモリ DB を使用）: `./gradlew connectedUiTestAndroidTest`
 - リリースビルド・Google Play 向け署名手順: [docs/RELEASE.md](docs/RELEASE.md)
 
 > [!NOTE]
@@ -85,15 +77,15 @@ JDK 17 以上、Android SDK platform 37.2 / build-tools 37.0.0 を用意し、`A
 
 ## ドキュメント
 
-- [docs/SPEC.md](docs/SPEC.md) — 画面仕様・データ仕様・バックアップ形式・ファイル構成一覧
-- [docs/RELEASE.md](docs/RELEASE.md) — リリースビルド・署名・Play 配布手順
-- [docs/privacy-policy.md](docs/privacy-policy.md) — プライバシーポリシー（日英）
+- [docs/SPEC.md](docs/SPEC.md): 画面仕様・データ仕様・バックアップ形式・ファイル構成一覧
+- [docs/RELEASE.md](docs/RELEASE.md): リリースビルド・署名・Play 配布手順
+- [docs/privacy-policy.md](docs/privacy-policy.md): プライバシーポリシー（日英）
 
 ## ライセンス・開発体制
 
-- **開発・運営**: デルタナ合同会社（DELTANA LLC）
-- **お問い合わせ**: `info@deltana.co.jp`
-- **ライセンス**: **All Rights Reserved**（詳細は [LICENSE](LICENSE) を参照）
+- 開発・運営: デルタナ合同会社（DELTANA LLC）
+- お問い合わせ: `info@deltana.co.jp`
+- ライセンス: **All Rights Reserved**（詳細は [LICENSE](LICENSE) を参照）
   - 本リポジトリは開発実績の閲覧・参照目的で公開しています。GitHub 利用規約上の閲覧・fork および評価目的のローカルビルド・テスト実行を除き、事前の書面による許可なく複製・改変・再配布・商用利用（ビルド済み成果物や派生アプリの公開・配布を含む）はできません。
   - 外部からの Issue・Pull Request の受付は行っていません。
   - 利用している第三者オープンソースライブラリのライセンスは [`app/src/main/res/raw/licenses.txt`](app/src/main/res/raw/licenses.txt) に記載しています。
