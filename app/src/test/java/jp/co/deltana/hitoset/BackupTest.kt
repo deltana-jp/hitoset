@@ -1,9 +1,12 @@
 package jp.co.deltana.hitoset
 
+import java.io.InputStream
+import java.io.SequenceInputStream
 import jp.co.deltana.hitoset.data.Backup
 import jp.co.deltana.hitoset.data.BackupData
 import jp.co.deltana.hitoset.model.CUSTOM_ID_PREFIX
 import jp.co.deltana.hitoset.model.Exercise
+import jp.co.deltana.hitoset.model.InvalidStateException
 import jp.co.deltana.hitoset.model.Kind
 import jp.co.deltana.hitoset.model.SetRecord
 import jp.co.deltana.hitoset.model.WeightUnit
@@ -12,7 +15,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
 import org.junit.Test
 
-/** The backup file and what it may hold. Expected values are written by hand, not produced by the encoder. */
+/** Backup fields and validation, with expected values independent of the encoder. */
 class BackupTest {
     private val day = ymd("2026-10-06")
     private fun id(n: Int) = "00000000-0000-0000-0000-${n.toString().padStart(12, '0')}"
@@ -25,11 +28,26 @@ class BackupTest {
 
     private val fixture = """
         {"format":"hitoset","version":1,"exercises":[],"sets":[
-          {"id":"00000000-0000-0000-0000-000000000001","date":"2026-10-06","exerciseId":"bench-press","weightMilli":22500,"weightUnit":"KG","reps":8,"seconds":null,"side":null,"warmup":true,"createdAt":1791244800000},
-          {"id":"00000000-0000-0000-0000-000000000002","date":"2026-10-06","exerciseId":"bodyweight-squat","weightMilli":null,"weightUnit":null,"reps":12,"seconds":null,"side":null,"warmup":false,"createdAt":1791244860000},
-          {"id":"00000000-0000-0000-0000-000000000003","date":"2026-10-06","exerciseId":"plank","weightMilli":null,"weightUnit":null,"reps":null,"seconds":45,"side":null,"warmup":true,"createdAt":1791244920000},
-          {"id":"00000000-0000-0000-0000-000000000004","date":"2026-10-06","exerciseId":"treadmill","weightMilli":null,"weightUnit":null,"reps":null,"seconds":600,"side":null,"warmup":false,"createdAt":1791244980000},
-          {"id":"00000000-0000-0000-0000-000000000005","date":"2026-10-06","exerciseId":"push-up","weightMilli":25000,"weightUnit":"LB","reps":10,"seconds":null,"side":null,"warmup":false,"createdAt":1791245040000}
+          {"id":"00000000-0000-0000-0000-000000000001",
+          "date":"2026-10-06",
+          "exerciseId":"bench-press","weightMilli":22500,"weightUnit":"KG",
+          "reps":8,"seconds":null,"side":null,"warmup":true,"createdAt":1791244800000},
+          {"id":"00000000-0000-0000-0000-000000000002",
+          "date":"2026-10-06",
+          "exerciseId":"bodyweight-squat","weightMilli":null,"weightUnit":null,
+          "reps":12,"seconds":null,"side":null,"warmup":false,"createdAt":1791244860000},
+          {"id":"00000000-0000-0000-0000-000000000003",
+          "date":"2026-10-06",
+          "exerciseId":"plank","weightMilli":null,"weightUnit":null,
+          "reps":null,"seconds":45,"side":null,"warmup":true,"createdAt":1791244920000},
+          {"id":"00000000-0000-0000-0000-000000000004",
+          "date":"2026-10-06",
+          "exerciseId":"treadmill","weightMilli":null,"weightUnit":null,
+          "reps":null,"seconds":600,"side":null,"warmup":false,"createdAt":1791244980000},
+          {"id":"00000000-0000-0000-0000-000000000005",
+          "date":"2026-10-06",
+          "exerciseId":"push-up","weightMilli":25000,"weightUnit":"LB",
+          "reps":10,"seconds":null,"side":null,"warmup":false,"createdAt":1791245040000}
         ]}
     """.trimIndent()
 
@@ -159,8 +177,7 @@ class BackupTest {
             fixture.replace("\"createdAt\":1791244800000", "\"createdAt\":-1"),
             fixture.replace("\"date\":\"2026-10-06\"", "\"date\":\"2026-02-29\""),
             fixture.replace("\"reps\":null,\"seconds\":45", "\"reps\":8,\"seconds\":45"),
-            // The kind decides what a weight means: a weight exercise needs one, time and cardio take none,
-            // and a cardio minute is never a warm-up.
+            // Time and cardio take no weight; cardio cannot be a warm-up.
             fixture.replace(
                 "\"weightMilli\":22500,\"weightUnit\":\"KG\"",
                 "\"weightMilli\":null,\"weightUnit\":null"
@@ -178,9 +195,13 @@ class BackupTest {
 
     @Test fun setsAndExercisesAreCheckedAgainstEachOther() {
         fun file(exercises: String, exerciseId: String) =
-            """{"format":"hitoset","version":1,"exercises":[$exercises],"sets":[{"id":"${id(
-                1
-            )}","date":"2026-11-01","exerciseId":"$exerciseId","weightMilli":null,"weightUnit":null,"reps":8,"seconds":null,"side":null,"warmup":false,"createdAt":1793491200000}]}"""
+            """
+            {"format":"hitoset","version":1,"exercises":[$exercises],"sets":[
+              {"id":"${id(1)}","date":"2026-11-01","exerciseId":"$exerciseId",
+              "weightMilli":null,"weightUnit":null,"reps":8,"seconds":null,
+              "side":null,"warmup":false,"createdAt":1793491200000}
+            ]}
+            """.trimIndent()
         assertEquals(
             customExercise.id,
             decodeSets(file(customExerciseJson, customExercise.id)).single().exerciseId
@@ -200,7 +221,7 @@ class BackupTest {
         rejects(fixture.replace(id(2), id(1)))
     }
 
-    // A backup made in code is checked as one read from a file is, so restore never needs to check again.
+    // Backups made in code undergo the same validation as decoded files.
     @Test fun backupDataIsCheckedWhereverItIsMade() {
         assertThrows(Exception::class.java) {
             BackupData(listOf(expected()[0].copy(reps = 0)), emptyList())
@@ -214,8 +235,54 @@ class BackupTest {
     }
 
     @Test fun oversizedFileIsRefusedBeforeItIsRead() {
-        assertThrows(Exception::class.java) {
-            Backup.read(ByteArray(Backup.MAX_BYTES + 1).inputStream())
+        val error = assertThrows(InvalidStateException::class.java) {
+            Backup.decode(spaces(Backup.MAX_BYTES + 1))
+        }
+        assertEquals(text(R.string.err_file_too_large), error.text)
+    }
+
+    @Test fun streamAtTheSizeLimitIsAccepted() {
+        val file = """{"format":"hitoset","version":1,"exercises":[],"sets":[]}"""
+        SequenceInputStream(
+            file.byteInputStream(),
+            spaces(Backup.MAX_BYTES - file.length)
+        ).use {
+            assertEquals(emptyList<SetRecord>(), Backup.decode(it).sets)
+        }
+    }
+
+    @Test fun streamRejectsTrailingContentAndUnknownKeys() {
+        listOf(
+            fixture + " garbage",
+            fixture + " {}",
+            fixture.replace("\"version\":1", "\"version\":1,\"unknown\":0"),
+            fixture.replace("\"reps\":8", "\"reps\":8,\"unknown\":0")
+        ).forEach { file ->
+            val error = assertThrows(InvalidStateException::class.java) {
+                Backup.decode(file.byteInputStream())
+            }
+            assertEquals(text(R.string.err_backup_format), error.text)
+        }
+        assertEquals(expected(), Backup.decode((fixture + " \n\t").byteInputStream()).sets)
+    }
+
+    private fun spaces(size: Int): InputStream = object : InputStream() {
+        private var remaining = size
+
+        override fun read(): Int = if (remaining == 0) {
+            -1
+        } else {
+            remaining--
+            ' '.code
+        }
+
+        override fun read(b: ByteArray, off: Int, len: Int): Int {
+            if (len == 0) return 0
+            if (remaining == 0) return -1
+            val count = minOf(len, remaining)
+            b.fill(' '.code.toByte(), off, off + count)
+            remaining -= count
+            return count
         }
     }
 }

@@ -10,6 +10,7 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
+import java.io.Serializable
 import java.time.LocalDate
 import jp.co.deltana.hitoset.R
 import jp.co.deltana.hitoset.data.Backup
@@ -31,7 +32,7 @@ import jp.co.deltana.hitoset.model.uiText
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
-data class DraftKey(val date: LocalDate, val exerciseId: String, val side: Side?)
+data class DraftKey(val date: LocalDate, val exerciseId: String, val side: Side?) : Serializable
 
 private data class PendingDraftClear(val setId: String, val draft: Draft)
 
@@ -40,6 +41,8 @@ private const val PREF_RECENT_COLLAPSED = "recentCollapsed"
 private const val PREF_DEFAULT_WEIGHT_UNIT = "defaultWeightUnit"
 private const val STATE_SELECTED = "selected"
 private const val STATE_SIDES = "sides"
+private const val STATE_DRAFTS = "drafts"
+private const val MAX_DRAFTS = 32
 
 class WorkoutViewModel(
     app: Application,
@@ -70,15 +73,25 @@ class WorkoutViewModel(
     var recording by mutableStateOf(false)
         private set
 
-    // Set while a backup file is read or written or a restore runs, which take one at a time. Record edits are quick
-    // and safe to repeat, so they run without it.
+    // Backup operations run one at a time; record edits can run independently.
     var isBackupRunning by mutableStateOf(false)
         private set
     var pendingImport by mutableStateOf<BackupData?>(null)
         private set
 
     private var pickerOffered = false
-    private val draftsState = mutableStateMapOf<DraftKey, Draft>()
+    private val draftsSaved = LinkedHashMap<DraftKey, Draft>().apply {
+        (saved.get<Any?>(STATE_DRAFTS) as? List<*>)?.forEach { entry ->
+            val pair = entry as? Pair<*, *>
+            val key = pair?.first as? DraftKey
+            val value = pair?.second as? Draft
+            if (key != null && value != null) put(key, value)
+        }
+        while (size > MAX_DRAFTS) remove(keys.first())
+    }
+    private val draftsState = mutableStateMapOf<DraftKey, Draft>().apply {
+        putAll(draftsSaved)
+    }
     private val pendingDraftClears = mutableMapOf<DraftKey, PendingDraftClear>()
     val drafts: Map<DraftKey, Draft> get() = draftsState
 
@@ -91,10 +104,27 @@ class WorkoutViewModel(
     )
         private set
 
-    // The chosen exercise of each day and side of each exercise outlive the process, as a values sheet restored with it
-    // must still belong to them.
-    private val selectedSaved: HashMap<String, String> = saved[STATE_SELECTED] ?: HashMap()
-    private val sidesSaved: HashMap<String, String> = saved[STATE_SIDES] ?: HashMap()
+    // A restored values sheet must still belong to the same exercise, date and side.
+    private val selectedSaved = HashMap<String, String>().apply {
+        (saved.get<Any?>(STATE_SELECTED) as? Map<*, *>)?.forEach { (date, id) ->
+            if (
+                date is String && id is String &&
+                runCatching { LocalDate.parse(date) }.isSuccess
+            ) {
+                put(date, id)
+            }
+        }
+    }
+    private val sidesSaved = HashMap<String, String>().apply {
+        (saved.get<Any?>(STATE_SIDES) as? Map<*, *>)?.forEach { (id, side) ->
+            if (
+                id is String && side is String &&
+                runCatching { Side.valueOf(side) }.isSuccess
+            ) {
+                put(id, side)
+            }
+        }
+    }
     private val selectedState = mutableStateMapOf<LocalDate, String>().apply {
         selectedSaved.forEach { (dateText, id) -> put(LocalDate.parse(dateText), id) }
     }
@@ -105,6 +135,7 @@ class WorkoutViewModel(
     val sides: Map<String, Side> get() = sidesState
 
     init {
+        persistDrafts()
         viewModelScope.launch {
             try {
                 records.snapshots.collect { (sets, ordered) ->
@@ -132,6 +163,8 @@ class WorkoutViewModel(
                 val latestSetId = lastSet(sets, key.exerciseId, key.side, key.date)?.id
                 if (latestSetId == expected.setId && draftsState[key] == expected.draft) {
                     draftsState.remove(key)
+                    draftsSaved.remove(key)
+                    persistDrafts()
                 }
             }
         }
@@ -150,7 +183,20 @@ class WorkoutViewModel(
     }
 
     fun updateDraft(date: LocalDate, exerciseId: String, side: Side?, draft: Draft) {
-        draftsState[DraftKey(date, exerciseId, side)] = draft
+        val key = DraftKey(date, exerciseId, side)
+        draftsSaved.remove(key)
+        draftsSaved[key] = draft
+        draftsState[key] = draft
+        while (draftsSaved.size > MAX_DRAFTS) {
+            val oldest = draftsSaved.keys.first()
+            draftsSaved.remove(oldest)
+            draftsState.remove(oldest)
+        }
+        persistDrafts()
+    }
+
+    private fun persistDrafts() {
+        saved[STATE_DRAFTS] = ArrayList(draftsSaved.entries.map { it.key to it.value })
     }
 
     fun offerPicker(): Boolean {
@@ -275,6 +321,8 @@ class WorkoutViewModel(
         launchBackupTask {
             val count = records.restore(incoming)
             draftsState.clear()
+            draftsSaved.clear()
+            persistDrafts()
             pendingDraftClears.clear()
             pendingImport = null
             announce(plural(R.plurals.notice_restored, count))

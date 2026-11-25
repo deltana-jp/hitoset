@@ -35,6 +35,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -170,7 +171,7 @@ fun WorkoutApp(
     }
 
     val screens = rememberSaveableStateHolder()
-    val topBarScroll = TopAppBarDefaults.pinnedScrollBehavior()
+    val topBarScroll = key(screen.key) { TopAppBarDefaults.pinnedScrollBehavior() }
     CompositionLocalProvider(LocalToday provides today) {
         Scaffold(
             modifier = Modifier.nestedScroll(topBarScroll.nestedScrollConnection),

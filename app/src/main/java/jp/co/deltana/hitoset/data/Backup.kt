@@ -2,7 +2,7 @@ package jp.co.deltana.hitoset.data
 
 import android.content.ContentResolver
 import android.net.Uri
-import java.io.ByteArrayOutputStream
+import java.io.BufferedOutputStream
 import java.io.InputStream
 import jp.co.deltana.hitoset.R
 import jp.co.deltana.hitoset.model.Exercise
@@ -11,25 +11,27 @@ import jp.co.deltana.hitoset.model.Rules
 import jp.co.deltana.hitoset.model.SetRecord
 import jp.co.deltana.hitoset.model.fail
 import jp.co.deltana.hitoset.model.need
-import jp.co.deltana.hitoset.model.text
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.decodeFromStream
+import kotlinx.serialization.json.encodeToStream
 
-// What a restore replaces everything with, so it is checked as a whole when made: against the built-in exercises and
-// its own added ones, which are all it carries since the built-in ones come with the app.
+// Validate the replacement records against both built-in and backed-up custom exercises.
 class BackupData(val sets: List<SetRecord>, val customExercises: List<Exercise>) {
     init {
         customExercises.forEach(Rules::customExercise)
-        need(
-            customExercises.map { it.id }.distinct().size == customExercises.size,
-            R.string.err_duplicate_exercise_id
-        )
+        val exerciseIds = HashSet<String>()
+        customExercises.forEach {
+            need(exerciseIds.add(it.id), R.string.err_duplicate_exercise_id)
+        }
         val catalog = (Exercises.builtIn + customExercises).associateBy { it.id }
         sets.forEach { Rules.validate(it, catalog::get) }
-        need(sets.map { it.id }.distinct().size == sets.size, R.string.err_duplicate_id)
+        val setIds = HashSet<String>()
+        sets.forEach { need(setIds.add(it.id), R.string.err_duplicate_id) }
     }
 }
 
@@ -40,19 +42,42 @@ class BackupData(val sets: List<SetRecord>, val customExercises: List<Exercise>)
     val sets: List<SetRecord>
 )
 
+private class LimitedInputStream(private val input: InputStream, private val limit: Int) :
+    InputStream() {
+    private var count = 0
+
+    override fun read(): Int {
+        val value = input.read()
+        if (value >= 0 && ++count > limit) fail(R.string.err_file_too_large)
+        return value
+    }
+
+    override fun read(b: ByteArray, off: Int, len: Int): Int {
+        if (off < 0 || len < 0 || off > b.size - len) throw IndexOutOfBoundsException()
+        if (len == 0) return 0
+        val read = input.read(b, off, minOf(len, limit - count + 1))
+        if (read > 0) {
+            count += read
+            if (count > limit) fail(R.string.err_file_too_large)
+        }
+        return read
+    }
+}
+
 object Backup {
-    // Only to refuse a wrong, huge file before reading it into memory; a backup is about 200 bytes a set.
     const val MAX_BYTES = 50 * 1024 * 1024
     const val VERSION = 1
     private const val FORMAT = "hitoset"
-    private const val READ_BUFFER_BYTES = 8192
 
+    @OptIn(ExperimentalSerializationApi::class)
     suspend fun save(resolver: ContentResolver, uri: Uri, data: BackupData) {
-        val text = withContext(Dispatchers.Default) { encode(data) }
         withContext(Dispatchers.IO) {
             val stream = resolver.openOutputStream(uri, "wt") ?: fail(R.string.err_open_file)
-            stream.use {
-                it.write(text.toByteArray(Charsets.UTF_8))
+            BufferedOutputStream(stream).use {
+                Json.encodeToStream(
+                    BackupFile(FORMAT, VERSION, data.customExercises, data.sets),
+                    it
+                )
                 it.flush()
             }
         }
@@ -61,28 +86,19 @@ object Backup {
     suspend fun load(resolver: ContentResolver, uri: Uri): BackupData =
         withContext(Dispatchers.IO) {
             val input = resolver.openInputStream(uri) ?: fail(R.string.err_open_file)
-            input.use { decode(read(it)) }
+            input.use { decode(it) }
         }
 
     fun encode(data: BackupData): String =
         Json.encodeToString(BackupFile(FORMAT, VERSION, data.customExercises, data.sets))
 
-    fun read(input: InputStream): String {
-        val out = ByteArrayOutputStream()
-        val buffer = ByteArray(READ_BUFFER_BYTES)
-        while (true) {
-            val count = input.read(buffer)
-            if (count < 0) break
-            need(out.size() + count <= MAX_BYTES, R.string.err_file_too_large)
-            out.write(buffer, 0, count)
-        }
-        return out.toByteArray().toString(Charsets.UTF_8)
-    }
+    fun decode(text: String): BackupData = decode(text.byteInputStream())
 
-    // Missing or unknown fields, wrong types and trailing content are refused; BackupData checks the rest.
-    fun decode(text: String): BackupData {
+    // The decoder checks the file structure; BackupData checks the records and their relationships.
+    @OptIn(ExperimentalSerializationApi::class)
+    fun decode(input: InputStream): BackupData {
         val file = try {
-            Json.decodeFromString<BackupFile>(text)
+            Json.decodeFromStream<BackupFile>(LimitedInputStream(input, MAX_BYTES))
         } catch (_: SerializationException) {
             fail(R.string.err_backup_format)
         }

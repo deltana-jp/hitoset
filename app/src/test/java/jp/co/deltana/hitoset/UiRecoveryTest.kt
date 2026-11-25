@@ -1,6 +1,8 @@
 package jp.co.deltana.hitoset
 
 import android.app.Application
+import android.net.Uri
+import android.os.Parcel
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.isRoot
@@ -9,11 +11,17 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
 import androidx.sqlite.db.SupportSQLiteDatabase
 import androidx.test.core.app.ApplicationProvider
+import jp.co.deltana.hitoset.data.Backup
+import jp.co.deltana.hitoset.data.BackupData
 import jp.co.deltana.hitoset.data.WorkoutDb
+import jp.co.deltana.hitoset.model.Draft
+import jp.co.deltana.hitoset.model.Side
 import jp.co.deltana.hitoset.model.WeightUnit
+import jp.co.deltana.hitoset.ui.DraftKey
 import jp.co.deltana.hitoset.ui.WorkoutApp
 import jp.co.deltana.hitoset.ui.WorkoutTheme
 import jp.co.deltana.hitoset.ui.WorkoutViewModel
@@ -29,6 +37,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 /** Exercises the real ViewModel and Room connection behind the app's screens. */
@@ -38,11 +47,13 @@ class UiRecoveryTest {
     @get:Rule val compose = createComposeRule()
     private lateinit var db: WorkoutDb
     private lateinit var vm: WorkoutViewModel
+    private lateinit var saved: SavedStateHandle
 
     @Before fun launch() {
         val app = ApplicationProvider.getApplicationContext<Application>()
         db = WorkoutDb.open(app, null)
-        vm = WorkoutViewModel(app, db)
+        saved = SavedStateHandle()
+        vm = WorkoutViewModel(app, db, saved)
         compose.setContent { WorkoutTheme { WorkoutApp(vm) } }
         // Reading the semantics lets Robolectric run the main looper, where the first load arrives.
         compose.waitUntil(15000) {
@@ -73,6 +84,141 @@ class UiRecoveryTest {
     private fun awaitSavedCount(count: Int) {
         compose.awaitSetLines(count)
         assertEquals(count, countRows())
+    }
+
+    private fun restoredHandle(handle: SavedStateHandle): SavedStateHandle {
+        val parcel = Parcel.obtain()
+        return try {
+            parcel.writeBundle(handle.savedStateProvider().saveState())
+            parcel.setDataPosition(0)
+            val state = parcel.readBundle(DraftKey::class.java.classLoader)
+            SavedStateHandle.createHandle(state, null)
+        } finally {
+            parcel.recycle()
+        }
+    }
+
+    @Test fun processRecreationRestoresSelectionSideAndDraftsAndRestoreClearsDrafts() {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        val day = ymd("2026-10-06")
+        val exerciseId = "one-arm-dumbbell-row"
+        val key = DraftKey(day, exerciseId, Side.LEFT)
+        val otherKey = DraftKey(day.plusDays(1), "custom|exercise", null)
+        val draft = Draft(weight = "22.5", weightUnit = WeightUnit.LB, reps = "8")
+        compose.runOnIdle {
+            vm.select(day, exerciseId)
+            vm.chooseSide(exerciseId, Side.LEFT)
+            vm.updateDraft(key.date, key.exerciseId, key.side, draft)
+            vm.updateDraft(otherKey.date, otherKey.exerciseId, otherKey.side, Draft(seconds = "45"))
+        }
+        val handle = compose.runOnIdle { restoredHandle(saved) }
+        val restored = compose.runOnIdle { WorkoutViewModel(app, db, handle) }
+        try {
+            compose.runOnIdle {
+                assertEquals(exerciseId, restored.selected[day])
+                assertEquals(Side.LEFT, restored.sides[exerciseId])
+                assertEquals(vm.drafts.toMap(), restored.drafts.toMap())
+                assertEquals(draft, restored.drafts[key])
+            }
+            val uri = Uri.parse("content://jp.co.deltana.hitoset.test/recovery-backup")
+            shadowOf(app.contentResolver).registerInputStream(
+                uri,
+                Backup.encode(BackupData(emptyList(), emptyList())).byteInputStream()
+            )
+            compose.runOnIdle { restored.previewImport(uri) }
+            compose.waitUntil(15000) {
+                compose.onAllNodes(isRoot()).fetchSemanticsNodes()
+                !restored.isBackupRunning
+            }
+            compose.runOnIdle {
+                assertNull(restored.error)
+                assertNotNull(restored.pendingImport)
+                restored.restore()
+            }
+            compose.waitUntil(15000) {
+                compose.onAllNodes(isRoot()).fetchSemanticsNodes()
+                !restored.isBackupRunning
+            }
+            compose.runOnIdle {
+                assertNull(restored.error)
+                assertTrue(restored.drafts.isEmpty())
+                val recreated = WorkoutViewModel(app, db, restoredHandle(handle))
+                try {
+                    assertTrue(recreated.drafts.isEmpty())
+                } finally {
+                    recreated.viewModelScope.cancel()
+                }
+            }
+        } finally {
+            compose.runOnIdle { restored.viewModelScope.cancel() }
+        }
+    }
+
+    @Test fun draftsKeepThe32MostRecentlyUpdatedKeysAcrossRecreation() {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        val day = ymd("2026-10-06")
+        compose.runOnIdle {
+            repeat(32) { offset ->
+                vm.updateDraft(
+                    day.plusDays(offset.toLong()),
+                    "bench-press",
+                    null,
+                    Draft(reps = "8")
+                )
+            }
+            vm.updateDraft(day, "bench-press", null, Draft(reps = "9"))
+            vm.updateDraft(day.plusDays(32), "bench-press", null, Draft(reps = "10"))
+            assertEquals(32, vm.drafts.size)
+            assertNull(vm.drafts[DraftKey(day.plusDays(1), "bench-press", null)])
+        }
+        val restored = compose.runOnIdle { WorkoutViewModel(app, db, restoredHandle(saved)) }
+        try {
+            compose.runOnIdle {
+                assertEquals(vm.drafts.toMap(), restored.drafts.toMap())
+                restored.updateDraft(day.plusDays(33), "bench-press", null, Draft(reps = "11"))
+                assertEquals(32, restored.drafts.size)
+                assertEquals("9", restored.drafts[DraftKey(day, "bench-press", null)]?.reps)
+                assertNull(restored.drafts[DraftKey(day.plusDays(2), "bench-press", null)])
+            }
+        } finally {
+            compose.runOnIdle { restored.viewModelScope.cancel() }
+        }
+    }
+
+    @Test fun malformedSavedStateIsIgnored() {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        val key = DraftKey(ymd("2026-10-06"), "custom|exercise", null)
+        val draft = Draft(reps = "8")
+        val handles = listOf(
+            SavedStateHandle(
+                mapOf("selected" to "wrong type", "sides" to 1, "drafts" to "wrong type")
+            ),
+            SavedStateHandle(
+                mapOf(
+                    "selected" to hashMapOf("invalid date" to "bench-press", 1 to "plank"),
+                    "sides" to hashMapOf("bench-press" to "INVALID", "plank" to 1),
+                    "drafts" to arrayListOf(
+                        key to draft,
+                        "invalid key" to draft,
+                        1 to "invalid draft",
+                        "not a pair"
+                    )
+                )
+            )
+        )
+        handles.forEachIndexed { index, handle ->
+            compose.runOnIdle {
+                val restored = WorkoutViewModel(app, db, handle)
+                try {
+                    assertTrue(restored.selected.isEmpty())
+                    assertTrue(restored.sides.isEmpty())
+                    val expected = if (index == 0) emptyMap() else mapOf(key to draft)
+                    assertEquals(expected, restored.drafts)
+                } finally {
+                    restored.viewModelScope.cancel()
+                }
+            }
+        }
     }
 
     @Test fun failedInsertKeepsDraftAndRetryPersistsExactlyOnce() {
@@ -116,6 +262,7 @@ class UiRecoveryTest {
             assertEquals(22500L, vm.rows.single().weightMilli)
             assertEquals(WeightUnit.KG, vm.rows.single().weightUnit)
             assertEquals(8, vm.rows.single().reps)
+            assertTrue(saved.get<List<*>>("drafts").orEmpty().isEmpty())
         }
         database().let { db ->
             db.query("SELECT weightMilli, weightUnit, reps FROM sets").use { cursor ->
