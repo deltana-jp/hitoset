@@ -8,10 +8,10 @@
 1セットずつ淡々と記録するための、オフライン完結型 Android 筋トレ記録アプリです。  
 Kotlin / Jetpack Compose / Room を用い、外部の広告・解析・DI フレームワークに依存せず軽量かつ堅牢に設計しました。
 
-> **HitoSet** is a calm, offline-first workout log app for Android built with Kotlin, Jetpack Compose, and Room. It focuses on fast one-tap set logging from previous values, exact unit-safe weight tracking, transactional JSON backup/restore, and full Japanese/English localization. *(Published by DELTANA LLC for portfolio and reference purposes; All rights reserved.)*
+> **HitoSet** is a calm, offline-first workout log app for Android built with Kotlin, Jetpack Compose, and Room. It focuses on fast one-tap set logging from previous values, exact unit-safe weight tracking, transactional JSON backup/restore, and full Japanese/English localization. *(Published by DELTANA LLC for reference purposes; All rights reserved.)*
 
 - 開発・著作権: デルタナ合同会社（DELTANA LLC）
-- 公開状況: Google Play 公開準備中（ソースコードは開発実績の閲覧目的で公開）
+- 公開状況: Google Play 公開準備中
 
 ## スクリーンショット
 
@@ -86,6 +86,6 @@ JDK 17 以上、Android SDK platform 37.2 / build-tools 37.0.0 を用意し、`A
 - 開発・運営: デルタナ合同会社（DELTANA LLC）
 - お問い合わせ: `info@deltana.co.jp`
 - ライセンス: **All Rights Reserved**（詳細は [LICENSE](LICENSE) を参照）
-  - 本リポジトリは開発実績の閲覧・参照目的で公開しています。GitHub 利用規約上の閲覧・fork および評価目的のローカルビルド・テスト実行を除き、事前の書面による許可なく複製・改変・再配布・商用利用（ビルド済み成果物や派生アプリの公開・配布を含む）はできません。
+  - 本リポジトリは閲覧・参照目的で公開しています。GitHub 利用規約上の閲覧・fork および評価目的のローカルビルド・テスト実行を除き、事前の書面による許可なく複製・改変・再配布・商用利用（ビルド済み成果物や派生アプリの公開・配布を含む）はできません。
   - 外部からの Issue・Pull Request の受付は行っていません。
   - 利用している第三者オープンソースライブラリのライセンスは [`app/src/main/res/raw/licenses.txt`](app/src/main/res/raw/licenses.txt) に記載しています。

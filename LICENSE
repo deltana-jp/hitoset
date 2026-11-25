@@ -1,6 +1,6 @@
 Copyright (c) 2026 DELTANA LLC. All rights reserved.
 
-This repository is made public for portfolio and reference purposes only.
+This repository is made public for viewing and reference purposes only.
 Except as permitted by the GitHub Terms of Service for viewing and forking a
 public repository, and for local building and running tests solely to evaluate
 this repository, no permission is granted without prior written permission from
@@ -17,7 +17,7 @@ respective licenses; see app/src/main/res/raw/licenses.txt.
 
 Copyright (c) 2026 デルタナ合同会社. All rights reserved.
 
-本リポジトリは開発実績の公開および閲覧を目的としています。
+本リポジトリは閲覧および参照を目的として公開しています。
 GitHub 利用規約により認められる公開リポジトリの閲覧・fork、および本リポジトリの評価を
 目的としたローカルでのビルド・テスト実行を除き、デルタナ合同会社の事前の書面による許可なく、
 本ソースコードおよびアセットの複製、改変、統合、公開、再配布、再許諾、販売、その他の利用
