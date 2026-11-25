@@ -73,7 +73,7 @@ JDK 17 以上、Android SDK platform 37.2 / build-tools 37.0.0 を用意し、`A
 - リリースビルド・Google Play 向け署名手順: [docs/RELEASE.md](docs/RELEASE.md)
 
 > [!NOTE]
-> debug ビルドには公開前提の開発用キーストア（`signing/debug.keystore`）を使用しています。release 用のアップロード鍵はリポジトリに含めず、CI の Environment Secrets またはローカル環境変数からのみ注入する設計です。
+> release 用のアップロード鍵はリポジトリに含めず、CI の Environment Secrets またはローカル環境変数からのみ注入する設計です。
 
 ## ドキュメント
 
