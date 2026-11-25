@@ -29,39 +29,55 @@ fun lastWeightedSet(
         (onOrBefore == null || it.date <= onOrBefore)
 }.latestInNewestDay()
 
+private const val DEFAULT_RECENT_LIMIT = 6
+
 // rows are ordered date DESC, createdAt ASC, rowid ASC, so scanning each date block backwards visits the most
-// recently recorded exercise first in a single O(N) pass, followed by unrecorded exercises.
-fun exercisesByLastRecorded(rows: List<SetRecord>, exercises: List<Exercise>): List<Exercise> {
-    val catalog = exercises.associateBy { it.id }
-    val seen = HashSet<String>(exercises.size)
-    val ordered = ArrayList<Exercise>(exercises.size)
+// recently recorded exercise id first in a single O(N) pass.
+private fun recentExerciseIds(
+    rows: List<SetRecord>,
+    limit: Int = Int.MAX_VALUE,
+    excludeDate: LocalDate? = null
+): List<String> {
+    if (limit <= 0) return emptyList()
+    val seen = HashSet<String>()
+    val ordered = ArrayList<String>()
     var blockStart = 0
-    while (blockStart < rows.size) {
+    while (blockStart < rows.size && ordered.size < limit) {
         val day = rows[blockStart].date
         var blockEnd = blockStart + 1
         while (blockEnd < rows.size && rows[blockEnd].date == day) blockEnd++
-        for (i in blockEnd - 1 downTo blockStart) {
-            val id = rows[i].exerciseId
-            if (seen.add(id)) ordered.add(catalog.getValue(id))
+        if (day != excludeDate) {
+            for (i in blockEnd - 1 downTo blockStart) {
+                val id = rows[i].exerciseId
+                if (seen.add(id)) {
+                    ordered.add(id)
+                    if (ordered.size == limit) break
+                }
+            }
         }
         blockStart = blockEnd
-    }
-    for (exercise in exercises) {
-        if (seen.add(exercise.id)) ordered.add(exercise)
     }
     return ordered
 }
 
-// Reversing before a stable sort by date DESC puts the latest-added set of each day first.
+// Most recently recorded exercises first, followed by unrecorded exercises in their given order.
+fun exercisesByLastRecorded(rows: List<SetRecord>, exercises: List<Exercise>): List<Exercise> {
+    val catalog = exercises.associateBy { it.id }
+    val recordedIds = recentExerciseIds(rows)
+    val recorded = recordedIds.toHashSet()
+    val ordered = ArrayList<Exercise>(exercises.size)
+    for (id in recordedIds) ordered.add(catalog.getValue(id))
+    for (exercise in exercises) {
+        if (exercise.id !in recorded) ordered.add(exercise)
+    }
+    return ordered
+}
+
 fun recentExercises(
     rows: List<SetRecord>,
     catalog: Map<String, Exercise>,
-    limit: Int = 6
-): List<Exercise> = rows.asReversed().sortedByDescending { it.date }
-    .map { it.exerciseId }
-    .distinct()
-    .map(catalog::getValue)
-    .take(limit)
+    limit: Int = DEFAULT_RECENT_LIMIT
+): List<Exercise> = recentExerciseIds(rows, limit).map(catalog::getValue)
 
 // The recent exercises leave out the day's own sets, so recording never reorders them; the day's other exercises follow.
 fun recordChoices(
@@ -69,7 +85,8 @@ fun recordChoices(
     catalog: Map<String, Exercise>,
     date: LocalDate
 ): List<Exercise> {
-    val recent = recentExercises(rows.filter { it.date != date }, catalog)
+    val recent = recentExerciseIds(rows, limit = DEFAULT_RECENT_LIMIT, excludeDate = date)
+        .map(catalog::getValue)
     val dayExercises = rows.filter { it.date == date }
         .map { it.exerciseId }
         .distinct()

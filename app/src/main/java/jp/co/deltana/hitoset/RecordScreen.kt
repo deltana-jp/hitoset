@@ -48,8 +48,9 @@ import java.time.LocalDate
     val catalog = vm.catalog
     val choices = remember(rows, catalog, date) { recordChoices(rows, catalog, date) }
     val dayRows = remember(rows, date) { rows.filter { it.date == date } }
-    val selectedId =
-        vm.selected[date] ?: dayRows.lastOrNull()?.exerciseId ?: choices.firstOrNull()?.id
+    val selectedId = vm.selected[date]?.takeIf(catalog::containsKey)
+        ?: dayRows.lastOrNull()?.exerciseId
+        ?: choices.firstOrNull()?.id
     val showChoices = choices.any { it.id != selectedId }
     val exercise = selectedId?.let(catalog::get)
     val side = exercise?.let { if (it.unilateral) vm.sides[it.id] ?: Side.LEFT else null }

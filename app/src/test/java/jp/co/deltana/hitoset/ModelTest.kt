@@ -152,5 +152,29 @@ class ModelTest {
     @Test fun recentHonoursLimit() {
         val rows = Exercises.builtIn.take(8).mapIndexed { i, e -> row(ymd("2026-11-05"), e.id) }
         assertEquals(6, recentExercises(rows, builtIns).size)
+        assertEquals(emptyList<Exercise>(), recentExercises(rows, builtIns, limit = 0))
+    }
+
+    @Test fun recentAndRecordChoicesShareLastRecordedOrder() {
+        val rows = listOf(
+            row(ymd("2026-11-06"), "dips"),
+            row(ymd("2026-11-06"), "bench-press"),
+            row(ymd("2026-11-05"), "bench-press"),
+            row(ymd("2026-11-05"), "plank"),
+            row(ymd("2026-11-05"), "bench-press"),
+            row(ymd("2026-11-04"), "deadlift")
+        )
+        assertEquals(
+            listOf("bench-press", "dips", "plank", "deadlift"),
+            recentExercises(rows, builtIns).map { it.id }
+        )
+        assertEquals(
+            listOf("bench-press", "dips", "plank", "deadlift"),
+            exercisesByLastRecorded(rows, Exercises.builtIn).take(4).map { it.id }
+        )
+        assertEquals(
+            listOf("bench-press", "plank", "deadlift", "dips"),
+            recordChoices(rows, builtIns, ymd("2026-11-06")).map { it.id }
+        )
     }
 }

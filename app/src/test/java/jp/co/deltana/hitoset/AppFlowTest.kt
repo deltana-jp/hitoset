@@ -15,6 +15,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -399,5 +400,34 @@ class AppFlowTest {
         compose.onNodeWithText("40 kg").assertExists()
         compose.onNodeWithText("記録").performClick()
         compose.onNodeWithText("60 kg").assertExists()
+    }
+
+    // Deleting an unused custom exercise that is currently selected falls back to a recorded exercise.
+    @Test fun deletingSelectedCustomExerciseFallsBackToRecordedExercise() {
+        gone("記録を読み込んでいます")
+        compose.startSet("ベンチプレス")
+        compose.enterValues("重量（kg）" to "40", "回数" to "10")
+        compose.onNodeWithText("記録する").performClick()
+        awaitRows(1)
+
+        compose.openPicker()
+        compose.onNodeWithText("新しい種目を作る").performClick()
+        compose.onNodeWithText("種目名").performTextInput("仮の種目")
+        compose.onNodeWithText("種目を保存").performClick()
+        gone("種目名で検索")
+        shown("まだ記録していません。")
+
+        compose.openPicker()
+        compose.onNodeWithText("種目名で検索").performTextInput("仮の種目")
+        compose.onNodeWithContentDescription("種目「仮の種目」を編集").performClick()
+        compose.onNodeWithText("この種目を削除").performClick()
+        gone("この種目を削除")
+        compose.closePicker()
+
+        compose.waitUntil(15000) {
+            compose.onAllNodesWithContentDescription("ベンチプレスの推移を見る")
+                .fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithText("記録する").assertExists()
     }
 }
