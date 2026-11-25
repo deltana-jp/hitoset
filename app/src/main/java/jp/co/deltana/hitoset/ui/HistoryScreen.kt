@@ -1,4 +1,4 @@
-package jp.co.deltana.hitoset
+package jp.co.deltana.hitoset.ui
 
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
@@ -29,6 +29,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import java.time.LocalDate
+import jp.co.deltana.hitoset.R
+import jp.co.deltana.hitoset.model.Exercise
+import jp.co.deltana.hitoset.model.SetRecord
+import jp.co.deltana.hitoset.model.recentExercises
 
 private enum class HistoryMode(@StringRes val label: Int) {
     BY_DAY(R.string.history_by_day),

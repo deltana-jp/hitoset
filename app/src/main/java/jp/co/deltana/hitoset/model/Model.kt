@@ -1,4 +1,4 @@
-package jp.co.deltana.hitoset
+package jp.co.deltana.hitoset.model
 
 import android.icu.util.LocaleData
 import android.icu.util.ULocale
@@ -12,6 +12,7 @@ import java.math.BigDecimal
 import java.math.RoundingMode
 import java.time.LocalDate
 import java.util.Locale
+import jp.co.deltana.hitoset.R
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.descriptors.PrimitiveKind

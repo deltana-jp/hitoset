@@ -1,11 +1,8 @@
-package jp.co.deltana.hitoset
+package jp.co.deltana.hitoset.model
 
 import android.content.res.Resources
 import androidx.annotation.PluralsRes
 import androidx.annotation.StringRes
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.ReadOnlyComposable
-import androidx.compose.ui.platform.LocalResources
 
 // Text that is resolved against resources at display time, so domain/ViewModel code stays free of
 // Context and a language change is reflected without recreating state. Args may be nested UiText.
@@ -36,6 +33,3 @@ private fun resolveArgs(args: List<Any>, res: Resources) =
 fun text(@StringRes id: Int, vararg args: Any): UiText = UiText.Res(id, args.toList())
 
 fun plural(@PluralsRes id: Int, count: Int): UiText = UiText.Plural(id, count)
-
-@Composable @ReadOnlyComposable
-fun UiText.str(): String = resolve(LocalResources.current)

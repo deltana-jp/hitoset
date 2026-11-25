@@ -1,5 +1,11 @@
 package jp.co.deltana.hitoset
 
+import jp.co.deltana.hitoset.model.InvalidFieldException
+import jp.co.deltana.hitoset.model.SetField
+import jp.co.deltana.hitoset.model.SetForm
+import jp.co.deltana.hitoset.model.SetRecord
+import jp.co.deltana.hitoset.model.WeightUnit
+import jp.co.deltana.hitoset.model.toRecord
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull

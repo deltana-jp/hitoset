@@ -1,4 +1,4 @@
-package jp.co.deltana.hitoset
+package jp.co.deltana.hitoset.ui
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
@@ -35,6 +35,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import java.time.LocalDate
+import jp.co.deltana.hitoset.R
+import jp.co.deltana.hitoset.model.Exercise
+import jp.co.deltana.hitoset.model.SetRecord
+import jp.co.deltana.hitoset.model.Side
+import jp.co.deltana.hitoset.model.recordChoices
+import jp.co.deltana.hitoset.model.referenceSets
+import jp.co.deltana.hitoset.model.sideNumbers
+import jp.co.deltana.hitoset.model.summary
 
 @Composable fun RecordScreen(
     vm: WorkoutViewModel,

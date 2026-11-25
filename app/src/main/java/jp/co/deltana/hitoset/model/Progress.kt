@@ -1,7 +1,8 @@
-package jp.co.deltana.hitoset
+package jp.co.deltana.hitoset.model
 
 import androidx.annotation.StringRes
 import java.time.LocalDate
+import jp.co.deltana.hitoset.R
 
 enum class Metric(@StringRes val label: Int) {
     MAX_WEIGHT(R.string.metric_max_weight),

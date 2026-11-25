@@ -1,4 +1,4 @@
-package jp.co.deltana.hitoset
+package jp.co.deltana.hitoset.ui
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -38,6 +38,14 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import jp.co.deltana.hitoset.R
+import jp.co.deltana.hitoset.model.Exercise
+import jp.co.deltana.hitoset.model.Kind
+import jp.co.deltana.hitoset.model.Rules
+import jp.co.deltana.hitoset.model.inputText
+import jp.co.deltana.hitoset.model.nameTaken
+import jp.co.deltana.hitoset.model.need
+import jp.co.deltana.hitoset.model.text
 
 @Composable fun ExercisePicker(
     exercises: List<Exercise>,

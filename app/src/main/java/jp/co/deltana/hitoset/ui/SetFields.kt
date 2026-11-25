@@ -1,4 +1,4 @@
-package jp.co.deltana.hitoset
+package jp.co.deltana.hitoset.ui
 
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
@@ -29,6 +29,15 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import java.math.BigDecimal
+import jp.co.deltana.hitoset.R
+import jp.co.deltana.hitoset.model.Draft
+import jp.co.deltana.hitoset.model.Kind
+import jp.co.deltana.hitoset.model.Rules
+import jp.co.deltana.hitoset.model.SetField
+import jp.co.deltana.hitoset.model.Side
+import jp.co.deltana.hitoset.model.WeightUnit
+import jp.co.deltana.hitoset.model.approxWeightLabel
+import jp.co.deltana.hitoset.model.durationText
 
 private const val MAX_NUMBER_INPUT_LENGTH = 12
 

@@ -1,4 +1,4 @@
-package jp.co.deltana.hitoset
+package jp.co.deltana.hitoset.data
 
 import android.content.Context
 import androidx.room.Dao
@@ -14,6 +14,13 @@ import androidx.room.Update
 import androidx.room.Upsert
 import androidx.sqlite.db.SupportSQLiteDatabase
 import java.time.LocalDate
+import jp.co.deltana.hitoset.model.CUSTOM_ID_PREFIX
+import jp.co.deltana.hitoset.model.Exercise
+import jp.co.deltana.hitoset.model.Exercises
+import jp.co.deltana.hitoset.model.SetRecord
+import jp.co.deltana.hitoset.model.Side
+import jp.co.deltana.hitoset.model.WeightUnit
+import jp.co.deltana.hitoset.model.text
 
 @Dao
 interface SetDao {

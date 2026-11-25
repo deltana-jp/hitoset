@@ -1,4 +1,4 @@
-package jp.co.deltana.hitoset
+package jp.co.deltana.hitoset.ui
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
@@ -38,6 +38,20 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import java.time.LocalDate
 import java.util.UUID
+import jp.co.deltana.hitoset.R
+import jp.co.deltana.hitoset.model.Draft
+import jp.co.deltana.hitoset.model.Exercise
+import jp.co.deltana.hitoset.model.FieldError
+import jp.co.deltana.hitoset.model.InvalidFieldException
+import jp.co.deltana.hitoset.model.Kind
+import jp.co.deltana.hitoset.model.Rules
+import jp.co.deltana.hitoset.model.SetField
+import jp.co.deltana.hitoset.model.SetRecord
+import jp.co.deltana.hitoset.model.Side
+import jp.co.deltana.hitoset.model.WeightUnit
+import jp.co.deltana.hitoset.model.durationText
+import jp.co.deltana.hitoset.model.text
+import jp.co.deltana.hitoset.model.toRecord
 
 @Composable private fun valueText(kind: Kind, draft: Draft): String? = when (kind) {
     Kind.WEIGHT -> draft.weight.trim().takeIf { it.isNotEmpty() }

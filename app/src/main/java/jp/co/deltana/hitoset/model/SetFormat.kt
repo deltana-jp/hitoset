@@ -1,7 +1,8 @@
-package jp.co.deltana.hitoset
+package jp.co.deltana.hitoset.model
 
 import java.math.BigDecimal
 import java.math.RoundingMode
+import jp.co.deltana.hitoset.R
 
 fun weightText(milli: Long) =
     BigDecimal(milli).movePointLeft(3).stripTrailingZeros().toPlainString()

@@ -1,8 +1,9 @@
-package jp.co.deltana.hitoset
+package jp.co.deltana.hitoset.model
 
 import androidx.annotation.StringRes
 import java.math.BigDecimal
 import java.time.LocalDate
+import jp.co.deltana.hitoset.R
 
 object Rules {
     // The years a set may be dated in; the date picker offers the same span.

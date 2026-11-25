@@ -1,6 +1,14 @@
-package jp.co.deltana.hitoset
+package jp.co.deltana.hitoset.data
 
 import androidx.room.withTransaction
+import jp.co.deltana.hitoset.R
+import jp.co.deltana.hitoset.model.Exercise
+import jp.co.deltana.hitoset.model.Exercises
+import jp.co.deltana.hitoset.model.Rules
+import jp.co.deltana.hitoset.model.SetRecord
+import jp.co.deltana.hitoset.model.exercisesByLastRecorded
+import jp.co.deltana.hitoset.model.nameTaken
+import jp.co.deltana.hitoset.model.need
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 

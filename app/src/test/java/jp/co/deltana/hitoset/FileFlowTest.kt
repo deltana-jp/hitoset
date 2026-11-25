@@ -5,6 +5,9 @@ import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.lifecycle.ViewModelProvider
 import java.io.File
+import jp.co.deltana.hitoset.model.SetRecord
+import jp.co.deltana.hitoset.model.WeightUnit
+import jp.co.deltana.hitoset.ui.WorkoutViewModel
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue

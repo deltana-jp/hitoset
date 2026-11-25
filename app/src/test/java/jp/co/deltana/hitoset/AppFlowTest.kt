@@ -30,6 +30,14 @@ import androidx.compose.ui.test.performTextReplacement
 import androidx.lifecycle.ViewModelProvider
 import java.time.LocalDate
 import java.util.Locale
+import jp.co.deltana.hitoset.model.Kind
+import jp.co.deltana.hitoset.model.Lang
+import jp.co.deltana.hitoset.model.SetRecord
+import jp.co.deltana.hitoset.model.Side
+import jp.co.deltana.hitoset.model.WeightUnit
+import jp.co.deltana.hitoset.model.text
+import jp.co.deltana.hitoset.ui.WorkoutViewModel
+import jp.co.deltana.hitoset.ui.dateText
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith

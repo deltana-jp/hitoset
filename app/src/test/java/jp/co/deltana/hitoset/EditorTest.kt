@@ -25,6 +25,13 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.text.AnnotatedString
 import java.time.LocalDate
+import jp.co.deltana.hitoset.model.Kind
+import jp.co.deltana.hitoset.model.SetRecord
+import jp.co.deltana.hitoset.model.Side
+import jp.co.deltana.hitoset.model.WeightUnit
+import jp.co.deltana.hitoset.ui.DayPickerDialog
+import jp.co.deltana.hitoset.ui.HitoTheme
+import jp.co.deltana.hitoset.ui.SetEditor
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull

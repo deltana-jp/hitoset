@@ -1,5 +1,13 @@
 package jp.co.deltana.hitoset
 
+import jp.co.deltana.hitoset.data.Backup
+import jp.co.deltana.hitoset.data.BackupData
+import jp.co.deltana.hitoset.model.CUSTOM_ID_PREFIX
+import jp.co.deltana.hitoset.model.Exercise
+import jp.co.deltana.hitoset.model.Kind
+import jp.co.deltana.hitoset.model.SetRecord
+import jp.co.deltana.hitoset.model.WeightUnit
+import jp.co.deltana.hitoset.model.text
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
 import org.junit.Test

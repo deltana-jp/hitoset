@@ -1,4 +1,4 @@
-package jp.co.deltana.hitoset
+package jp.co.deltana.hitoset.ui
 
 import android.app.Application
 import android.content.Context
@@ -11,6 +11,22 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
 import java.time.LocalDate
+import jp.co.deltana.hitoset.R
+import jp.co.deltana.hitoset.data.Backup
+import jp.co.deltana.hitoset.data.BackupData
+import jp.co.deltana.hitoset.data.DeletedSet
+import jp.co.deltana.hitoset.data.Records
+import jp.co.deltana.hitoset.data.WorkoutDb
+import jp.co.deltana.hitoset.model.Draft
+import jp.co.deltana.hitoset.model.Exercise
+import jp.co.deltana.hitoset.model.SetRecord
+import jp.co.deltana.hitoset.model.Side
+import jp.co.deltana.hitoset.model.UiText
+import jp.co.deltana.hitoset.model.WeightUnit
+import jp.co.deltana.hitoset.model.lastSet
+import jp.co.deltana.hitoset.model.plural
+import jp.co.deltana.hitoset.model.text
+import jp.co.deltana.hitoset.model.uiText
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 

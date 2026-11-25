@@ -1,6 +1,7 @@
-package jp.co.deltana.hitoset
+package jp.co.deltana.hitoset.model
 
 import androidx.annotation.StringRes
+import jp.co.deltana.hitoset.R
 import kotlin.contracts.ExperimentalContracts
 import kotlin.contracts.contract
 

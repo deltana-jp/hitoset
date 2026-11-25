@@ -1,4 +1,4 @@
-package jp.co.deltana.hitoset
+package jp.co.deltana.hitoset.ui
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -38,6 +38,20 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import jp.co.deltana.hitoset.R
+import jp.co.deltana.hitoset.model.DayPoint
+import jp.co.deltana.hitoset.model.DayStat
+import jp.co.deltana.hitoset.model.Exercise
+import jp.co.deltana.hitoset.model.Metric
+import jp.co.deltana.hitoset.model.Progress
+import jp.co.deltana.hitoset.model.SetRecord
+import jp.co.deltana.hitoset.model.Side
+import jp.co.deltana.hitoset.model.WeightUnit
+import jp.co.deltana.hitoset.model.estimateOneRepMax
+import jp.co.deltana.hitoset.model.progress
+import jp.co.deltana.hitoset.model.summary
+import jp.co.deltana.hitoset.model.text
+import jp.co.deltana.hitoset.model.weightText
 import kotlin.math.abs
 
 private val ChartHeight = 180.dp

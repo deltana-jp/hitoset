@@ -1,4 +1,4 @@
-package jp.co.deltana.hitoset
+package jp.co.deltana.hitoset.ui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -36,6 +36,16 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import jp.co.deltana.hitoset.R
+import jp.co.deltana.hitoset.model.Draft
+import jp.co.deltana.hitoset.model.Exercise
+import jp.co.deltana.hitoset.model.FieldError
+import jp.co.deltana.hitoset.model.InvalidFieldException
+import jp.co.deltana.hitoset.model.SetField
+import jp.co.deltana.hitoset.model.SetRecord
+import jp.co.deltana.hitoset.model.WeightUnit
+import jp.co.deltana.hitoset.model.text
+import jp.co.deltana.hitoset.model.toRecord
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

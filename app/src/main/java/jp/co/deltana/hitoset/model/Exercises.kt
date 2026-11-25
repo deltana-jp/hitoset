@@ -1,4 +1,4 @@
-package jp.co.deltana.hitoset
+package jp.co.deltana.hitoset.model
 
 object Exercises {
     val builtIn = listOf(
