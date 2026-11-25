@@ -19,6 +19,7 @@ import jp.co.deltana.hitoset.data.Records
 import jp.co.deltana.hitoset.data.WorkoutDb
 import jp.co.deltana.hitoset.model.Draft
 import jp.co.deltana.hitoset.model.Exercise
+import jp.co.deltana.hitoset.model.Localized
 import jp.co.deltana.hitoset.model.SetRecord
 import jp.co.deltana.hitoset.model.Side
 import jp.co.deltana.hitoset.model.UiText
@@ -188,7 +189,11 @@ class WorkoutViewModel(
                 action()
             } catch (e: Exception) {
                 if (e is CancellationException) throw e
-                error = text(R.string.err_failed, e.uiText())
+                error = when {
+                    e is Localized -> e.text
+                    !e.message.isNullOrBlank() -> text(R.string.err_failed, e.message!!)
+                    else -> text(R.string.err_failed_generic)
+                }
             }
         }
     }
@@ -222,7 +227,7 @@ class WorkoutViewModel(
 
     fun delete(set: SetRecord, done: () -> Unit) = launchAction {
         val deleted = records.delete(set.id)
-        announce(text(R.string.notice_deleted), deleted)
+        if (deleted != null) announce(text(R.string.notice_deleted), deleted)
         done()
     }
 

@@ -66,10 +66,10 @@ class LocalizationTest {
         val en = resources(Locale.ENGLISH)
         val ja = resources(Locale.JAPANESE)
         assertEquals("22.5 kg × 8 reps", row.summary(Kind.WEIGHT).resolve(en))
-        assertEquals("22.5 kg × 8 回", row.summary(Kind.WEIGHT).resolve(ja))
+        assertEquals("22.5 kg × 8回", row.summary(Kind.WEIGHT).resolve(ja))
         val lbRow = row.copy(weightMilli = 135000, weightUnit = WeightUnit.LB)
         assertEquals("135 lb × 8 reps", lbRow.summary(Kind.WEIGHT).resolve(en))
-        assertEquals("135 lb × 8 回", lbRow.summary(Kind.WEIGHT).resolve(ja))
+        assertEquals("135 lb × 8回", lbRow.summary(Kind.WEIGHT).resolve(ja))
         val timed = row.copy(
             exerciseId = "plank",
             weightMilli = null,

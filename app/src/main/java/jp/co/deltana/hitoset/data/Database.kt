@@ -47,6 +47,9 @@ interface SetDao {
     @Query("SELECT rowid FROM sets WHERE id = :id")
     suspend fun rowidOf(id: String): Long?
 
+    @Query("SELECT EXISTS(SELECT 1 FROM sets WHERE rowid = :rowid)")
+    suspend fun hasRowid(rowid: Long): Boolean
+
     // Puts a deleted set back under its old row id, keeping its exact place even on same-ms ties.
     @Query(
         "INSERT INTO sets " +

@@ -6,6 +6,9 @@ import android.app.Instrumentation
 import android.content.Intent
 import android.graphics.Bitmap
 import android.net.Uri
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasSetTextAction
@@ -95,6 +98,9 @@ class WorkoutDeviceTest {
     ).fetchSemanticsNodes().isNotEmpty()
     private fun setRow(n: Int) =
         compose.onNodeWithContentDescription(app.getString(R.string.set_number, n))
+    private fun hasClickLabel(label: String) = SemanticsMatcher("click label $label") {
+        it.config.getOrNull(SemanticsActions.OnClick)?.label == label
+    }
 
     @Test fun recordRepeatEditAndDeleteWithNoticeClearOfRecordButton() {
         val exercise = Exercise("$CUSTOM_ID_PREFIX${id()}", "UI test bench", Kind.WEIGHT)
@@ -104,7 +110,7 @@ class WorkoutDeviceTest {
         compose.onNode(
             hasText(exercise.name) and hasAnyAncestor(isDialog()) and !hasSetTextAction()
         ).performClick()
-        compose.onNodeWithContentDescription(label(R.string.change_values)).performClick()
+        compose.onNode(hasClickLabel(label(R.string.change_values))).performClick()
         compose.onNodeWithText(label(R.string.weight_label)).performTextReplacement("40")
         compose.onNodeWithText(label(R.string.reps_label)).performTextReplacement("10")
         compose.onNodeWithText(label(R.string.apply)).performClick()

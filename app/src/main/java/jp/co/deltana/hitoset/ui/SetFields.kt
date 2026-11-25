@@ -35,11 +35,20 @@ import jp.co.deltana.hitoset.model.Kind
 import jp.co.deltana.hitoset.model.Rules
 import jp.co.deltana.hitoset.model.SetField
 import jp.co.deltana.hitoset.model.Side
+import jp.co.deltana.hitoset.model.UiText
 import jp.co.deltana.hitoset.model.WeightUnit
 import jp.co.deltana.hitoset.model.approxWeightLabel
 import jp.co.deltana.hitoset.model.durationText
 
 private const val MAX_NUMBER_INPUT_LENGTH = 12
+private val THOUSANDS_GROUPED = Regex("[0-9]{1,3}(,[0-9]{3})+")
+
+private fun normalizeDecimalInput(raw: String): String =
+    if ('.' !in raw && raw.count { it == ',' } == 1 && !THOUSANDS_GROUPED.matches(raw)) {
+        raw.replace(',', '.')
+    } else {
+        raw
+    }
 
 // The fields of a set's values that the kind reads. The kind says what the weight is: the load, which a weight
 // exercise needs, or an optional added load on a bodyweight one, which comes after the reps it qualifies.
@@ -47,7 +56,7 @@ private const val MAX_NUMBER_INPUT_LENGTH = 12
     kind: Kind,
     values: Draft,
     onChange: (Draft) -> Unit,
-    error: (SetField) -> String?,
+    error: (SetField) -> UiText?,
     modifier: Modifier = Modifier
 ) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -57,21 +66,21 @@ private const val MAX_NUMBER_INPUT_LENGTH = 12
                     labelRes = R.string.weight_label,
                     values = values,
                     onChange = onChange,
-                    error = error(SetField.WEIGHT),
+                    error = error(SetField.WEIGHT)?.str(),
                     zeroIsEmpty = false
                 )
-                RepsInput(values, onChange, error(SetField.REPS))
+                RepsInput(values, onChange, error(SetField.REPS)?.str())
             }
 
             Kind.BODYWEIGHT -> {
-                RepsInput(values, onChange, error(SetField.REPS))
+                RepsInput(values, onChange, error(SetField.REPS)?.str())
                 // Stepping down to nothing added is plain bodyweight, not a zero load. Typed text is left as typed,
                 // so "0.5" can be entered through its leading zero.
                 WeightInputSection(
                     labelRes = R.string.added_weight_label,
                     values = values,
                     onChange = onChange,
-                    error = error(SetField.WEIGHT),
+                    error = error(SetField.WEIGHT)?.str(),
                     zeroIsEmpty = true
                 )
             }
@@ -83,7 +92,7 @@ private const val MAX_NUMBER_INPUT_LENGTH = 12
                     onValueChange = { onChange(values.copy(seconds = it)) },
                     increment = BigDecimal(5),
                     decimal = false,
-                    error = error(SetField.SECONDS)
+                    error = error(SetField.SECONDS)?.str()
                 )
                 values.seconds.trim().toLongOrNull()?.takeIf { it >= 60 }?.let { seconds ->
                     Text(
@@ -101,7 +110,7 @@ private const val MAX_NUMBER_INPUT_LENGTH = 12
                     onValueChange = { onChange(values.copy(minutes = it)) },
                     increment = BigDecimal.ONE,
                     decimal = false,
-                    error = error(SetField.MINUTES)
+                    error = error(SetField.MINUTES)?.str()
                 )
                 NumberInput(
                     label = stringResource(R.string.seconds_label),
@@ -109,7 +118,7 @@ private const val MAX_NUMBER_INPUT_LENGTH = 12
                     onValueChange = { onChange(values.copy(cardioSeconds = it)) },
                     increment = BigDecimal.TEN,
                     decimal = false,
-                    error = error(SetField.CARDIO_SECONDS)
+                    error = error(SetField.CARDIO_SECONDS)?.str()
                 )
             }
         }
@@ -217,7 +226,10 @@ fun WeightUnitSelector(
     Column(modifier.bringIntoViewRequester(bring)) {
         OutlinedTextField(
             value = value,
-            onValueChange = { if (it.length <= MAX_NUMBER_INPUT_LENGTH) onValueChange(it) },
+            onValueChange = {
+                val text = if (decimal) normalizeDecimalInput(it) else it
+                if (text.length <= MAX_NUMBER_INPUT_LENGTH) onValueChange(text)
+            },
             label = { Text(label) },
             singleLine = true,
             keyboardOptions = KeyboardOptions(

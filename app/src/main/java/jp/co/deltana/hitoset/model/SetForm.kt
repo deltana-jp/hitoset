@@ -1,13 +1,12 @@
 package jp.co.deltana.hitoset.model
 
-import java.io.Serializable
 import java.time.LocalDate
 import jp.co.deltana.hitoset.R
 
 enum class SetField { WEIGHT, REPS, SECONDS, MINUTES, CARDIO_SECONDS, OTHER }
 
-data class FieldError(val field: SetField, val message: String) : Serializable {
-    fun messageFor(target: SetField): String? = message.takeIf { field == target }
+data class FieldError(val field: SetField, val text: UiText) {
+    fun textFor(target: SetField): UiText? = text.takeIf { field == target }
 }
 
 class InvalidFieldException(val field: SetField, override val text: UiText) :

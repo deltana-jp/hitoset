@@ -75,7 +75,7 @@ class AppFlowTest {
         enabled("記録する")
         compose.onNodeWithText("記録する").performClick()
         compose.awaitSetLines(2)
-        compose.onAllNodesWithText("40 kg × 10 回").assertCountEquals(2)
+        compose.onAllNodesWithText("40 kg × 10回").assertCountEquals(2)
         compose.onNodeWithText("1セット記録しました").assertDoesNotExist()
 
         // 履歴: a list of days; a day opens read-only.
@@ -95,12 +95,12 @@ class AppFlowTest {
         compose.onNodeWithText("実施日", substring = true).assertHasClickAction()
         compose.onNodeWithText("回数").performTextReplacement("8")
         compose.onNodeWithText("保存する").performClick()
-        shown("40 kg × 8 回")
+        shown("40 kg × 8回")
         // A set is deleted from its editor.
         compose.onNodeWithContentDescription("1 セット目").performClick()
         compose.onNodeWithText("削除").performClick()
         compose.awaitSetLines(1)
-        compose.onNodeWithText("40 kg × 10 回").assertExists()
+        compose.onNodeWithText("40 kg × 10回").assertExists()
         compose.onNodeWithContentDescription("完了").performClick()
         compose.onNodeWithContentDescription("1 セット目").assertHasNoClickAction()
         compose.onNodeWithContentDescription("履歴に戻る").performClick()
@@ -108,13 +108,13 @@ class AppFlowTest {
 
         // 種目: the way into progress.
         compose.onNodeWithText("種目別").performClick()
-        compose.onNodeWithText("最終 ${ja(day.toString(), day.toString())} · 1日分").assertExists()
+        compose.onNodeWithText("最終 ${ja(day.toString(), day.toString())}・1日分").assertExists()
         compose.onNodeWithText("ベンチプレス").performClick()
         compose.onNodeWithText("自己ベスト（最大重量）").assertExists()
         // Progress is a page of its own; the tabs step aside.
         compose.onNodeWithText("履歴").assertDoesNotExist()
         compose.onNodeWithContentDescription("戻る").performClick()
-        compose.onNodeWithText("最終 ${ja(day.toString(), day.toString())} · 1日分").assertExists()
+        compose.onNodeWithText("最終 ${ja(day.toString(), day.toString())}・1日分").assertExists()
 
         // Settings sit in the record tab's top bar, not on a tab, and lead back to it.
         compose.onNodeWithText("記録").performClick()
@@ -223,7 +223,7 @@ class AppFlowTest {
         compose.enterValues("重量（kg）" to "18", "回数" to "8")
         compose.onNodeWithText("右を記録").performClick()
         awaitRows(3)
-        shown("左 2セット ・ 右 1セット")
+        shown("左 2セット・右 1セット")
         compose.runOnIdle {
             org.junit.Assert.assertEquals(
                 listOf(Side.LEFT, Side.LEFT, Side.RIGHT),
@@ -335,7 +335,7 @@ class AppFlowTest {
         compose.onNodeWithText("記録する").performClick()
         compose.awaitSetLines(1)
         // Dismissing the sheet with an invalid or unapplied value leaves the dock at 40 kg.
-        compose.onNodeWithContentDescription("値を変える").performClick()
+        compose.onNode(hasClickLabel("値を変える")).performClick()
         compose.onNodeWithText("重量（kg）").performTextReplacement("")
         compose.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsActions.Dismiss))
             .onFirst()
@@ -346,8 +346,18 @@ class AppFlowTest {
         compose.onNodeWithContentDescription("1 セット目").performClick()
         compose.onNodeWithText("重量（kg）").performTextReplacement("45")
         compose.onNodeWithText("保存する").performClick()
-        shown("45 kg × 10 回")
+        shown("45 kg × 10回")
         compose.onNodeWithText("45 kg").assertExists()
+    }
+
+    @Test fun valueButtonReadsTheValueAndWhatTappingDoes() {
+        gone("記録を読み込んでいます")
+        compose.startSet()
+        compose.enterValues("重量（kg）" to "40", "回数" to "10")
+        compose.onNode(hasClickLabel("値を変える"))
+            .assert(hasText("40 kg"))
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button))
+            .assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.ContentDescription))
     }
 
     // Backfilling a past day keeps its own draft without leaking into today's dock.
@@ -404,7 +414,7 @@ class AppFlowTest {
         compose.onNodeWithContentDescription("2 セット目").performClick()
         compose.onNodeWithText("重量（kg）").performTextReplacement("40")
         compose.onNodeWithText("保存する").performClick()
-        shown("40 kg × 8 回")
+        shown("40 kg × 8回")
         compose.onNodeWithText("40 kg").assertExists()
         compose.onNodeWithText("記録").performClick()
         compose.onNodeWithText("60 kg").assertExists()

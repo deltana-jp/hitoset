@@ -1,6 +1,7 @@
 package jp.co.deltana.hitoset.ui
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -11,7 +12,9 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -29,9 +32,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -150,12 +154,14 @@ fun RecordDock(
 @Composable
 private fun DraftValueButton(text: String, onClick: () -> Unit) {
     val changeLabel = stringResource(R.string.change_values)
+    val shape = RoundedCornerShape(8.dp)
     Surface(
-        onClick = onClick,
-        shape = RoundedCornerShape(8.dp),
+        shape = shape,
         color = MaterialTheme.colorScheme.surfaceContainer,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-        modifier = Modifier.heightIn(min = 48.dp).semantics { contentDescription = changeLabel }
+        modifier = Modifier.heightIn(min = 48.dp)
+            .clip(shape)
+            .clickable(onClickLabel = changeLabel, role = Role.Button, onClick = onClick)
     ) {
         Row(
             Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
@@ -187,14 +193,13 @@ private fun ValuesSheet(
 ) {
     var draft by rememberSaveable { mutableStateOf(initialDraft) }
     var error by remember { mutableStateOf<FieldError?>(null) }
-    val resources = LocalResources.current
 
     fun applyIfValid() {
         try {
             draft.form(date, side).toRecord(VALIDATION_PLACEHOLDER_ID, exercise)
             onApply(draft)
         } catch (e: InvalidFieldException) {
-            error = FieldError(e.field, e.text.resolve(resources))
+            error = FieldError(e.field, e.text)
         }
     }
 
@@ -220,14 +225,22 @@ private fun ValuesSheet(
                     Text(stringResource(R.string.apply))
                 }
             }
-            SetValueFields(
-                kind = exercise.kind,
-                values = draft,
-                onChange = { draft = it },
-                error = { field -> error?.messageFor(field) }
-            )
-            error?.messageFor(SetField.OTHER)?.let {
-                Text(it, color = MaterialTheme.colorScheme.error)
+            Column(
+                Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                SetValueFields(
+                    kind = exercise.kind,
+                    values = draft,
+                    onChange = {
+                        draft = it
+                        error = null
+                    },
+                    error = { field -> error?.textFor(field) }
+                )
+                error?.textFor(SetField.OTHER)?.let {
+                    Text(it.str(), color = MaterialTheme.colorScheme.error)
+                }
             }
         }
     }

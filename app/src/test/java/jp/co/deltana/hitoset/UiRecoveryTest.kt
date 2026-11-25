@@ -128,6 +128,38 @@ class UiRecoveryTest {
         }
     }
 
+    @Test fun repeatedDeleteKeepsUndoAndRestoresSet() {
+        enterSet()
+        compose.onNodeWithText("記録する").performClick()
+        awaitSavedCount(1)
+        val set = compose.runOnIdle { vm.rows.single() }
+        var deleted = compose.runOnIdle { vm.undoable }
+        var completed = 0
+        compose.runOnIdle {
+            vm.delete(set) {
+                deleted = vm.undoable
+                completed++
+            }
+            vm.delete(set) { completed++ }
+        }
+        compose.waitUntil(15000) {
+            compose.onAllNodes(isRoot()).fetchSemanticsNodes()
+            completed == 2
+        }
+        awaitSavedCount(0)
+        compose.runOnIdle {
+            assertNull(vm.error)
+            assertNotNull(deleted)
+            assertEquals(deleted, vm.undoable)
+            vm.undoDelete(vm.undoable!!)
+        }
+        awaitSavedCount(1)
+        compose.runOnIdle {
+            assertNull(vm.error)
+            assertEquals(set, vm.rows.single())
+        }
+    }
+
     @Test fun deleteRemovesPersistedSetWithoutConfirmation() {
         enterSet()
         compose.onNodeWithText("記録する").performClick()

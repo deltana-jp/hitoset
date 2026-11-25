@@ -128,6 +128,34 @@ class EditorTest {
         compose.runOnIdle { assertNull(saved) }
     }
 
+    @Test fun editingClearsTheError() {
+        editor("bench-press") {}
+        compose.onNodeWithText("重量（kg）").performTextReplacement("")
+        compose.onNodeWithText("保存する").performClick()
+        compose.onNodeWithText("重量を入力してください").assertExists()
+        compose.onNodeWithText("重量（kg）").performTextReplacement("40")
+        compose.onNodeWithText("重量を入力してください").assertDoesNotExist()
+    }
+
+    @Test fun decimalCommaIsReadAsAPoint() {
+        var saved: SetRecord? = null
+        editor("bench-press") { saved = it }
+        compose.onNodeWithText("重量（kg）").performTextReplacement("62,5")
+        compose.onNodeWithText("重量（kg）").assertTextContains("62.5")
+        compose.onNodeWithText("保存する").performClick()
+        compose.runOnIdle { assertEquals(62500L, saved?.weightMilli) }
+    }
+
+    @Test fun thousandsGroupedCommaIsNotTreatedAsDecimal() {
+        var saved: SetRecord? = null
+        editor("bench-press") { saved = it }
+        compose.onNodeWithText("重量（kg）").performTextReplacement("1,000")
+        compose.onNodeWithText("重量（kg）").assertTextContains("1,000")
+        compose.onNodeWithText("保存する").performClick()
+        compose.onNodeWithText("重量は小数3桁までの数値で入力してください").assertExists()
+        compose.runOnIdle { assertNull(saved) }
+    }
+
     @Test fun cardioValidatesSecondsAndSavesCombinedDuration() {
         var saved: SetRecord? = null
         editor("treadmill") { saved = it }

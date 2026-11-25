@@ -6,7 +6,7 @@
     <string name="loading_records">Loading records</string>
     <string name="restore_body">All current records and added exercises will be replaced with those in the backup.</string>
     <string name="restore_confirm">Restore</string>
-    <string name="error_title">Please check</string>
+    <string name="error_title">Couldn’t complete</string>
     <string name="close">Close</string>
     <string name="cancel">Cancel</string>
     <string name="ok">OK</string>
@@ -44,7 +44,7 @@
     <string name="err_weight_required">Enter a weight</string>
     <string name="err_int_range">%1$s must be a whole number from 1 to %2$d</string>
     <string name="err_weight">Invalid weight</string>
-    <string name="err_weight_mismatch">The weight type and value do not match</string>
+    <string name="err_weight_mismatch">A timed exercise can’t have a weight</string>
     <string name="err_time">Invalid duration</string>
     <string name="err_time_fields">Invalid fields for a timed exercise</string>
     <string name="err_reps">Invalid reps</string>
@@ -55,7 +55,8 @@
     <string name="err_already_saved">This input is already saved. Close it and use Edit on the record to change it.</string>
     <string name="err_open_file">Cannot open the file</string>
     <string name="err_load_records">Cannot read records. Please restart the app. %1$s</string>
-    <string name="err_failed">The operation did not complete. Check your input and the destination.\n%1$s</string>
+    <string name="err_failed">Please try again.\n%1$s</string>
+    <string name="err_failed_generic">Please try again.</string>
     <string name="notice_edited">Updated</string>
     <string name="notice_saved">Recorded 1 set</string>
     <string name="notice_deleted">Deleted</string>
@@ -66,8 +67,8 @@
         <item quantity="other">Restore %d sets from the backup?</item>
     </plurals>
     <plurals name="notice_restored">
-        <item quantity="one">Restored %d set (identical records are not duplicated)</item>
-        <item quantity="other">Restored %d sets (identical records are not duplicated)</item>
+        <item quantity="one">Restored %d set</item>
+        <item quantity="other">Restored %d sets</item>
     </plurals>
     <string name="tab_record">Log</string>
     <string name="settings">Settings</string>
@@ -165,8 +166,6 @@
     <string name="settings_units_title">Units</string>
     <string name="default_weight_unit">Weight unit for new exercises</string>
     <string name="weight_unit_label">Weight unit</string>
-    <string name="unit_sec">s</string>
-    <string name="unit_min">min</string>
     <string name="unit_reps">reps</string>
     <string name="record">Record</string>
     <string name="record_side">Record %1$s</string>

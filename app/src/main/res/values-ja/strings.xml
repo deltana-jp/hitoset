@@ -11,16 +11,16 @@
     <string name="cancel">キャンセル</string>
     <string name="ok">OK</string>
     <string name="today_records">今日の記録</string>
-    <string name="day_summary">%1$s · %2$s</string>
+    <string name="day_summary">%1$s・%2$s</string>
     <string name="set_number">%1$d セット目</string>
-    <string name="warmup_suffix">" · ウォームアップ"</string>
+    <string name="warmup_suffix">・ウォームアップ</string>
     <string name="delete">削除</string>
     <string name="duration_min_sec">%1$d分 %2$d秒</string>
     <string name="duration_sec">%1$d秒</string>
     <string name="weight_value">%1$s %2$s</string>
     <string name="weight_approx">約 %1$s %2$s</string>
     <string name="weight_bodyweight">自重</string>
-    <string name="set_summary">%1$s × %2$d 回</string>
+    <string name="set_summary">%1$s × %2$d回</string>
     <string name="editor_edit">セットを編集</string>
     <string name="seconds_label">時間（秒）</string>
     <string name="seconds_name">秒数</string>
@@ -55,7 +55,8 @@
     <string name="err_already_saved">この入力はすでに保存済みです。閉じて記録の「編集」から変更してください</string>
     <string name="err_open_file">ファイルを開けません</string>
     <string name="err_load_records">記録を読み込めません。アプリを再起動してください。%1$s</string>
-    <string name="err_failed">処理が完了しませんでした。入力・保存先を確認してください。\n%1$s</string>
+    <string name="err_failed">もう一度お試しください。\n%1$s</string>
+    <string name="err_failed_generic">もう一度お試しください。</string>
     <string name="notice_edited">編集しました</string>
     <string name="notice_saved">1セット記録しました</string>
     <string name="notice_deleted">削除しました</string>
@@ -65,7 +66,7 @@
         <item quantity="other">バックアップから%d件のセットを復元しますか？</item>
     </plurals>
     <plurals name="notice_restored">
-        <item quantity="other">%d 件を復元しました（同じ記録は重複しません）</item>
+        <item quantity="other">%dセットを復元しました</item>
     </plurals>
     <string name="tab_record">記録</string>
     <string name="settings">設定</string>
@@ -77,7 +78,7 @@
     <string name="recent_exercises">最近の種目</string>
     <string name="reference_sets">前回 %1$s：%2$s</string>
     <string name="list_separator">、</string>
-    <string name="summary_separator">" ・ "</string>
+    <string name="summary_separator">・</string>
     <string name="exercise_count">%1$s ×%2$d</string>
     <string name="empty_day">この日の記録はありません。</string>
     <string name="pick_date">日付を指定</string>
@@ -85,7 +86,7 @@
     <string name="edit_day">編集</string>
     <string name="done">完了</string>
     <string name="exercises_empty">記録した種目がここに並びます。押すと推移を見られます。</string>
-    <string name="exercise_last">最終 %1$s · %2$s</string>
+    <string name="exercise_last">最終 %1$s・%2$s</string>
     <string name="editor_date">"実施日  %1$s"</string>
     <string name="picker_new_exercise">新しい種目を作る</string>
     <string name="exercise_new_title">新しい種目を作る</string>
@@ -115,8 +116,8 @@
     <string name="metric_max_reps">最大回数</string>
     <string name="metric_longest_duration">最長時間</string>
     <string name="metric_total_duration">合計時間</string>
-    <string name="reps_count">%1$d 回</string>
-    <string name="estimated_max">推定1RM 約 %1$s %2$s（%3$s の %4$s %5$s × %6$d 回から）</string>
+    <string name="reps_count">%1$d回</string>
+    <string name="estimated_max">推定1RM 約 %1$s %2$s（%3$s の %4$s %5$s × %6$d回から）</string>
     <string name="chart_needs_two_days">2日分の記録がたまると、ここに推移のグラフが出ます。</string>
     <string name="chart_title">%1$sの推移</string>
     <string name="chart_description">%1$sの推移。%2$d日分。最初 %3$s、最新 %4$s、最高 %5$s</string>
@@ -159,8 +160,6 @@
     <string name="settings_units_title">単位</string>
     <string name="default_weight_unit">新しい種目の重量単位</string>
     <string name="weight_unit_label">重量の単位</string>
-    <string name="unit_sec">秒</string>
-    <string name="unit_min">分</string>
     <string name="unit_reps">回</string>
     <string name="record">記録する</string>
     <string name="record_side">%1$sを記録</string>

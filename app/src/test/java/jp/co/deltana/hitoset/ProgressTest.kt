@@ -137,6 +137,28 @@ class ProgressTest {
         assertNull(estimateOneRepMax(sets.drop(2)))
     }
 
+    @Test fun estimatedMaxConvertsPoundsToKilogramsAfterEpley() {
+        val row = set(1, ymd("2026-11-01"), grams = 62500, reps = 10, unit = WeightUnit.LB)
+        val estimate = estimateOneRepMax(listOf(row), WeightUnit.KG)!!
+        assertEquals(WeightUnit.KG, estimate.unit)
+        assertEquals(377L, estimate.milli / 100)
+    }
+
+    @Test fun estimatedMaxConvertsKilogramsToPoundsAfterEpley() {
+        val row = set(1, ymd("2026-11-01"), grams = 18500, reps = 12)
+        val estimate = estimateOneRepMax(listOf(row), WeightUnit.LB)!!
+        assertEquals(WeightUnit.LB, estimate.unit)
+        assertEquals(570L, estimate.milli / 100)
+    }
+
+    @Test fun singleRepMaxTruncatesWhenConvertingUnits() {
+        val pounds =
+            set(1, ymd("2026-11-01"), grams = 62500, reps = 1, unit = WeightUnit.LB)
+        val kilograms = set(2, ymd("2026-11-01"), grams = 18500, reps = 1)
+        assertEquals(28349L, estimateOneRepMax(listOf(pounds), WeightUnit.KG)?.milli)
+        assertEquals(40785L, estimateOneRepMax(listOf(kilograms), WeightUnit.LB)?.milli)
+    }
+
     @Test fun mixedUnitsCompareByPhysicalWeightAndDisplayInLatestUnit() {
         val rows =
             listOf(

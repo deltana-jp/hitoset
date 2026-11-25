@@ -59,20 +59,26 @@ class Records(private val db: WorkoutDb) {
 
     suspend fun undelete(deleted: DeletedSet) = db.withTransaction {
         Rules.validate(deleted.set, db.exercises().all().associateBy { it.id }::get)
-        with(deleted.set) {
-            db.sets().insertAt(
-                deleted.rowid,
-                id,
-                date,
-                exerciseId,
-                weightMilli,
-                weightUnit,
-                reps,
-                seconds,
-                side,
-                warmup,
-                createdAt
-            )
+        if (db.sets().hasRowid(deleted.rowid)) {
+            // Another insert reused the deleted row's id (e.g. after deleting the latest row);
+            // createdAt still keeps the restored set in order.
+            db.sets().insert(deleted.set)
+        } else {
+            with(deleted.set) {
+                db.sets().insertAt(
+                    deleted.rowid,
+                    id,
+                    date,
+                    exerciseId,
+                    weightMilli,
+                    weightUnit,
+                    reps,
+                    seconds,
+                    side,
+                    warmup,
+                    createdAt
+                )
+            }
         }
     }
 

@@ -214,13 +214,13 @@ class ProgressScreenTest {
         compose.setContent { WorkoutTheme { ProgressScreen(bench, rows) } }
         compose.onNodeWithText("自己ベスト（最大重量）").assertExists()
         compose.onAllNodesWithText("45 kg").onFirst().assertExists()
-        compose.onNodeWithText("推定1RM 約 54 kg（${ja("2026-11-03")} の 45 kg × 6 回から）").assertExists()
+        compose.onNodeWithText("推定1RM 約 54 kg（${ja("2026-11-03")} の 45 kg × 6回から）").assertExists()
         compose.onNodeWithContentDescription(
             "最大重量の推移。2日分。最初 40 kg、最新 45 kg、最高 45 kg"
         ).assertExists()
-        compose.onNodeWithText("${ja("2026-11-03")} · 45 kg").assertExists()
+        compose.onNodeWithText("${ja("2026-11-03")}・45 kg").assertExists()
         compose.onNodeWithTag("chart").performTouchInput { click(centerLeft) }
-        compose.onNodeWithText("${ja("2026-11-01")} · 40 kg").assertExists()
+        compose.onNodeWithText("${ja("2026-11-01")}・40 kg").assertExists()
         compose.onNodeWithTag("progress").performScrollToIndex(3)
         compose.onNodeWithText("2日分の記録").assertExists()
     }
@@ -262,7 +262,7 @@ class CoreFeaturesFlowTest {
         compose.onNodeWithContentDescription("回数 7").assertExists()
         compose.onNodeWithText("推移").performClick()
         compose.onNodeWithText("自己ベスト（最大回数）").assertExists()
-        compose.onNodeWithText("7 回").assertExists()
+        compose.onNodeWithText("7回").assertExists()
         compose.onNodeWithContentDescription("戻る").performClick()
         // A recorded exercise can be renamed but not deleted.
         compose.onNodeWithText("ほかの種目").performClick()

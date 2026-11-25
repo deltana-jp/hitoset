@@ -28,7 +28,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -63,7 +62,7 @@ fun SetEditor(
     var values by rememberSaveable(id) { mutableStateOf(initial) }
     var side by rememberSaveable(id) { mutableStateOf(existing.side) }
     var warmup by rememberSaveable(id) { mutableStateOf(existing.warmup) }
-    var error by rememberSaveable(id) { mutableStateOf<FieldError?>(null) }
+    var error by remember(id) { mutableStateOf<FieldError?>(null) }
     var pickingDate by rememberSaveable(id) { mutableStateOf(false) }
     var discarding by rememberSaveable(id) { mutableStateOf(false) }
 
@@ -72,7 +71,6 @@ fun SetEditor(
         side != existing.side ||
         warmup != existing.warmup
     val close = { if (changed) discarding = true else onClose() }
-    val resources = LocalResources.current
 
     fun saveIfValid() {
         try {
@@ -80,7 +78,7 @@ fun SetEditor(
             error = null
             onSave(record)
         } catch (e: InvalidFieldException) {
-            error = FieldError(e.field, e.text.resolve(resources))
+            error = FieldError(e.field, e.text)
         }
     }
 
@@ -96,6 +94,7 @@ fun SetEditor(
                 onPick = {
                     pickingDate = false
                     date = it
+                    error = null
                 },
                 onDismiss = { pickingDate = false }
             )
@@ -124,19 +123,33 @@ fun SetEditor(
                         label = stringResource(R.string.editor_date, dateText(date)),
                         onClick = { pickingDate = true }
                     )
-                    side?.let { current -> SideSelector(current, { side = it }) }
+                    side?.let { current ->
+                        SideSelector(
+                            current,
+                            onSelect = {
+                                side = it
+                                error = null
+                            }
+                        )
+                    }
                     SetValueFields(
                         kind = ex.kind,
                         values = values,
-                        onChange = { values = it },
-                        error = { field -> error?.messageFor(field) }
+                        onChange = {
+                            values = it
+                            error = null
+                        },
+                        error = { field -> error?.textFor(field) }
                     )
                     if (ex.kind.allowsWarmup) {
-                        LabeledCheckbox(stringResource(R.string.warmup), warmup) { warmup = it }
+                        LabeledCheckbox(stringResource(R.string.warmup), warmup) {
+                            warmup = it
+                            error = null
+                        }
                     }
                 }
-                error?.messageFor(SetField.OTHER)?.let {
-                    Text(it, color = MaterialTheme.colorScheme.error)
+                error?.textFor(SetField.OTHER)?.let {
+                    Text(it.str(), color = MaterialTheme.colorScheme.error)
                 }
                 Button(
                     onClick = ::saveIfValid,

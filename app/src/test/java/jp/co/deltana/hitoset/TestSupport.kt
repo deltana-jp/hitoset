@@ -1,12 +1,14 @@
 package jp.co.deltana.hitoset
 
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteractionsProvider
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.ComposeTestRule
 import androidx.compose.ui.test.onFirst
-import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
@@ -74,6 +76,10 @@ fun SemanticsNodeInteractionsProvider.closePicker(
     }
 }
 
+fun hasClickLabel(label: String) = SemanticsMatcher("click label $label") {
+    it.config.getOrNull(SemanticsActions.OnClick)?.label == label
+}
+
 // Sets the values in the sheet, which opens by itself when there is nothing to start from.
 fun SemanticsNodeInteractionsProvider.enterValues(
     vararg fields: Pair<String, String>,
@@ -81,7 +87,7 @@ fun SemanticsNodeInteractionsProvider.enterValues(
     apply: String = "決定"
 ) {
     if (onAllNodes(hasText(apply)).fetchSemanticsNodes().isEmpty()) {
-        onNodeWithContentDescription(change).performClick()
+        onNode(hasClickLabel(change)).performClick()
     }
     fields.forEach { (label, value) -> onNodeWithText(label).performTextReplacement(value) }
     onNodeWithText(apply).performClick()

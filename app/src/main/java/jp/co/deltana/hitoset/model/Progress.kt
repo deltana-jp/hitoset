@@ -129,6 +129,6 @@ fun estimateOneRepMax(sets: List<SetRecord>, displayUnit: WeightUnit = WeightUni
     }.maxByOrNull { set ->
         epley(set.exactWeight!!, set.reps!!)
     } ?: return null
-    val base = winner.weightUnit!!.convert(winner.weightMilli!!, displayUnit)
-    return OneRepMax(epley(base, winner.reps!!), displayUnit, winner)
+    val exact = epley(winner.exactWeight!!, winner.reps!!)
+    return OneRepMax(exact / displayUnit.exactScale, displayUnit, winner)
 }

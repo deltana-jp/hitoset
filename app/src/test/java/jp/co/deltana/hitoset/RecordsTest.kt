@@ -140,6 +140,33 @@ class RecordsTest {
         assertEquals(listOf(a, b), records.all())
     }
 
+    @Test fun undeleteAfterDeletingLatestAndAddingNewSetKeepsOrder() = runBlocking {
+        val a = sample()
+        val b = sample()
+        records.save(a, false)
+        records.save(b, false)
+        val deleted = records.delete(b.id)!!
+        val c = sample()
+        records.save(c, false)
+        records.undelete(deleted)
+        assertEquals(listOf(a, b, c), records.all())
+    }
+
+    @Test fun undeleteMiddleSameMillisecondKeepsExactPosition() = runBlocking {
+        val sameTime = 1_700_000_000_000L
+        val a = sample(createdAt = sameTime)
+        val b = sample(createdAt = sameTime)
+        val c = sample(createdAt = sameTime)
+        records.save(a, false)
+        records.save(b, false)
+        records.save(c, false)
+        val deleted = records.delete(b.id)!!
+        val d = sample(createdAt = sameTime + 1)
+        records.save(d, false)
+        records.undelete(deleted)
+        assertEquals(listOf(a, b, c, d), records.all())
+    }
+
     @Test fun invalidSavePreservesExisting() = runBlocking {
         val a = sample()
         records.save(a, false)
