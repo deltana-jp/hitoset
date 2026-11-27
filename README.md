@@ -65,7 +65,7 @@ flowchart LR
 JDK 17 以上、Android SDK platform 37.2 / build-tools 37.0.0 を用意し、`ANDROID_HOME` または `local.properties`（`sdk.dir=...`）を設定したうえで実行します。
 
 ```sh
-./gradlew assembleDebug testDebugUnitTest lintDebug assembleUiTestAndroidTest ktlintCheck
+./gradlew assembleRelease testDebugUnitTest lintRelease assembleUiTestAndroidTest ktlintCheck
 ```
 
 - フォーマット修正: `./gradlew ktlintFormat`
