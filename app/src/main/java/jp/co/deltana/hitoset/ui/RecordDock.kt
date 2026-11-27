@@ -201,7 +201,7 @@ private fun ValuesSheet(
     onApply: (Draft) -> Unit,
     onDismiss: () -> Unit
 ) {
-    var draft by rememberSaveable { mutableStateOf(initialDraft) }
+    var draft by rememberSaveable(stateSaver = DraftSaver) { mutableStateOf(initialDraft) }
     var error by remember { mutableStateOf<FieldError?>(null) }
 
     fun applyIfValid() {

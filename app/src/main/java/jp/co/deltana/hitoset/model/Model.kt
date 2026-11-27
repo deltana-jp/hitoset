@@ -10,6 +10,7 @@ import androidx.room.Index
 import androidx.room.PrimaryKey
 import java.math.BigDecimal
 import java.math.RoundingMode
+import java.text.Normalizer
 import java.time.LocalDate
 import java.util.Locale
 import jp.co.deltana.hitoset.R
@@ -50,9 +51,17 @@ data class Exercise(
 ) {
     fun nameIn(lang: Lang) = if (lang == Lang.EN) en ?: name else name
     val names get() = listOfNotNull(name, en)
-    fun matches(query: String) = names.any { it.contains(query.trim(), ignoreCase = true) }
+    fun matches(query: String): Boolean {
+        val normalized = query.normalizedForSearch()
+        return normalized.isEmpty() || names.any { it.normalizedForSearch().contains(normalized) }
+    }
     val custom get() = id.startsWith(CUSTOM_ID_PREFIX)
 }
+
+private fun String.normalizedForSearch(): String =
+    Normalizer.normalize(trim(), Normalizer.Form.NFKC).lowercase(Locale.ROOT).map { char ->
+        if (char in '\u3041'..'\u3096') (char.code + 0x60).toChar() else char
+    }.joinToString("")
 
 fun Iterable<Exercise>.nameTaken(name: String, exceptId: String) = any {
     it.id != exceptId && name in it.names
@@ -111,7 +120,10 @@ enum class WeightUnit(@StringRes val label: Int, val maxUnits: Int, val exactSca
             childColumns = ["exerciseId"]
         )
     ],
-    indices = [Index("exerciseId")]
+    indices = [
+        Index("exerciseId"),
+        Index(value = ["date", "createdAt"], orders = [Index.Order.DESC, Index.Order.ASC])
+    ]
 )
 @Serializable
 data class SetRecord(

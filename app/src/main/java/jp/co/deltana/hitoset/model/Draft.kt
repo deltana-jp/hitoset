@@ -1,6 +1,5 @@
 package jp.co.deltana.hitoset.model
 
-import java.io.Serializable
 import java.time.LocalDate
 
 data class Draft(
@@ -10,7 +9,7 @@ data class Draft(
     val seconds: String = "",
     val minutes: String = "",
     val cardioSeconds: String = ""
-) : Serializable {
+) {
     fun form(date: LocalDate, side: Side?, warmup: Boolean = false) =
         SetForm(date, weight, reps, seconds, minutes, cardioSeconds, side, warmup, weightUnit)
 

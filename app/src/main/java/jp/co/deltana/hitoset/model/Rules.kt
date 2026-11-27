@@ -6,7 +6,7 @@ import java.time.LocalDate
 import jp.co.deltana.hitoset.R
 
 object Rules {
-    // The years a set may be dated in; the date picker offers the same span.
+    // The years a set may be dated in; the date picker caps selection at today within this span.
     val years = 1900..2100
 
     const val MAX_REPS = 10_000

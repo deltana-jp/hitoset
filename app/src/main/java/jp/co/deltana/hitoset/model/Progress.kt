@@ -13,7 +13,7 @@ enum class Metric(@StringRes val label: Int) {
 
 fun Metric.text(value: Long, unit: WeightUnit = WeightUnit.KG): UiText = when (this) {
     Metric.MAX_WEIGHT -> weightLabel(value, unit)
-    Metric.MAX_REPS -> text(R.string.reps_count, value.toInt())
+    Metric.MAX_REPS -> plural(R.plurals.reps_count, value.toInt())
     Metric.LONGEST_DURATION, Metric.TOTAL_DURATION -> durationText(value)
 }
 

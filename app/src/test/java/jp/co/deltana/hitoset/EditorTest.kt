@@ -2,6 +2,7 @@ package jp.co.deltana.hitoset
 
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -10,6 +11,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertTextContains
@@ -30,6 +32,7 @@ import jp.co.deltana.hitoset.model.SetRecord
 import jp.co.deltana.hitoset.model.Side
 import jp.co.deltana.hitoset.model.WeightUnit
 import jp.co.deltana.hitoset.ui.DayPickerDialog
+import jp.co.deltana.hitoset.ui.LocalToday
 import jp.co.deltana.hitoset.ui.SetEditor
 import jp.co.deltana.hitoset.ui.WorkoutTheme
 import org.junit.Assert.assertEquals
@@ -305,5 +308,50 @@ class EditorTest {
         compose.onNodeWithText("OK").performClick()
         compose.runOnIdle { assertEquals(ymd("2026-10-10"), picked) }
         compose.onNodeWithText("OK").assertDoesNotExist()
+    }
+
+    @Test fun datePickerDoesNotOfferDaysAfterTodayAndFollowsDateRollover() {
+        val today = mutableStateOf(ymd("2026-12-30"))
+        compose.setContent {
+            WorkoutTheme {
+                CompositionLocalProvider(LocalToday provides today.value) {
+                    DayPickerDialog(ymd("2026-12-30"), onPick = {}, onDismiss = {})
+                }
+            }
+        }
+        compose.onNode(hasText("31日", substring = true) and hasClickAction()).assertIsNotEnabled()
+        today.value = ymd("2027-01-01")
+        compose.waitForIdle()
+        compose.onNode(
+            hasText("31日", substring = true) and hasClickAction() and
+                androidx.compose.ui.test.isEnabled()
+        ).assertIsDisplayed()
+    }
+
+    @Test fun busyEditorBlocksSaveDeleteAndCancel() {
+        compose.setContent {
+            WorkoutTheme {
+                SetEditor(builtIn("bench-press"), old("bench-press"), {}, {}, {}, busy = true)
+            }
+        }
+        compose.onNodeWithText("保存する").assertIsNotEnabled()
+        compose.onNodeWithText("削除").assertIsNotEnabled()
+        compose.onNodeWithText("キャンセル").assertIsNotEnabled()
+    }
+
+    @Test
+    @Config(qualifiers = "ja-w1000dp-h300dp")
+    fun wideShortWindowCapsDialogWidthAndScrollsToSave() {
+        var saved: SetRecord? = null
+        editor("bench-press") { saved = it }
+        val saveBounds = compose.onNodeWithText("保存する")
+            .performScrollTo()
+            .assertIsDisplayed()
+            .fetchSemanticsNode()
+            .boundsInWindow
+        assertTrue("Save button width=${saveBounds.width}", saveBounds.width <= 560f)
+        compose.onNodeWithText("重量（kg）").performScrollTo().performTextReplacement("42.5")
+        compose.onNodeWithText("保存する").performScrollTo().performClick()
+        compose.runOnIdle { assertEquals(42500L, saved?.weightMilli) }
     }
 }

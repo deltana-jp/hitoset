@@ -20,7 +20,10 @@
     <string name="weight_value">%1$s %2$s</string>
     <string name="weight_approx">≈ %1$s %2$s</string>
     <string name="weight_bodyweight">Bodyweight</string>
-    <string name="set_summary">%1$s × %2$d reps</string>
+    <plurals name="set_summary">
+        <item quantity="one">%1$s × %2$d rep</item>
+        <item quantity="other">%1$s × %2$d reps</item>
+    </plurals>
     <string name="editor_edit">Edit set</string>
     <string name="seconds_label">Time (seconds)</string>
     <string name="seconds_name">Seconds</string>
@@ -118,11 +121,17 @@
     <string name="metric_max_reps">Max reps</string>
     <string name="metric_longest_duration">Longest time</string>
     <string name="metric_total_duration">Total time</string>
-    <string name="reps_count">%1$d reps</string>
-    <string name="estimated_max">Estimated 1RM about %1$s %2$s (from %4$s %5$s × %6$d reps on %3$s)</string>
+    <plurals name="reps_count">
+        <item quantity="one">%d rep</item>
+        <item quantity="other">%d reps</item>
+    </plurals>
+    <plurals name="estimated_max">
+        <item quantity="one">Estimated 1RM about %1$s %2$s (from %4$s %5$s × %6$d rep on %3$s)</item>
+        <item quantity="other">Estimated 1RM about %1$s %2$s (from %4$s %5$s × %6$d reps on %3$s)</item>
+    </plurals>
     <string name="chart_needs_two_days">A chart appears here once you have records on two days.</string>
     <string name="chart_title">%1$s over time</string>
-    <string name="chart_description">%1$s over time, %2$d days. First %3$s, latest %4$s, best %5$s</string>
+    <string name="chart_description">%1$s over time, %2$s. First %3$s, latest %4$s, best %5$s</string>
     <plurals name="count_days">
         <item quantity="one">%d day</item>
         <item quantity="other">%d days</item>

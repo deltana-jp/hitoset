@@ -73,6 +73,17 @@ class ExercisePickerTest {
         compose.runOnIdle { assertEquals("bench-press", picked) }
     }
 
+    @Test fun hiraganaSearchFindsKatakanaName() {
+        var picked: String? = null
+        compose.setContent {
+            WorkoutTheme { ExercisePicker(Exercises.builtIn, { picked = it }, {}, {}, {}) }
+        }
+        compose.onNodeWithText("種目名で検索").performTextInput("べんち")
+        compose.onNodeWithText("プランク").assertDoesNotExist()
+        compose.onNodeWithText("ベンチプレス").performClick()
+        compose.runOnIdle { assertEquals("bench-press", picked) }
+    }
+
     // Exactly one kind is chosen, so each chip reads as a radio button, not a checkbox.
     @Test fun kindChipsReadAsRadioButtons() {
         compose.setContent {

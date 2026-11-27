@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 1,
-    "identityHash": "8a0b5d1c808e8bc1586905c7946dfa9c",
+    "identityHash": "c22a169fa78ce7fcc73558950b32e821",
     "entities": [
       {
         "tableName": "sets",
@@ -79,6 +79,19 @@
             ],
             "orders": [],
             "createSql": "CREATE INDEX IF NOT EXISTS `index_sets_exerciseId` ON `${TABLE_NAME}` (`exerciseId`)"
+          },
+          {
+            "name": "index_sets_date_createdAt",
+            "unique": false,
+            "columnNames": [
+              "date",
+              "createdAt"
+            ],
+            "orders": [
+              "DESC",
+              "ASC"
+            ],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_sets_date_createdAt` ON `${TABLE_NAME}` (`date` DESC, `createdAt` ASC)"
           }
         ],
         "foreignKeys": [
@@ -139,7 +152,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '8a0b5d1c808e8bc1586905c7946dfa9c')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'c22a169fa78ce7fcc73558950b32e821')"
     ]
   }
 }

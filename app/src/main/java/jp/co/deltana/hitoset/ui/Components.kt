@@ -18,6 +18,8 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
@@ -27,12 +29,58 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import java.time.LocalDate
 import jp.co.deltana.hitoset.R
+import jp.co.deltana.hitoset.model.Draft
 import jp.co.deltana.hitoset.model.Exercise
 import jp.co.deltana.hitoset.model.Lang
 import jp.co.deltana.hitoset.model.SetRecord
 import jp.co.deltana.hitoset.model.UiText
+import jp.co.deltana.hitoset.model.WeightUnit
 import jp.co.deltana.hitoset.model.summary
+
+val DraftSaver: Saver<Draft, Any> = listSaver<Draft, String>(
+    save = {
+        listOf(
+            it.weight,
+            it.weightUnit.name,
+            it.reps,
+            it.seconds,
+            it.minutes,
+            it.cardioSeconds
+        )
+    },
+    restore = {
+        Draft(
+            weight = it[0],
+            weightUnit = runCatching { WeightUnit.valueOf(it[1]) }.getOrDefault(WeightUnit.KG),
+            reps = it[2],
+            seconds = it[3],
+            minutes = it[4],
+            cardioSeconds = it[5]
+        )
+    }
+)
+
+val LocalDateSaver: Saver<LocalDate, String> = Saver(
+    save = { it.toString() },
+    restore = { LocalDate.parse(it) }
+)
+
+val NullableLocalDateSaver: Saver<LocalDate?, String> = Saver(
+    save = { it?.toString().orEmpty() },
+    restore = { text -> text.takeIf { it.isNotEmpty() }?.let(LocalDate::parse) }
+)
+
+inline fun <reified E : Enum<E>> enumSaver(default: E): Saver<E, String> = Saver(
+    save = { it.name },
+    restore = { name -> enumValues<E>().firstOrNull { it.name == name } ?: default }
+)
+
+inline fun <reified E : Enum<E>> nullableEnumSaver(): Saver<E?, String> = Saver(
+    save = { it?.name.orEmpty() },
+    restore = { name -> enumValues<E>().firstOrNull { it.name == name } }
+)
 
 @Composable @ReadOnlyComposable
 fun UiText.str(): String = resolve(LocalResources.current)

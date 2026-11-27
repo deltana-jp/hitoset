@@ -66,7 +66,9 @@ fun ProgressScreen(
     modifier: Modifier = Modifier,
     defaultUnit: WeightUnit = WeightUnit.KG
 ) {
-    var side by rememberSaveable(ex.id) { mutableStateOf(if (ex.unilateral) Side.LEFT else null) }
+    var side by rememberSaveable(ex.id, stateSaver = nullableEnumSaver<Side>()) {
+        mutableStateOf(if (ex.unilateral) Side.LEFT else null)
+    }
     val progress = remember(ex, rows, side, defaultUnit) { progress(rows, ex, side, defaultUnit) }
     LazyColumn(
         modifier.testTag("progress"),
@@ -133,15 +135,17 @@ private fun BestSummary(progress: Progress, best: DayPoint) {
         estimate?.let { est ->
             // Rounded down to 0.1 unit: an estimate should not look exact.
             val roundedDownMilli = est.milli / 100 * 100
+            val reps = est.set.reps ?: 0
             Text(
-                stringResource(
-                    R.string.estimated_max,
+                pluralStringResource(
+                    R.plurals.estimated_max,
+                    reps,
                     weightText(roundedDownMilli),
                     stringResource(est.unit.label),
                     dateText(est.set.date),
                     weightText(est.set.weightMilli!!),
                     stringResource(est.set.weightUnit!!.label),
-                    est.set.reps ?: 0
+                    reps
                 ),
                 style = MaterialTheme.typography.bodySmall,
                 modifier = Modifier.padding(top = 4.dp)
@@ -187,7 +191,7 @@ fun ProgressChart(metric: Metric, points: List<DayPoint>, modifier: Modifier = M
     val description = stringResource(
         R.string.chart_description,
         label,
-        points.size,
+        pluralStringResource(R.plurals.count_days, points.size, points.size),
         points.first().text.str(),
         points.last().text.str(),
         highPoint.text.str()

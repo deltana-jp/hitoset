@@ -1,5 +1,6 @@
 package jp.co.deltana.hitoset
 
+import android.app.Application
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import java.time.LocalDate
@@ -17,6 +18,8 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -56,6 +59,24 @@ class RecordsTest {
 
     @After fun close() {
         db.close()
+    }
+
+    @Test fun sharedDatabaseUsesOneInstancePerApplication() {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        assertSame(WorkoutDb.shared(app), WorkoutDb.shared(app))
+    }
+
+    @Test fun orderedSetsUseCompositeIndexWithoutTemporarySort() {
+        val plan = db.openHelper.writableDatabase.query(
+            "EXPLAIN QUERY PLAN SELECT * FROM sets ORDER BY date DESC, createdAt ASC, rowid ASC"
+        ).use { cursor ->
+            buildList {
+                val detail = cursor.getColumnIndexOrThrow("detail")
+                while (cursor.moveToNext()) add(cursor.getString(detail))
+            }
+        }
+        assertTrue(plan.toString(), plan.any { it.contains("index_sets_date_createdAt") })
+        assertFalse(plan.toString(), plan.any { it.contains("TEMP B-TREE", ignoreCase = true) })
     }
 
     @Test fun seedKindsAndIds() = runBlocking {

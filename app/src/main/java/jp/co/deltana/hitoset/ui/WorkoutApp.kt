@@ -38,6 +38,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
@@ -53,7 +55,6 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
 import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import java.io.Serializable
 import java.time.Instant
 import java.time.LocalDate
 import java.util.UUID
@@ -63,9 +64,21 @@ import jp.co.deltana.hitoset.model.Exercise
 import jp.co.deltana.hitoset.model.Progress
 import jp.co.deltana.hitoset.model.SetRecord
 
-data class OpenDay(val date: LocalDate, val editing: Boolean) : Serializable
+data class OpenDay(val date: LocalDate, val editing: Boolean)
 
-data class ExerciseDraft(val id: String, val name: String) : Serializable
+data class ExerciseDraft(val id: String, val name: String)
+
+private val OpenDaySaver: Saver<OpenDay?, Any> = listSaver<OpenDay?, Any>(
+    save = { day -> day?.let { listOf(it.date.toString(), it.editing) }.orEmpty() },
+    restore = {
+        if (it.size == 2) OpenDay(LocalDate.parse(it[0] as String), it[1] as Boolean) else null
+    }
+)
+
+private val ExerciseDraftSaver: Saver<ExerciseDraft?, Any> = listSaver<ExerciseDraft?, String>(
+    save = { draft -> draft?.let { listOf(it.id, it.name) }.orEmpty() },
+    restore = { if (it.size == 2) ExerciseDraft(it[0], it[1]) else null }
+)
 
 private enum class Tab(@StringRes val label: Int, @DrawableRes val icon: Int) {
     RECORD(R.string.tab_record, R.drawable.ic_record),
@@ -116,12 +129,16 @@ fun WorkoutApp(
 ) {
     // An open draft keeps the date it was started on; today follows midnight, clock and timezone changes.
     val today = rememberToday(now)
-    var tab by rememberSaveable { mutableStateOf(Tab.RECORD) }
+    var tab by rememberSaveable(stateSaver = enumSaver(Tab.RECORD)) { mutableStateOf(Tab.RECORD) }
     var settings by rememberSaveable { mutableStateOf(false) }
-    var openDay by rememberSaveable { mutableStateOf<OpenDay?>(null) }
+    var openDay by rememberSaveable(stateSaver = OpenDaySaver) { mutableStateOf<OpenDay?>(null) }
     var progressId by rememberSaveable { mutableStateOf<String?>(null) }
-    var pickerDate by rememberSaveable { mutableStateOf<LocalDate?>(null) }
-    var exerciseDraft by rememberSaveable { mutableStateOf<ExerciseDraft?>(null) }
+    var pickerDate by rememberSaveable(stateSaver = NullableLocalDateSaver) {
+        mutableStateOf<LocalDate?>(null)
+    }
+    var exerciseDraft by rememberSaveable(stateSaver = ExerciseDraftSaver) {
+        mutableStateOf<ExerciseDraft?>(null)
+    }
     var editingSet by rememberSaveable { mutableStateOf<String?>(null) }
     var pickingDay by rememberSaveable { mutableStateOf(false) }
 
@@ -249,8 +266,8 @@ fun WorkoutApp(
             },
             onDismissPicker = { pickerDate = null },
             onStartExerciseDraft = { exerciseDraft = it },
-            onDismissExerciseDraft = { exerciseDraft = null },
-            onDismissSetEditor = { editingSet = null }
+            onDismissExerciseDraftFor = { id -> if (exerciseDraft?.id == id) exerciseDraft = null },
+            onDismissSetEditorFor = { id -> if (editingSet == id) editingSet = null }
         )
     }
 }
@@ -430,8 +447,8 @@ private fun WorkoutOverlays(
     onPickDay: (LocalDate) -> Unit,
     onDismissPicker: () -> Unit,
     onStartExerciseDraft: (ExerciseDraft) -> Unit,
-    onDismissExerciseDraft: () -> Unit,
-    onDismissSetEditor: () -> Unit
+    onDismissExerciseDraftFor: (String) -> Unit,
+    onDismissSetEditorFor: (String) -> Unit
 ) {
     if (pickingDay) {
         // A day without records opens ready for input; one with records opens for reading like any other.
@@ -453,6 +470,7 @@ private fun WorkoutOverlays(
     }
     exerciseDraft?.let { (id, name) ->
         val existing = vm.catalog[id]
+        val dismiss = { onDismissExerciseDraftFor(id) }
         ExerciseEditor(
             catalog = vm.catalog,
             id = id,
@@ -461,7 +479,7 @@ private fun WorkoutOverlays(
             used = vm.rows.any { it.exerciseId == id },
             onSave = { exercise ->
                 vm.saveExercise(exercise) {
-                    onDismissExerciseDraft()
+                    dismiss()
                     // A new exercise made from the picker is the one picked.
                     if (existing == null) {
                         pickerDate?.let { date ->
@@ -471,21 +489,24 @@ private fun WorkoutOverlays(
                     }
                 }
             },
-            onDelete = { vm.deleteExercise(id, onDismissExerciseDraft) },
-            onClose = onDismissExerciseDraft
+            onDelete = { vm.deleteExercise(id, dismiss) },
+            onClose = dismiss,
+            busy = vm.editingBusy
         )
     }
     editingSetId?.let { id ->
         val set = vm.rows.find { it.id == id }.takeIf { vm.ready }
         val exercise = set?.let { vm.catalog[it.exerciseId] }
         if (set != null && exercise != null) {
+            val dismiss = { onDismissSetEditorFor(id) }
             SetEditor(
                 ex = exercise,
                 existing = set,
-                onClose = onDismissSetEditor,
-                onSave = { vm.save(it, editing = true, done = onDismissSetEditor) },
-                onDelete = { vm.delete(set, done = onDismissSetEditor) },
-                defaultUnit = vm.defaultWeightUnit
+                onClose = dismiss,
+                onSave = { vm.save(it, editing = true, done = dismiss) },
+                onDelete = { vm.delete(set, done = dismiss) },
+                defaultUnit = vm.defaultWeightUnit,
+                busy = vm.editingBusy
             )
         }
     }

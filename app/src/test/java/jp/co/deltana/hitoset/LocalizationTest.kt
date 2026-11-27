@@ -70,6 +70,8 @@ class LocalizationTest {
         val lbRow = row.copy(weightMilli = 135000, weightUnit = WeightUnit.LB)
         assertEquals("135 lb × 8 reps", lbRow.summary(Kind.WEIGHT).resolve(en))
         assertEquals("135 lb × 8回", lbRow.summary(Kind.WEIGHT).resolve(ja))
+        assertEquals("22.5 kg × 1 rep", row.copy(reps = 1).summary(Kind.WEIGHT).resolve(en))
+        assertEquals("1 rep", Metric.MAX_REPS.text(1).resolve(en))
         val timed = row.copy(
             exerciseId = "plank",
             weightMilli = null,

@@ -41,5 +41,6 @@ fun SetRecord.summary(kind: Kind): UiText = if (seconds != null) {
 
         else -> weightLabel(weightMilli, weightUnit!!)
     }
-    text(R.string.set_summary, weight, reps ?: 0)
+    val count = reps ?: 0
+    plural(R.plurals.set_summary, count, weight, count)
 }

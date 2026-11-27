@@ -1,5 +1,6 @@
 package jp.co.deltana.hitoset.data
 
+import android.app.Application
 import android.content.Context
 import androidx.room.Dao
 import androidx.room.Database
@@ -14,6 +15,7 @@ import androidx.room.Update
 import androidx.room.Upsert
 import androidx.sqlite.db.SupportSQLiteDatabase
 import java.time.LocalDate
+import java.util.WeakHashMap
 import jp.co.deltana.hitoset.model.CUSTOM_ID_PREFIX
 import jp.co.deltana.hitoset.model.Exercise
 import jp.co.deltana.hitoset.model.Exercises
@@ -110,6 +112,12 @@ abstract class WorkoutDb : RoomDatabase() {
     abstract fun sets(): SetDao
     abstract fun exercises(): ExerciseDao
     companion object {
+        private val instances = WeakHashMap<Application, WorkoutDb>()
+
+        fun shared(app: Application): WorkoutDb = synchronized(instances) {
+            instances.getOrPut(app) { open(app) }
+        }
+
         fun open(context: Context, name: String? = "hitoset.db"): WorkoutDb {
             val builder = if (name == null) {
                 Room.inMemoryDatabaseBuilder(context, WorkoutDb::class.java)

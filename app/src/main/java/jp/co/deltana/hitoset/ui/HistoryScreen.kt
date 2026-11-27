@@ -53,7 +53,9 @@ private data class ExerciseHistoryItem(val exercise: Exercise, val dates: List<L
     onOpenExercise: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    var mode by rememberSaveable { mutableStateOf(HistoryMode.BY_DAY) }
+    var mode by rememberSaveable(stateSaver = enumSaver(HistoryMode.BY_DAY)) {
+        mutableStateOf(HistoryMode.BY_DAY)
+    }
     val dayListState = rememberLazyListState()
     val exerciseListState = rememberLazyListState()
     Column(modifier) {

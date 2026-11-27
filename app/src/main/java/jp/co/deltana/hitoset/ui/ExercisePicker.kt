@@ -112,11 +112,14 @@ private fun ExerciseRow(exercise: Exercise, onPick: (String) -> Unit, onEdit: (E
     used: Boolean,
     onSave: (Exercise) -> Unit,
     onDelete: () -> Unit,
-    onClose: () -> Unit
+    onClose: () -> Unit,
+    busy: Boolean = false
 ) {
     val isNew = existing == null
     var name by rememberSaveable(id) { mutableStateOf(existing?.name ?: initialName) }
-    var kind by rememberSaveable(id) { mutableStateOf(existing?.kind ?: Kind.WEIGHT) }
+    var kind by rememberSaveable(id, stateSaver = enumSaver(Kind.WEIGHT)) {
+        mutableStateOf(existing?.kind ?: Kind.WEIGHT)
+    }
     var unilateral by rememberSaveable(id) { mutableStateOf(existing?.unilateral ?: false) }
     var error by rememberSaveable(id) { mutableStateOf<String?>(null) }
     var discarding by rememberSaveable(id) { mutableStateOf(false) }
@@ -150,7 +153,7 @@ private fun ExerciseRow(exercise: Exercise, onPick: (String) -> Unit, onEdit: (E
     }
 
     AlertDialog(
-        onDismissRequest = close,
+        onDismissRequest = { if (!busy) close() },
         title = {
             Text(
                 stringResource(
@@ -192,7 +195,7 @@ private fun ExerciseRow(exercise: Exercise, onPick: (String) -> Unit, onEdit: (E
                     )
                 }
                 if (!isNew) {
-                    TextButton(onClick = onDelete, enabled = !used) {
+                    TextButton(onClick = onDelete, enabled = !used && !busy) {
                         Text(stringResource(R.string.exercise_delete))
                     }
                     if (used) {
@@ -205,9 +208,13 @@ private fun ExerciseRow(exercise: Exercise, onPick: (String) -> Unit, onEdit: (E
             }
         },
         confirmButton = {
-            TextButton(onClick = ::saveIfValid) { Text(stringResource(R.string.exercise_save)) }
+            TextButton(onClick = ::saveIfValid, enabled = !busy) {
+                Text(stringResource(R.string.exercise_save))
+            }
         },
-        dismissButton = { TextButton(onClick = close) { Text(stringResource(R.string.cancel)) } }
+        dismissButton = {
+            TextButton(onClick = close, enabled = !busy) { Text(stringResource(R.string.cancel)) }
+        }
     )
     if (discarding) DiscardDialog(onDiscard = onClose, onKeep = { discarding = false })
 }

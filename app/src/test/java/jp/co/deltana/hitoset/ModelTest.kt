@@ -5,6 +5,7 @@ import java.util.UUID
 import jp.co.deltana.hitoset.model.Draft
 import jp.co.deltana.hitoset.model.Exercise
 import jp.co.deltana.hitoset.model.Exercises
+import jp.co.deltana.hitoset.model.Kind
 import jp.co.deltana.hitoset.model.Rules
 import jp.co.deltana.hitoset.model.SetRecord
 import jp.co.deltana.hitoset.model.Side
@@ -14,6 +15,7 @@ import jp.co.deltana.hitoset.model.recentExercises
 import jp.co.deltana.hitoset.model.recordChoices
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ModelTest {
@@ -29,6 +31,24 @@ class ModelTest {
         false,
         1_700_000_000_000L
     )
+
+    @Test fun exerciseSearchNormalizesKanaAndCharacterWidth() {
+        listOf(
+            "bench-press" to "べんち",
+            "barbell-squat" to "すくわっと",
+            "plank" to "ぷらんく",
+            "bench-press" to "ﾍﾞﾝﾁ",
+            "bench-press" to "ＢＥＮＣＨ",
+            "bench-press" to "  べんち  ",
+            "bench-press" to ""
+        ).forEach { (id, query) ->
+            assertTrue("$id should match $query", builtIn(id).matches(query))
+        }
+        val custom = Exercise("custom-kana", "べんちぷれす", Kind.WEIGHT)
+        assertTrue(custom.matches("ベンチ"))
+        assertTrue(custom.copy(name = "ﾍﾞﾝﾁ ＢＥＮＣＨ").matches("bench"))
+        assertTrue(custom.copy(name = "ﾍﾞﾝﾁ ＢＥＮＣＨ").matches("べんち"))
+    }
 
     @Test fun decimalWeightExact() {
         assertEquals(22500L, Rules.milliFromWeight("22.5", WeightUnit.KG))

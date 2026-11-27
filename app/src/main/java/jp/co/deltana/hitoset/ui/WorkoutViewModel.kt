@@ -4,13 +4,13 @@ import android.app.Application
 import android.content.Context
 import android.net.Uri
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
-import java.io.Serializable
 import java.time.LocalDate
 import jp.co.deltana.hitoset.R
 import jp.co.deltana.hitoset.data.Backup
@@ -32,7 +32,7 @@ import jp.co.deltana.hitoset.model.uiText
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
-data class DraftKey(val date: LocalDate, val exerciseId: String, val side: Side?) : Serializable
+data class DraftKey(val date: LocalDate, val exerciseId: String, val side: Side?)
 
 private data class PendingDraftClear(val setId: String, val draft: Draft)
 
@@ -46,7 +46,7 @@ private const val MAX_DRAFTS = 32
 
 class WorkoutViewModel(
     app: Application,
-    private val db: WorkoutDb = WorkoutDb.open(app),
+    private val db: WorkoutDb = WorkoutDb.shared(app),
     private val saved: SavedStateHandle = SavedStateHandle()
 ) : AndroidViewModel(app) {
     private val records = Records(db)
@@ -73,6 +73,9 @@ class WorkoutViewModel(
     var recording by mutableStateOf(false)
         private set
 
+    private var activeEdits by mutableIntStateOf(0)
+    val editingBusy: Boolean get() = activeEdits > 0
+
     // Backup operations run one at a time; record edits can run independently.
     var isBackupRunning by mutableStateOf(false)
         private set
@@ -82,10 +85,25 @@ class WorkoutViewModel(
     private var pickerOffered = false
     private val draftsSaved = LinkedHashMap<DraftKey, Draft>().apply {
         (saved.get<Any?>(STATE_DRAFTS) as? List<*>)?.forEach { entry ->
-            val pair = entry as? Pair<*, *>
-            val key = pair?.first as? DraftKey
-            val value = pair?.second as? Draft
-            if (key != null && value != null) put(key, value)
+            val fields = entry as? List<*> ?: return@forEach
+            if (fields.size != 9 || fields.any { it !is String }) return@forEach
+            val values = fields.filterIsInstance<String>()
+            runCatching {
+                val key = DraftKey(
+                    LocalDate.parse(values[0]),
+                    values[1],
+                    values[2].takeIf { it.isNotEmpty() }?.let(Side::valueOf)
+                )
+                val draft = Draft(
+                    weight = values[3],
+                    weightUnit = WeightUnit.valueOf(values[4]),
+                    reps = values[5],
+                    seconds = values[6],
+                    minutes = values[7],
+                    cardioSeconds = values[8]
+                )
+                put(key, draft)
+            }
         }
         while (size > MAX_DRAFTS) remove(keys.first())
     }
@@ -196,7 +214,21 @@ class WorkoutViewModel(
     }
 
     private fun persistDrafts() {
-        saved[STATE_DRAFTS] = ArrayList(draftsSaved.entries.map { it.key to it.value })
+        saved[STATE_DRAFTS] = ArrayList(
+            draftsSaved.map { (key, draft) ->
+                arrayListOf(
+                    key.date.toString(),
+                    key.exerciseId,
+                    key.side?.name.orEmpty(),
+                    draft.weight,
+                    draft.weightUnit.name,
+                    draft.reps,
+                    draft.seconds,
+                    draft.minutes,
+                    draft.cardioSeconds
+                )
+            }
+        )
     }
 
     fun offerPicker(): Boolean {
@@ -266,29 +298,49 @@ class WorkoutViewModel(
     }
 
     fun save(set: SetRecord, editing: Boolean, done: () -> Unit) = launchAction {
-        records.save(set, editing)
-        announce(text(if (editing) R.string.notice_edited else R.string.notice_saved))
-        done()
+        activeEdits++
+        try {
+            records.save(set, editing)
+            announce(text(if (editing) R.string.notice_edited else R.string.notice_saved))
+            done()
+        } finally {
+            activeEdits--
+        }
     }
 
     fun delete(set: SetRecord, done: () -> Unit) = launchAction {
-        val deleted = records.delete(set.id)
-        if (deleted != null) announce(text(R.string.notice_deleted), deleted)
-        done()
+        activeEdits++
+        try {
+            val deleted = records.delete(set.id)
+            if (deleted != null) announce(text(R.string.notice_deleted), deleted)
+            done()
+        } finally {
+            activeEdits--
+        }
     }
 
     fun undoDelete(deleted: DeletedSet) = launchAction { records.undelete(deleted) }
 
     fun saveExercise(exercise: Exercise, done: () -> Unit) = launchAction {
-        records.saveExercise(exercise)
-        announce(text(R.string.notice_exercise_saved))
-        done()
+        activeEdits++
+        try {
+            records.saveExercise(exercise)
+            announce(text(R.string.notice_exercise_saved))
+            done()
+        } finally {
+            activeEdits--
+        }
     }
 
     fun deleteExercise(id: String, done: () -> Unit) = launchAction {
-        records.deleteExercise(id)
-        announce(text(R.string.notice_exercise_deleted))
-        done()
+        activeEdits++
+        try {
+            records.deleteExercise(id)
+            announce(text(R.string.notice_exercise_deleted))
+            done()
+        } finally {
+            activeEdits--
+        }
     }
 
     private fun launchBackupTask(action: suspend () -> Unit) {
@@ -327,9 +379,5 @@ class WorkoutViewModel(
             pendingImport = null
             announce(plural(R.plurals.notice_restored, count))
         }
-    }
-
-    override fun onCleared() {
-        db.close()
     }
 }

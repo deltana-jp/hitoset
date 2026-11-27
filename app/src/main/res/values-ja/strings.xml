@@ -20,7 +20,9 @@
     <string name="weight_value">%1$s %2$s</string>
     <string name="weight_approx">約 %1$s %2$s</string>
     <string name="weight_bodyweight">自重</string>
-    <string name="set_summary">%1$s × %2$d回</string>
+    <plurals name="set_summary">
+        <item quantity="other">%1$s × %2$d回</item>
+    </plurals>
     <string name="editor_edit">セットを編集</string>
     <string name="seconds_label">時間（秒）</string>
     <string name="seconds_name">秒数</string>
@@ -116,11 +118,15 @@
     <string name="metric_max_reps">最大回数</string>
     <string name="metric_longest_duration">最長時間</string>
     <string name="metric_total_duration">合計時間</string>
-    <string name="reps_count">%1$d回</string>
-    <string name="estimated_max">推定1RM 約 %1$s %2$s（%3$s の %4$s %5$s × %6$d回から）</string>
+    <plurals name="reps_count">
+        <item quantity="other">%d回</item>
+    </plurals>
+    <plurals name="estimated_max">
+        <item quantity="other">推定1RM 約 %1$s %2$s（%3$s の %4$s %5$s × %6$d回から）</item>
+    </plurals>
     <string name="chart_needs_two_days">2日分の記録がたまると、ここに推移のグラフが出ます。</string>
     <string name="chart_title">%1$sの推移</string>
-    <string name="chart_description">%1$sの推移。%2$d日分。最初 %3$s、最新 %4$s、最高 %5$s</string>
+    <string name="chart_description">%1$sの推移。%2$s。最初 %3$s、最新 %4$s、最高 %5$s</string>
     <plurals name="count_days">
         <item quantity="other">%d日分</item>
     </plurals>

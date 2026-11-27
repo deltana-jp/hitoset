@@ -91,7 +91,7 @@ class UiRecoveryTest {
         return try {
             parcel.writeBundle(handle.savedStateProvider().saveState())
             parcel.setDataPosition(0)
-            val state = parcel.readBundle(DraftKey::class.java.classLoader)
+            val state = parcel.readBundle(Application::class.java.classLoader)
             SavedStateHandle.createHandle(state, null)
         } finally {
             parcel.recycle()
@@ -110,6 +110,32 @@ class UiRecoveryTest {
             vm.chooseSide(exerciseId, Side.LEFT)
             vm.updateDraft(key.date, key.exerciseId, key.side, draft)
             vm.updateDraft(otherKey.date, otherKey.exerciseId, otherKey.side, Draft(seconds = "45"))
+        }
+        compose.runOnIdle {
+            fun assertStandardValue(value: Any?) {
+                when (value) {
+                    is String -> Unit
+
+                    is List<*> -> value.forEach(::assertStandardValue)
+
+                    is Map<*, *> -> value.forEach { (key, entry) ->
+                        assertStandardValue(key)
+                        assertStandardValue(entry)
+                    }
+
+                    else -> throw AssertionError(
+                        "Unexpected saved value: ${value?.javaClass?.name}"
+                    )
+                }
+            }
+            val state = saved.savedStateProvider().saveState()
+            @Suppress("DEPRECATION")
+            state.keySet().forEach { assertStandardValue(state.get(it)) }
+            val entries = saved.get<ArrayList<ArrayList<String>>>("drafts")!!
+            assertEquals(
+                arrayListOf("2026-10-06", exerciseId, "LEFT", "22.5", "LB", "8", "", "", ""),
+                entries.first()
+            )
         }
         val handle = compose.runOnIdle { restoredHandle(saved) }
         val restored = compose.runOnIdle { WorkoutViewModel(app, db, handle) }
@@ -189,6 +215,7 @@ class UiRecoveryTest {
         val app = ApplicationProvider.getApplicationContext<Application>()
         val key = DraftKey(ymd("2026-10-06"), "custom|exercise", null)
         val draft = Draft(reps = "8")
+        val valid = arrayListOf("2026-10-06", "custom|exercise", "", "", "KG", "8", "", "", "")
         val handles = listOf(
             SavedStateHandle(
                 mapOf("selected" to "wrong type", "sides" to 1, "drafts" to "wrong type")
@@ -198,10 +225,13 @@ class UiRecoveryTest {
                     "selected" to hashMapOf("invalid date" to "bench-press", 1 to "plank"),
                     "sides" to hashMapOf("bench-press" to "INVALID", "plank" to 1),
                     "drafts" to arrayListOf(
-                        key to draft,
-                        "invalid key" to draft,
-                        1 to "invalid draft",
-                        "not a pair"
+                        valid,
+                        arrayListOf("2026-10-07", "bench-press", "", "", "KG", 8, "", "", ""),
+                        arrayListOf("2026-10-07", "bench-press"),
+                        ArrayList(valid).apply { this[0] = "invalid date" },
+                        ArrayList(valid).apply { this[2] = "INVALID" },
+                        ArrayList(valid).apply { this[4] = "INVALID" },
+                        "not a list"
                     )
                 )
             )
@@ -284,6 +314,7 @@ class UiRecoveryTest {
         var completed = 0
         compose.runOnIdle {
             vm.delete(set) {
+                assertTrue(vm.editingBusy)
                 deleted = vm.undoable
                 completed++
             }
@@ -298,6 +329,7 @@ class UiRecoveryTest {
             assertNull(vm.error)
             assertNotNull(deleted)
             assertEquals(deleted, vm.undoable)
+            assertFalse(vm.editingBusy)
             vm.undoDelete(vm.undoable!!)
         }
         awaitSavedCount(1)

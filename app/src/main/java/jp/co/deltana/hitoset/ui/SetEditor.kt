@@ -1,13 +1,14 @@
 package jp.co.deltana.hitoset.ui
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -42,6 +43,7 @@ import jp.co.deltana.hitoset.model.FieldError
 import jp.co.deltana.hitoset.model.InvalidFieldException
 import jp.co.deltana.hitoset.model.SetField
 import jp.co.deltana.hitoset.model.SetRecord
+import jp.co.deltana.hitoset.model.Side
 import jp.co.deltana.hitoset.model.WeightUnit
 import jp.co.deltana.hitoset.model.text
 import jp.co.deltana.hitoset.model.toRecord
@@ -54,13 +56,16 @@ fun SetEditor(
     onClose: () -> Unit,
     onSave: (SetRecord) -> Unit,
     onDelete: () -> Unit,
-    defaultUnit: WeightUnit = WeightUnit.KG
+    defaultUnit: WeightUnit = WeightUnit.KG,
+    busy: Boolean = false
 ) {
     val id = existing.id
     val initial = remember(id) { Draft.of(existing, defaultUnit) }
-    var date by rememberSaveable(id) { mutableStateOf(existing.date) }
-    var values by rememberSaveable(id) { mutableStateOf(initial) }
-    var side by rememberSaveable(id) { mutableStateOf(existing.side) }
+    var date by rememberSaveable(id, stateSaver = LocalDateSaver) { mutableStateOf(existing.date) }
+    var values by rememberSaveable(id, stateSaver = DraftSaver) { mutableStateOf(initial) }
+    var side by rememberSaveable(id, stateSaver = nullableEnumSaver<Side>()) {
+        mutableStateOf(existing.side)
+    }
     var warmup by rememberSaveable(id) { mutableStateOf(existing.warmup) }
     var error by remember(id) { mutableStateOf<FieldError?>(null) }
     var pickingDate by rememberSaveable(id) { mutableStateOf(false) }
@@ -83,7 +88,7 @@ fun SetEditor(
     }
 
     Dialog(
-        onDismissRequest = close,
+        onDismissRequest = { if (!busy) close() },
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
         if (discarding) DiscardDialog(onDiscard = onClose, onKeep = { discarding = false })
@@ -100,74 +105,90 @@ fun SetEditor(
             )
         }
         Surface(
-            Modifier.fillMaxWidth().fillMaxHeight(0.94f).imePadding().padding(8.dp),
+            Modifier.widthIn(max = 560.dp).fillMaxWidth().imePadding().padding(8.dp),
             shape = RoundedCornerShape(24.dp),
             color = MaterialTheme.colorScheme.surface
         ) {
-            Column(Modifier.padding(20.dp)) {
-                Text(
-                    stringResource(R.string.editor_edit),
-                    style = MaterialTheme.typography.labelLarge
-                )
-                Text(
-                    ex.label(),
-                    style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.Bold
-                )
+            BoxWithConstraints {
+                val compact = maxHeight < 360.dp
+                val scrollState = rememberScrollState()
                 Column(
-                    Modifier.weight(1f).verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                    (if (compact) Modifier.verticalScroll(scrollState) else Modifier)
+                        .padding(20.dp)
                 ) {
-                    IconTextButton(
-                        icon = R.drawable.ic_calendar,
-                        label = stringResource(R.string.editor_date, dateText(date)),
-                        onClick = { pickingDate = true }
+                    Text(
+                        stringResource(R.string.editor_edit),
+                        style = MaterialTheme.typography.labelLarge
                     )
-                    side?.let { current ->
-                        SideSelector(
-                            current,
-                            onSelect = {
-                                side = it
+                    Text(
+                        ex.label(),
+                        style = MaterialTheme.typography.headlineSmall,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Column(
+                        (
+                            if (compact) {
+                                Modifier
+                            } else {
+                                Modifier.weight(1f, fill = false).verticalScroll(scrollState)
+                            }
+                            ).padding(vertical = 8.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        IconTextButton(
+                            icon = R.drawable.ic_calendar,
+                            label = stringResource(R.string.editor_date, dateText(date)),
+                            onClick = { pickingDate = true }
+                        )
+                        side?.let { current ->
+                            SideSelector(
+                                current,
+                                onSelect = {
+                                    side = it
+                                    error = null
+                                }
+                            )
+                        }
+                        SetValueFields(
+                            kind = ex.kind,
+                            values = values,
+                            onChange = {
+                                values = it
+                                error = null
+                            },
+                            error = { field -> error?.textFor(field) }
+                        )
+                        if (ex.kind.allowsWarmup) {
+                            LabeledCheckbox(stringResource(R.string.warmup), warmup) {
+                                warmup = it
                                 error = null
                             }
-                        )
-                    }
-                    SetValueFields(
-                        kind = ex.kind,
-                        values = values,
-                        onChange = {
-                            values = it
-                            error = null
-                        },
-                        error = { field -> error?.textFor(field) }
-                    )
-                    if (ex.kind.allowsWarmup) {
-                        LabeledCheckbox(stringResource(R.string.warmup), warmup) {
-                            warmup = it
-                            error = null
                         }
                     }
-                }
-                error?.textFor(SetField.OTHER)?.let {
-                    Text(it.str(), color = MaterialTheme.colorScheme.error)
-                }
-                Button(
-                    onClick = ::saveIfValid,
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)
-                ) { Text(stringResource(R.string.save)) }
-                // A recorded set is deleted from here, beside cancel, so the day's list keeps one action per line.
-                Row(Modifier.fillMaxWidth()) {
-                    TextButton(
-                        onClick = onDelete,
-                        modifier = Modifier.weight(1f).heightIn(min = 48.dp),
-                        colors = ButtonDefaults.textButtonColors(
-                            contentColor = MaterialTheme.colorScheme.error
-                        )
-                    ) { Text(stringResource(R.string.delete)) }
-                    TextButton(
-                        onClick = close,
-                        modifier = Modifier.weight(1f).heightIn(min = 48.dp)
-                    ) { Text(stringResource(R.string.cancel)) }
+                    error?.textFor(SetField.OTHER)?.let {
+                        Text(it.str(), color = MaterialTheme.colorScheme.error)
+                    }
+                    Button(
+                        onClick = ::saveIfValid,
+                        enabled = !busy,
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)
+                    ) { Text(stringResource(R.string.save)) }
+                    // A recorded set is deleted from here, beside cancel, so the day's list keeps one action per line.
+                    Row(Modifier.fillMaxWidth()) {
+                        TextButton(
+                            onClick = onDelete,
+                            enabled = !busy,
+                            modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                            colors = ButtonDefaults.textButtonColors(
+                                contentColor = MaterialTheme.colorScheme.error
+                            )
+                        ) { Text(stringResource(R.string.delete)) }
+                        TextButton(
+                            onClick = close,
+                            enabled = !busy,
+                            modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                        ) { Text(stringResource(R.string.cancel)) }
+                    }
                 }
             }
         }

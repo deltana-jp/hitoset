@@ -29,4 +29,4 @@ jobs:
           test -f "$ANDROID_HOME/platforms/android-37.2/android.jar" ||
             "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.2"
       - name: Build, test, lint, and format check
-        run: bash ./gradlew --no-daemon assembleDebug testDebugUnitTest lintDebug assembleUiTestAndroidTest ktlintCheck
+        run: bash ./gradlew --no-daemon assembleDebug assembleRelease testDebugUnitTest lintDebug lintRelease assembleUiTestAndroidTest ktlintCheck

@@ -32,4 +32,5 @@ private fun resolveArgs(args: List<Any>, res: Resources) =
 
 fun text(@StringRes id: Int, vararg args: Any): UiText = UiText.Res(id, args.toList())
 
-fun plural(@PluralsRes id: Int, count: Int): UiText = UiText.Plural(id, count)
+fun plural(@PluralsRes id: Int, count: Int, vararg args: Any): UiText =
+    UiText.Plural(id, count, if (args.isEmpty()) listOf(count) else args.toList())
