@@ -24,6 +24,7 @@ import jp.co.deltana.hitoset.model.Rules
 import jp.co.deltana.hitoset.model.SetRecord
 import jp.co.deltana.hitoset.model.WeightUnit
 import jp.co.deltana.hitoset.model.plural
+import jp.co.deltana.hitoset.model.referenceSetGroups
 import jp.co.deltana.hitoset.model.summary
 import jp.co.deltana.hitoset.model.text
 import jp.co.deltana.hitoset.model.uiText
@@ -91,6 +92,61 @@ class LocalizationTest {
         assertEquals(WeightUnit.KG, WeightUnit.systemDefault(Locale.UK))
         assertEquals(WeightUnit.KG, WeightUnit.systemDefault(Locale.JAPAN))
         assertEquals(WeightUnit.KG, WeightUnit.systemDefault(Locale.ENGLISH))
+    }
+
+    @Test fun referenceSetGroupsCompactConsecutiveLoads() {
+        val en = resources(Locale.ENGLISH)
+        val ja = resources(Locale.JAPANESE)
+        val weighted = listOf(
+            row.copy(id = "1", weightMilli = 40000, reps = 10, warmup = true),
+            row.copy(id = "2", weightMilli = 80000, reps = 6, warmup = false),
+            row.copy(id = "3", weightMilli = 80000, reps = 6, warmup = false),
+            row.copy(id = "4", weightMilli = 80000, reps = 5, warmup = false),
+            row.copy(id = "5", weightMilli = 40000, reps = 12, warmup = false),
+            row.copy(id = "6", weightMilli = 40000, weightUnit = WeightUnit.LB, reps = 12)
+        )
+        val expectedWeighted = listOf("40 kg × 10", "80 kg × 6, 6, 5", "40 kg × 12", "40 lb × 12")
+        assertEquals(
+            expectedWeighted,
+            referenceSetGroups(weighted, Kind.WEIGHT).map { it.resolve(ja) }
+        )
+        assertEquals(
+            expectedWeighted,
+            referenceSetGroups(weighted, Kind.WEIGHT).map { it.resolve(en) }
+        )
+
+        val bodyweight = listOf(
+            row.copy(id = "b1", weightMilli = null, weightUnit = null, reps = 12),
+            row.copy(id = "b2", weightMilli = null, weightUnit = null, reps = 10),
+            row.copy(id = "b3", weightMilli = 10000, weightUnit = WeightUnit.KG, reps = 8),
+            row.copy(id = "b4", weightMilli = 10000, weightUnit = WeightUnit.KG, reps = 8)
+        )
+        assertEquals(
+            listOf("自重 × 12, 10", "自重＋10 kg × 8, 8"),
+            referenceSetGroups(bodyweight, Kind.BODYWEIGHT).map { it.resolve(ja) }
+        )
+        assertEquals(
+            listOf("Bodyweight × 12, 10", "Bodyweight + 10 kg × 8, 8"),
+            referenceSetGroups(bodyweight, Kind.BODYWEIGHT).map { it.resolve(en) }
+        )
+
+        val timed = listOf(
+            row.copy(id = "t1", weightMilli = null, weightUnit = null, reps = null, seconds = 45),
+            row.copy(id = "t2", weightMilli = null, weightUnit = null, reps = null, seconds = 45),
+            row.copy(id = "t3", weightMilli = null, weightUnit = null, reps = null, seconds = 75)
+        )
+        assertEquals(
+            listOf("45秒", "45秒", "1分 15秒"),
+            referenceSetGroups(timed, Kind.TIME).map { it.resolve(ja) }
+        )
+        assertEquals(
+            listOf("45 s", "45 s", "1 min 15 s"),
+            referenceSetGroups(timed, Kind.TIME).map { it.resolve(en) }
+        )
+        assertEquals(
+            emptyList<String>(),
+            referenceSetGroups(emptyList(), Kind.WEIGHT).map { it.resolve(ja) }
+        )
     }
 
     @Test fun validationErrorsAreLocalizedWithNestedArguments() {

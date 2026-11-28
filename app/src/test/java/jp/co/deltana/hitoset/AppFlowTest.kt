@@ -162,8 +162,9 @@ class AppFlowTest {
             )
         compose.closePicker()
         compose.runOnIdle { vm.save(past, false) {} }
-        shown("前回 ${ja("2020-01-06")}：45秒")
-        compose.onNodeWithText("45秒").assertExists()
+        shown("前回 ${ja("2020-01-06")}")
+        compose.onAllNodesWithText("45秒").assertCountEquals(2)
+        compose.onNode(hasClickLabel("値を変える")).assert(hasText("45秒"))
         enabled("記録する")
         compose.onNodeWithText("記録する").performClick()
         awaitRows(2)
@@ -464,7 +465,7 @@ class AppFlowTest {
         compose.onNodeWithText("種目名").performTextInput("仮の種目")
         compose.onNodeWithText("自重×回数").performClick()
         compose.onNodeWithText("種目を保存").performClick()
-        gone("種目名で検索")
+        shown("記録する")
         compose.enterValues("回数" to "5")
         compose.onNodeWithText("記録する").performClick()
         awaitRows(1)
@@ -477,11 +478,84 @@ class AppFlowTest {
         compose.openPicker()
         compose.onNodeWithText("種目名で検索").performTextInput("仮の種目")
         compose.onNodeWithContentDescription("種目「仮の種目」を編集").performClick()
+        compose.runOnIdle { org.junit.Assert.assertNotNull(vm.undoable) }
         compose.onNodeWithText("この種目を削除").performClick()
         gone("この種目を削除")
         compose.closePicker()
 
+        compose.runOnIdle {
+            org.junit.Assert.assertNull(vm.notice)
+            org.junit.Assert.assertNull(vm.undoable)
+        }
         gone("元に戻す")
-        compose.runOnIdle { org.junit.Assert.assertNull(vm.undoable) }
+    }
+
+    // Leaving the screen or toggling a day out of edit mode dismisses a pending undo snackbar.
+    @Test fun leavingScreenDismissesUndoSnackbar() {
+        gone("記録を読み込んでいます")
+        compose.startSet()
+        compose.enterValues("重量（kg）" to "40", "回数" to "10")
+        compose.onNodeWithText("記録する").performClick()
+        awaitRows(1)
+        enabled("記録する")
+        compose.onNodeWithText("記録する").performClick()
+        awaitRows(2)
+
+        compose.onNodeWithContentDescription("1 セット目").performClick()
+        compose.onNodeWithText("削除").performClick()
+        awaitRows(1)
+        shown("元に戻す")
+
+        compose.onNodeWithText("履歴").performClick()
+        compose.runOnIdle {
+            org.junit.Assert.assertNull(vm.notice)
+            org.junit.Assert.assertNull(vm.undoable)
+        }
+        gone("元に戻す")
+
+        val day = vm.rows.single().date
+        compose.onNodeWithText(dateText(day, day, Locale.JAPANESE, weekday = true)).performClick()
+        compose.onNodeWithContentDescription("編集").performClick()
+        compose.onNodeWithContentDescription("1 セット目").performClick()
+        compose.onNodeWithText("削除").performClick()
+        awaitRows(0)
+        shown("元に戻す")
+
+        compose.onNodeWithContentDescription("完了").performClick()
+        compose.runOnIdle {
+            org.junit.Assert.assertNull(vm.notice)
+            org.junit.Assert.assertNull(vm.undoable)
+        }
+        gone("元に戻す")
+    }
+
+    @Test fun referenceGroupsConsecutiveSameLoadSets() {
+        gone("記録を読み込んでいます")
+        val pastDate = ymd("2020-01-06")
+        val pastSets = listOf(
+            Triple(40000L, 10, true),
+            Triple(80000L, 6, false),
+            Triple(80000L, 6, false),
+            Triple(80000L, 6, false)
+        ).mapIndexed { i, (weight, reps, warmup) ->
+            SetRecord(
+                "00000000-0000-0000-0000-00000000010$i",
+                pastDate,
+                "bench-press",
+                weight,
+                WeightUnit.KG,
+                reps,
+                null,
+                null,
+                warmup,
+                1_700_000_000_000L + i
+            )
+        }
+        compose.closePicker()
+        compose.runOnIdle { pastSets.forEach { vm.save(it, false) {} } }
+        awaitRows(4)
+        shown("前回 ${ja("2020-01-06")}")
+        compose.onNodeWithText("40 kg × 10").assertExists()
+        compose.onNodeWithText("80 kg × 6, 6, 6").assertExists()
     }
 }

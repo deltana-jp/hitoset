@@ -163,6 +163,16 @@ fun WorkoutApp(
 
     val snack = remember { SnackbarHostState() }
     val resources = LocalResources.current
+    val noticeScope = screen.key to screen.isRecordScreen
+    var previousNoticeScope by remember { mutableStateOf(noticeScope) }
+    // Dismiss any pending snackbar when leaving its screen or mode so it does not follow or reset its timer.
+    LaunchedEffect(noticeScope) {
+        if (previousNoticeScope != noticeScope) {
+            previousNoticeScope = noticeScope
+            vm.clearNotice()
+            snack.currentSnackbarData?.dismiss()
+        }
+    }
     // Keyed on the undo too, so a second delete with the same notice still offers its own way back.
     LaunchedEffect(vm.notice, vm.undoable) {
         val notice = vm.notice ?: return@LaunchedEffect

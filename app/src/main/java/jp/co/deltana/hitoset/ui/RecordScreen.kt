@@ -4,6 +4,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -33,6 +34,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -44,9 +46,9 @@ import jp.co.deltana.hitoset.model.Exercise
 import jp.co.deltana.hitoset.model.SetRecord
 import jp.co.deltana.hitoset.model.Side
 import jp.co.deltana.hitoset.model.recordChoices
+import jp.co.deltana.hitoset.model.referenceSetGroups
 import jp.co.deltana.hitoset.model.referenceSets
 import jp.co.deltana.hitoset.model.sideNumbers
-import jp.co.deltana.hitoset.model.summary
 
 @Composable fun RecordScreen(
     vm: WorkoutViewModel,
@@ -238,7 +240,8 @@ private fun ChoiceCard(
     }
 }
 
-@Composable private fun ExerciseHeader(
+@Composable
+private fun ExerciseHeader(
     exercise: Exercise,
     sets: List<SetRecord>,
     reference: List<SetRecord>,
@@ -254,20 +257,48 @@ private fun ChoiceCard(
             )
             ProgressButton(exercise, onProgress)
         }
-        Text(setCountText(exercise, sets), style = MaterialTheme.typography.bodyMedium)
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+            itemVerticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(setCountText(exercise, sets), style = MaterialTheme.typography.bodyMedium)
+            if (reference.isNotEmpty()) {
+                Text(
+                    stringResource(R.string.reference_date, dateText(reference.first().date)),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
         if (reference.isNotEmpty()) {
-            val separator = stringResource(R.string.list_separator)
-            Text(
-                stringResource(
-                    R.string.reference_sets,
-                    dateText(reference.first().date),
-                    reference.map { it.summary(exercise.kind).str() }.joinToString(separator)
-                ),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis
-            )
+            val groups = remember(reference, exercise.kind) {
+                referenceSetGroups(reference, exercise.kind)
+            }
+            FlowRow(
+                modifier = Modifier.padding(top = 2.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                groups.forEachIndexed { index, group ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(
+                            group.str(),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.weight(1f, fill = false)
+                        )
+                        if (index < groups.lastIndex) {
+                            Text(
+                                "·",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.outline,
+                                modifier = Modifier.clearAndSetSemantics {}
+                            )
+                        }
+                    }
+                }
+            }
         }
         HorizontalDivider(
             Modifier.padding(top = 8.dp),
