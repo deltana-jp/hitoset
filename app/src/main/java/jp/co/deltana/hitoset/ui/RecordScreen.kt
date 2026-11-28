@@ -257,20 +257,7 @@ private fun ExerciseHeader(
             )
             ProgressButton(exercise, onProgress)
         }
-        FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalArrangement = Arrangement.spacedBy(2.dp),
-            itemVerticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(setCountText(exercise, sets), style = MaterialTheme.typography.bodyMedium)
-            if (reference.isNotEmpty()) {
-                Text(
-                    stringResource(R.string.reference_date, dateText(reference.first().date)),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-        }
+        Text(setCountText(exercise, sets), style = MaterialTheme.typography.bodyMedium)
         if (reference.isNotEmpty()) {
             val groups = remember(reference, exercise.kind) {
                 referenceSetGroups(reference, exercise.kind)
@@ -280,6 +267,12 @@ private fun ExerciseHeader(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalArrangement = Arrangement.spacedBy(2.dp)
             ) {
+                Text(
+                    stringResource(R.string.reference_date, dateText(reference.first().date)),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(end = 4.dp)
+                )
                 groups.forEachIndexed { index, group ->
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text(
