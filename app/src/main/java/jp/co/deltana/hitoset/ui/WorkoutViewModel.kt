@@ -38,7 +38,6 @@ private data class PendingDraftClear(val setId: String, val draft: Draft)
 
 private const val UI_PREFS_NAME = "ui"
 private const val PREF_RECENT_COLLAPSED = "recentCollapsed"
-private const val PREF_DEFAULT_WEIGHT_UNIT = "defaultWeightUnit"
 private const val STATE_SELECTED = "selected"
 private const val STATE_SIDES = "sides"
 private const val STATE_DRAFTS = "drafts"
@@ -114,12 +113,6 @@ class WorkoutViewModel(
     val drafts: Map<DraftKey, Draft> get() = draftsState
 
     var recentCollapsed by mutableStateOf(prefs.getBoolean(PREF_RECENT_COLLAPSED, false))
-        private set
-    var defaultWeightUnit by mutableStateOf(
-        prefs.getString(PREF_DEFAULT_WEIGHT_UNIT, null)
-            ?.let { runCatching { WeightUnit.valueOf(it) }.getOrNull() }
-            ?: WeightUnit.systemDefault(app.resources.configuration.locales[0])
-    )
         private set
 
     // A restored values sheet must still belong to the same exercise, date and side.
@@ -240,11 +233,6 @@ class WorkoutViewModel(
     fun toggleRecent() {
         recentCollapsed = !recentCollapsed
         prefs.edit().putBoolean(PREF_RECENT_COLLAPSED, recentCollapsed).apply()
-    }
-
-    fun chooseDefaultWeightUnit(unit: WeightUnit) {
-        defaultWeightUnit = unit
-        prefs.edit().putString(PREF_DEFAULT_WEIGHT_UNIT, unit.name).apply()
     }
 
     fun clearError() {

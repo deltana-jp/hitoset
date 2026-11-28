@@ -89,6 +89,9 @@ fun UiText.str(): String = resolve(LocalResources.current)
 fun currentLang(): Lang = Lang.of(LocalConfiguration.current.locales[0])
 
 @Composable @ReadOnlyComposable
+fun systemWeightUnit(): WeightUnit = WeightUnit.systemDefault(LocalConfiguration.current.locales[0])
+
+@Composable @ReadOnlyComposable
 fun Exercise.label(): String = nameIn(currentLang())
 
 @Composable

@@ -13,9 +13,9 @@ data class Draft(
     fun form(date: LocalDate, side: Side?, warmup: Boolean = false) =
         SetForm(date, weight, reps, seconds, minutes, cardioSeconds, side, warmup, weightUnit)
 
-    // On a plain bodyweight set with no added weight, changing only the unit toggle leaves the saved set identical.
+    // On timed sets or plain bodyweight sets with no added weight, changing only the unit leaves the saved set identical.
     fun differsFrom(other: Draft, kind: Kind): Boolean =
-        if (kind == Kind.BODYWEIGHT && weight.isBlank() && other.weight.isBlank()) {
+        if (kind.timed || (kind == Kind.BODYWEIGHT && weight.isBlank() && other.weight.isBlank())) {
             copy(weightUnit = other.weightUnit) != other
         } else {
             this != other
@@ -38,7 +38,7 @@ data class Draft(
             defaultUnit: WeightUnit = WeightUnit.KG
         ): Draft {
             val latestWeighted = lastWeightedSet(rows, ex.id, date)
-            val inheritedUnit = latestWeighted?.weightUnit ?: defaultUnit
+            val inheritedUnit = inheritedWeightUnit(rows, ex.id, date, defaultUnit)
             val sameSide = lastSet(rows, ex.id, side, date)
             val otherSide = side?.let { lastSet(rows, ex.id, it.other, date) }
             // When the other side was logged more recently in a new unit, follow that latest

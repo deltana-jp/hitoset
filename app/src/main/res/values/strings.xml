@@ -168,8 +168,6 @@
     <string name="side_set_count">%1$s %2$s</string>
     <string name="unit_kg">kg</string>
     <string name="unit_lb">lb</string>
-    <string name="settings_units_title">Units</string>
-    <string name="default_weight_unit">Weight unit for new exercises</string>
     <string name="weight_unit_label">Weight unit</string>
     <string name="unit_reps">reps</string>
     <string name="record">Record</string>

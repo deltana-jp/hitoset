@@ -142,7 +142,7 @@ import jp.co.deltana.hitoset.model.sideNumbers
                 rows = rows,
                 saved = vm.drafts[DraftKey(date, exercise.id, side)],
                 recording = vm.recording,
-                defaultUnit = vm.defaultWeightUnit,
+                defaultUnit = systemWeightUnit(),
                 onDraftChange = { vm.updateDraft(date, exercise.id, side, it) },
                 onSideChange = { vm.chooseSide(exercise.id, it) },
                 onRecord = vm::record

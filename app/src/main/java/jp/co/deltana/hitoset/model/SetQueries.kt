@@ -19,15 +19,27 @@ fun lastSet(
         (onOrBefore == null || it.date <= onOrBefore)
 }.latestInNewestDay()
 
-// Unit follows the exercise's equipment regardless of side: the latest weighted set on or before the date.
+// Unit follows the exercise's equipment regardless of side: the latest weighted set on or before the date,
+// or across all exercises when exerciseId is null.
 fun lastWeightedSet(
     rows: List<SetRecord>,
-    exerciseId: String,
+    exerciseId: String? = null,
     onOrBefore: LocalDate? = null
 ): SetRecord? = rows.filter {
-    it.exerciseId == exerciseId && it.weightUnit != null &&
+    (exerciseId == null || it.exerciseId == exerciseId) &&
+        it.weightUnit != null &&
         (onOrBefore == null || it.date <= onOrBefore)
 }.latestInNewestDay()
+
+fun inheritedWeightUnit(
+    rows: List<SetRecord>,
+    exerciseId: String,
+    onOrBefore: LocalDate,
+    fallback: WeightUnit = WeightUnit.KG
+): WeightUnit = lastWeightedSet(rows, exerciseId, onOrBefore)?.weightUnit
+    ?: lastWeightedSet(rows, exerciseId)?.weightUnit
+    ?: lastWeightedSet(rows)?.weightUnit
+    ?: fallback
 
 private const val DEFAULT_RECENT_LIMIT = 6
 

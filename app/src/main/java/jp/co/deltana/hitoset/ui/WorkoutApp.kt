@@ -61,6 +61,7 @@ import jp.co.deltana.hitoset.model.CUSTOM_ID_PREFIX
 import jp.co.deltana.hitoset.model.Exercise
 import jp.co.deltana.hitoset.model.Progress
 import jp.co.deltana.hitoset.model.SetRecord
+import jp.co.deltana.hitoset.model.inheritedWeightUnit
 
 data class OpenDay(val date: LocalDate, val editing: Boolean)
 
@@ -404,14 +405,11 @@ private fun WorkoutScreenBody(
         is Screen.Progress -> ProgressScreen(
             ex = screen.exercise,
             rows = vm.rows,
-            modifier = modifier,
-            defaultUnit = vm.defaultWeightUnit
+            modifier = modifier
         )
 
         Screen.Settings -> SettingsScreen(
             enabled = vm.ready && !vm.isBackupRunning,
-            defaultWeightUnit = vm.defaultWeightUnit,
-            onDefaultWeightUnitChange = vm::chooseDefaultWeightUnit,
             onExport = onExport,
             onRestore = onRestore
         )
@@ -510,7 +508,12 @@ private fun WorkoutOverlays(
                 onClose = dismiss,
                 onSave = { vm.save(it, editing = true, done = dismiss) },
                 onDelete = { vm.delete(set, done = dismiss) },
-                defaultUnit = vm.defaultWeightUnit,
+                defaultUnit = inheritedWeightUnit(
+                    vm.rows,
+                    set.exerciseId,
+                    set.date,
+                    systemWeightUnit()
+                ),
                 busy = vm.editingBusy
             )
         }

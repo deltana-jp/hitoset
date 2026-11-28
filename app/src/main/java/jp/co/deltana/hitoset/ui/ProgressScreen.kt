@@ -46,7 +46,6 @@ import jp.co.deltana.hitoset.model.Metric
 import jp.co.deltana.hitoset.model.Progress
 import jp.co.deltana.hitoset.model.SetRecord
 import jp.co.deltana.hitoset.model.Side
-import jp.co.deltana.hitoset.model.WeightUnit
 import jp.co.deltana.hitoset.model.estimateOneRepMax
 import jp.co.deltana.hitoset.model.progress
 import jp.co.deltana.hitoset.model.summary
@@ -60,16 +59,11 @@ private const val MAX_MARKED_POINTS = 40
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ProgressScreen(
-    ex: Exercise,
-    rows: List<SetRecord>,
-    modifier: Modifier = Modifier,
-    defaultUnit: WeightUnit = WeightUnit.KG
-) {
+fun ProgressScreen(ex: Exercise, rows: List<SetRecord>, modifier: Modifier = Modifier) {
     var side by rememberSaveable(ex.id, stateSaver = nullableEnumSaver<Side>()) {
         mutableStateOf(if (ex.unilateral) Side.LEFT else null)
     }
-    val progress = remember(ex, rows, side, defaultUnit) { progress(rows, ex, side, defaultUnit) }
+    val progress = remember(ex, rows, side) { progress(rows, ex, side) }
     LazyColumn(
         modifier.testTag("progress"),
         verticalArrangement = Arrangement.spacedBy(12.dp),

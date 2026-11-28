@@ -2,7 +2,6 @@ package jp.co.deltana.hitoset.ui
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -28,15 +27,11 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import jp.co.deltana.hitoset.R
-import jp.co.deltana.hitoset.model.WeightUnit
-import jp.co.deltana.hitoset.model.text
 
 private const val DISABLED_ALPHA = 0.38f
 
 @Composable fun SettingsScreen(
     enabled: Boolean,
-    defaultWeightUnit: WeightUnit,
-    onDefaultWeightUnitChange: (WeightUnit) -> Unit,
     onExport: () -> Unit,
     onRestore: () -> Unit,
     modifier: Modifier = Modifier
@@ -48,18 +43,6 @@ private const val DISABLED_ALPHA = 0.38f
     var showLicenses by rememberSaveable { mutableStateOf(false) }
 
     Column(modifier.verticalScroll(rememberScrollState()).padding(bottom = 8.dp)) {
-        SectionHeading(stringResource(R.string.settings_units_title))
-        ListItem(
-            headlineContent = { Text(stringResource(R.string.default_weight_unit)) },
-            supportingContent = {
-                WeightUnitSelector(
-                    selected = defaultWeightUnit,
-                    onSelect = onDefaultWeightUnitChange,
-                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp)
-                )
-            }
-        )
-        HorizontalDivider(Modifier.padding(vertical = 8.dp))
         SectionHeading(stringResource(R.string.backup_title))
         ActionRow(
             title = stringResource(R.string.export_json),

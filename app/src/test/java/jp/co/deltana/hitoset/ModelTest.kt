@@ -11,6 +11,7 @@ import jp.co.deltana.hitoset.model.SetRecord
 import jp.co.deltana.hitoset.model.Side
 import jp.co.deltana.hitoset.model.WeightUnit
 import jp.co.deltana.hitoset.model.exercisesByLastRecorded
+import jp.co.deltana.hitoset.model.inheritedWeightUnit
 import jp.co.deltana.hitoset.model.recentExercises
 import jp.co.deltana.hitoset.model.recordChoices
 import org.junit.Assert.assertEquals
@@ -153,6 +154,82 @@ class ModelTest {
         )
         assertEquals("20", fresh.weight)
         assertEquals(WeightUnit.LB, fresh.weightUnit)
+    }
+
+    @Test fun unrecordedExerciseFallsBackToLatestWeightedUnitAcrossExercisesThenLocale() {
+        val bench = builtIn("bench-press")
+        val squat = builtIn("barbell-squat")
+        val olderBenchKg = SetRecord(
+            UUID.randomUUID().toString(),
+            ymd("2026-10-01"),
+            bench.id,
+            60000,
+            WeightUnit.KG,
+            8,
+            null,
+            null,
+            false,
+            1000L
+        )
+        val newerSquatLb = SetRecord(
+            UUID.randomUUID().toString(),
+            ymd("2026-10-02"),
+            squat.id,
+            225000,
+            WeightUnit.LB,
+            5,
+            null,
+            null,
+            false,
+            2000L
+        )
+        val rows = listOf(newerSquatLb, olderBenchKg)
+
+        // An unrecorded exercise inherits the most recent weighted unit across all exercises.
+        val deadliftDraft = Draft.start(
+            rows,
+            builtIn("deadlift"),
+            null,
+            ymd("2026-10-03"),
+            WeightUnit.KG
+        )
+        assertEquals("20", deadliftDraft.weight)
+        assertEquals(WeightUnit.LB, deadliftDraft.weightUnit)
+
+        // An exercise with its own history keeps its own latest unit over a newer set in another exercise.
+        val benchDraft = Draft.start(rows, bench, null, ymd("2026-10-03"), WeightUnit.LB)
+        assertEquals("60", benchDraft.weight)
+        assertEquals(WeightUnit.KG, benchDraft.weightUnit)
+
+        // Backfilling before the exercise's first record still prefers the exercise's own unit over another exercise.
+        val earlierBenchDraft = Draft.start(rows, bench, null, ymd("2026-09-25"), WeightUnit.LB)
+        assertEquals("10", earlierBenchDraft.weight)
+        assertEquals(WeightUnit.KG, earlierBenchDraft.weightUnit)
+        assertEquals(
+            WeightUnit.KG,
+            inheritedWeightUnit(rows, bench.id, ymd("2026-09-25"), WeightUnit.LB)
+        )
+
+        // With no weighted sets anywhere, falls back to the system default unit.
+        val plainOnly = listOf(row(ymd("2026-10-02"), "push-up"))
+        assertEquals(
+            WeightUnit.LB,
+            inheritedWeightUnit(plainOnly, "deadlift", ymd("2026-10-03"), WeightUnit.LB)
+        )
+        assertEquals(
+            WeightUnit.KG,
+            inheritedWeightUnit(rows, bench.id, ymd("2026-10-03"), WeightUnit.LB)
+        )
+        assertEquals(
+            WeightUnit.LB,
+            inheritedWeightUnit(rows, "deadlift", ymd("2026-10-03"), WeightUnit.KG)
+        )
+
+        // Timed sets ignore weightUnit differences when checking for edits.
+        val timedKg = Draft(weightUnit = WeightUnit.KG, seconds = "30")
+        val timedLb = timedKg.copy(weightUnit = WeightUnit.LB)
+        assertEquals(false, timedKg.differsFrom(timedLb, Kind.TIME))
+        assertEquals(false, timedKg.differsFrom(timedLb, Kind.CARDIO))
     }
 
     @Test fun decimalRepsRejected() {

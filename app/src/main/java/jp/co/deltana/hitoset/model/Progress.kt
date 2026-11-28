@@ -48,12 +48,7 @@ private fun epley(weight: Long, reps: Int): Long =
     if (reps == 1) weight else weight * (EPLEY_DIVISOR + reps) / EPLEY_DIVISOR
 
 // days are oldest first.
-fun progress(
-    rows: List<SetRecord>,
-    ex: Exercise,
-    side: Side? = null,
-    defaultUnit: WeightUnit = WeightUnit.KG
-): Progress {
+fun progress(rows: List<SetRecord>, ex: Exercise, side: Side? = null): Progress {
     val sets = rows.filter { it.exerciseId == ex.id && it.side == side }
     // The exercise's kind decides, not single sets: one weighted set must not hide every bodyweight day.
     val metric = when (ex.kind) {
@@ -67,7 +62,7 @@ fun progress(
     val displayUnit = chronologicalSets.lastOrNull { !it.warmup && it.weightUnit != null }
         ?.weightUnit
         ?: chronologicalSets.lastOrNull { it.weightUnit != null }?.weightUnit
-        ?: defaultUnit
+        ?: WeightUnit.KG
     val days = byDay.map { (date, daySets) ->
         dayStatFor(date, daySets, metric, displayUnit)
     }

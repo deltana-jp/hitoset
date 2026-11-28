@@ -159,8 +159,6 @@
     <string name="side_set_count">%1$s %2$s</string>
     <string name="unit_kg">kg</string>
     <string name="unit_lb">lb</string>
-    <string name="settings_units_title">単位</string>
-    <string name="default_weight_unit">新しい種目の重量単位</string>
     <string name="weight_unit_label">重量の単位</string>
     <string name="unit_reps">回</string>
     <string name="record">記録する</string>

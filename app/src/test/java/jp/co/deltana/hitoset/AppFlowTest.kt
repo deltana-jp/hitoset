@@ -120,6 +120,7 @@ class AppFlowTest {
         compose.onNodeWithText("記録").performClick()
         compose.onNodeWithContentDescription("設定").performClick()
         compose.onNodeWithText("バックアップを保存").assertExists()
+        compose.onNodeWithText("新しい種目の重量単位").assertDoesNotExist()
         // The tabs step aside on the settings page.
         compose.onNodeWithText("履歴").assertDoesNotExist()
         // The notices the bundled libraries require are reachable from settings.
@@ -557,5 +558,19 @@ class AppFlowTest {
         shown("前回 ${ja("2020-01-06")}")
         compose.onNodeWithText("40 kg × 10").assertExists()
         compose.onNodeWithText("80 kg × 6, 6, 6").assertExists()
+    }
+
+    @Test fun unrecordedExerciseInheritsLatestRecordedWeightUnit() {
+        gone("記録を読み込んでいます")
+        compose.startSet("ベンチプレス")
+        compose.onNode(hasClickLabel("値を変える")).performClick()
+        compose.onNodeWithText("lb").performClick()
+        compose.onNodeWithText("重量（lb）").performTextReplacement("135")
+        compose.onNodeWithText("決定").performClick()
+        compose.onNodeWithText("記録する").performClick()
+        awaitRows(1)
+
+        compose.startSet("バーベルスクワット")
+        compose.onNodeWithText("20 lb").assertExists()
     }
 }
