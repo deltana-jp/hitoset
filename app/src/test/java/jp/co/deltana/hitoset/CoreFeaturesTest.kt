@@ -1,6 +1,7 @@
 package jp.co.deltana.hitoset
 
 import android.content.Context
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.centerLeft
@@ -19,7 +20,6 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.test.core.app.ApplicationProvider
-import java.time.LocalDate
 import jp.co.deltana.hitoset.data.Backup
 import jp.co.deltana.hitoset.data.BackupData
 import jp.co.deltana.hitoset.data.Records
@@ -30,9 +30,9 @@ import jp.co.deltana.hitoset.model.Exercises
 import jp.co.deltana.hitoset.model.Kind
 import jp.co.deltana.hitoset.model.Metric
 import jp.co.deltana.hitoset.model.SetRecord
-import jp.co.deltana.hitoset.model.WeightUnit
 import jp.co.deltana.hitoset.model.progress
 import jp.co.deltana.hitoset.model.text
+import jp.co.deltana.hitoset.ui.LocalToday
 import jp.co.deltana.hitoset.ui.ProgressScreen
 import jp.co.deltana.hitoset.ui.WorkoutTheme
 import kotlinx.coroutines.runBlocking
@@ -46,22 +46,10 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
-private fun id(n: Int) = "00000000-0000-0000-0000-%012d".format(n)
 private fun custom(n: Int, name: String, kind: Kind) =
-    Exercise(CUSTOM_ID_PREFIX + id(n), name, kind)
+    Exercise(CUSTOM_ID_PREFIX + testId(n), name, kind)
 private fun Exercise.named(name: String) = copy(name = name)
 private val invertedRow = custom(900, "斜め懸垂", Kind.BODYWEIGHT)
-private fun set(
-    n: Int,
-    date: LocalDate,
-    exerciseId: String = "bench-press",
-    grams: Long? = 40000,
-    reps: Int? = 8,
-    seconds: Int? = null,
-    warmup: Boolean = false,
-    createdAt: Long = 1_700_000_000_000L + n * 1000L,
-    unit: WeightUnit? = grams?.let { WeightUnit.KG }
-) = SetRecord(id(n), date, exerciseId, grams, unit, reps, seconds, null, warmup, createdAt)
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [26, 35], qualifiers = "ja")
@@ -80,7 +68,7 @@ class CustomExerciseTest {
     }
 
     @Test fun setOfAnAddedExerciseIsSavedOnlyAfterTheExerciseExists() = runBlocking<Unit> {
-        val row = set(1, ymd("2026-11-01"), invertedRow.id, grams = null)
+        val row = testSet(1, ymd("2026-11-01"), invertedRow.id, weightMilli = null)
         assertStateError("unknown custom exercise", R.string.err_unknown_exercise) {
             runBlocking { records.save(row, false) }
         }
@@ -113,7 +101,7 @@ class CustomExerciseTest {
 
     @Test fun renameKeepsRecordsButKindIsFixedAndNamesStayUnique() = runBlocking<Unit> {
         records.saveExercise(invertedRow)
-        val row = set(1, ymd("2026-11-01"), invertedRow.id, grams = null)
+        val row = testSet(1, ymd("2026-11-01"), invertedRow.id, weightMilli = null)
         records.save(row, false)
         records.saveExercise(invertedRow.named("インバーテッドロウ"))
         assertEquals("インバーテッドロウ", records.allExercises().last().name)
@@ -133,7 +121,7 @@ class CustomExerciseTest {
 
     @Test fun onlyAnUnusedExerciseCanBeDeleted() = runBlocking<Unit> {
         records.saveExercise(invertedRow)
-        val row = set(1, ymd("2026-11-01"), invertedRow.id, grams = null)
+        val row = testSet(1, ymd("2026-11-01"), invertedRow.id, weightMilli = null)
         records.save(row, false)
         assertInputError("exercise in use", R.string.err_exercise_in_use) {
             runBlocking { records.deleteExercise(invertedRow.id) }
@@ -145,7 +133,7 @@ class CustomExerciseTest {
     }
 
     @Test fun backupWithoutAddedExercisesHasAnEmptyList() = runBlocking<Unit> {
-        records.save(set(1, ymd("2026-11-01")), false)
+        records.save(testSet(1, ymd("2026-11-01")), false)
         val text = Backup.encode(records.backup())
         assertTrue(text.contains("\"version\":1"))
         assertTrue(org.json.JSONObject(text).getJSONArray("exercises").length() == 0)
@@ -153,8 +141,8 @@ class CustomExerciseTest {
 
     @Test fun backupCarriesAddedExercisesToAnotherDevice() = runBlocking<Unit> {
         records.saveExercise(invertedRow)
-        records.save(set(1, ymd("2026-11-01"), invertedRow.id, grams = null), false)
-        records.save(set(2, ymd("2026-11-01")), false)
+        records.save(testSet(1, ymd("2026-11-01"), invertedRow.id, weightMilli = null), false)
+        records.save(testSet(2, ymd("2026-11-01")), false)
         val text = Backup.encode(records.backup())
         assertTrue(text.contains("\"version\":1"))
         val other = WorkoutDb.open(context, null)
@@ -170,18 +158,17 @@ class CustomExerciseTest {
 
     @Test fun restoreReplacesAddedExercisesAndKeepsTheBuiltInOnes() = runBlocking<Unit> {
         records.saveExercise(invertedRow)
-        records.save(set(1, ymd("2026-11-01"), invertedRow.id, grams = null), false)
+        records.save(testSet(1, ymd("2026-11-01"), invertedRow.id, weightMilli = null), false)
         val extra = custom(902, "マッスルアップ", Kind.BODYWEIGHT)
-        records.restore(
-            BackupData(listOf(set(2, ymd("2026-11-02"), extra.id, grams = null)), listOf(extra))
-        )
+        val extraRow = testSet(2, ymd("2026-11-02"), extra.id, weightMilli = null)
+        records.restore(BackupData(listOf(extraRow), listOf(extra)))
         assertEquals(Exercises.builtIn + extra, records.allExercises())
         assertEquals(listOf(extra.id), records.all().map { it.exerciseId })
     }
 
     @Test fun restoredCustomWithBuiltInNameCoexistsAndSavesUnchanged() = runBlocking<Unit> {
         val legacy = custom(903, "懸垂", Kind.BODYWEIGHT)
-        val row = set(1, ymd("2026-11-01"), legacy.id, grams = null)
+        val row = testSet(1, ymd("2026-11-01"), legacy.id, weightMilli = null)
         records.restore(BackupData(listOf(row), listOf(legacy)))
         assertEquals(Exercises.builtIn + legacy, records.allExercises())
         assertEquals(listOf(row), records.all())
@@ -200,19 +187,25 @@ class CustomExerciseTest {
 class ProgressScreenTest {
     @get:Rule val compose = createComposeRule()
     private val bench = builtIn("bench-press")
+    private val today = "2026-11-10"
+    private fun show(exercise: Exercise, rows: List<SetRecord>) = compose.setContent {
+        CompositionLocalProvider(LocalToday provides ymd(today)) {
+            WorkoutTheme { ProgressScreen(exercise, rows) }
+        }
+    }
 
     @Test fun oneWeightedSetDoesNotHideBodyweightDays() {
         val squat = builtIn("bodyweight-squat")
         val rows =
             listOf(
-                set(1, ymd("2026-11-01"), squat.id, null, 20),
-                set(2, ymd("2026-11-02"), squat.id, null, 25),
-                set(3, ymd("2026-11-03"), squat.id, 10000, 12)
+                testSet(1, ymd("2026-11-01"), squat.id, null, 20),
+                testSet(2, ymd("2026-11-02"), squat.id, null, 25),
+                testSet(3, ymd("2026-11-03"), squat.id, 10000, 12)
             )
         val p = progress(rows, squat)
         assertEquals(Metric.MAX_REPS, p.metric)
         assertEquals(listOf(20L, 25L, 12L), p.points.map { it.value })
-        compose.setContent { WorkoutTheme { ProgressScreen(squat, rows) } }
+        show(squat, rows)
         compose.onNodeWithText("自己ベスト（最大回数）").assertExists()
         compose.onAllNodes(hasText("推定1RM", substring = true)).assertCountEquals(0)
     }
@@ -220,27 +213,27 @@ class ProgressScreenTest {
     @Test fun screenShowsBestEstimateChartAndDays() {
         val rows =
             listOf(
-                set(1, ymd("2026-11-03"), grams = 45000, reps = 6),
-                set(2, ymd("2026-11-01"), grams = 40000, reps = 8)
+                testSet(1, ymd("2026-11-03"), weightMilli = 45000, reps = 6),
+                testSet(2, ymd("2026-11-01"), weightMilli = 40000, reps = 8)
             )
-        compose.setContent { WorkoutTheme { ProgressScreen(bench, rows) } }
+        show(bench, rows)
         compose.onNodeWithText("自己ベスト（最大重量）").assertExists()
         compose.onAllNodesWithText("45 kg").onFirst().assertExists()
-        compose.onNodeWithText("推定1RM 約 54 kg（${ja("2026-11-03")} の 45 kg × 6回から）").assertExists()
+        compose.onNodeWithText(
+            "推定1RM 約 54 kg（${ja("2026-11-03", today)} の 45 kg × 6回から）"
+        ).assertExists()
         compose.onNodeWithContentDescription(
             "最大重量の推移。2日分。最初 40 kg、最新 45 kg、最高 45 kg"
         ).assertExists()
-        compose.onNodeWithText("${ja("2026-11-03")}・45 kg").assertExists()
+        compose.onNodeWithText("${ja("2026-11-03", today)}・45 kg").assertExists()
         compose.onNodeWithTag("chart").performTouchInput { click(centerLeft) }
-        compose.onNodeWithText("${ja("2026-11-01")}・40 kg").assertExists()
+        compose.onNodeWithText("${ja("2026-11-01", today)}・40 kg").assertExists()
         compose.onNodeWithTag("progress").performScrollToIndex(3)
         compose.onNodeWithText("2日分の記録").assertExists()
     }
 
     @Test fun oneDayExplainsTheMissingChart() {
-        compose.setContent {
-            WorkoutTheme { ProgressScreen(bench, listOf(set(1, ymd("2026-11-01")))) }
-        }
+        show(bench, listOf(testSet(1, ymd("2026-11-01"))))
         compose.onNodeWithText("2日分の記録がたまると、ここに推移のグラフが出ます。").assertExists()
         compose.onNodeWithTag("chart").assertDoesNotExist()
     }

@@ -64,7 +64,17 @@ class AppFlowTest {
         vm.rows.size == n
     }
 
-    @Test fun recordTodayThenReadAndEditItFromTheHistory() {
+    private fun seedBenchToday(count: Int) {
+        gone("記録を読み込んでいます")
+        compose.closePicker()
+        val today = LocalDate.now()
+        compose.runOnIdle {
+            (1..count).forEach { vm.save(testSet(it, today, reps = 10), false) {} }
+        }
+        awaitRows(count)
+    }
+
+    @Test fun firstRecordStartsFromThePickerAndRepeatsWithOneTap() {
         gone("記録を読み込んでいます")
         shown("種目名で検索") // Nothing recorded yet, so the picker opens by itself.
         compose.startSet()
@@ -77,7 +87,10 @@ class AppFlowTest {
         compose.awaitSetLines(2)
         compose.onAllNodesWithText("40 kg × 10回").assertCountEquals(2)
         compose.runOnIdle { org.junit.Assert.assertNull(vm.notice) }
+    }
 
+    @Test fun aHistoryDayOpensReadOnlyAndEditsInPlace() {
+        seedBenchToday(2)
         // 履歴: a list of days; a day opens read-only.
         compose.onNodeWithText("履歴").performClick()
         compose.onNodeWithText("ベンチプレス ×2").assertExists()
@@ -105,8 +118,13 @@ class AppFlowTest {
         compose.onNodeWithContentDescription("1 セット目").assertHasNoClickAction()
         compose.onNodeWithContentDescription("履歴に戻る").performClick()
         compose.onNodeWithText("ベンチプレス ×1").assertExists()
+    }
 
+    @Test fun historyByExerciseLeadsToProgressAndBack() {
+        seedBenchToday(1)
+        val day = vm.rows.single().date
         // 種目: the way into progress.
+        compose.onNodeWithText("履歴").performClick()
         compose.onNodeWithText("種目別").performClick()
         compose.onNodeWithText("最終 ${ja(day.toString(), day.toString())}・1日分").assertExists()
         compose.onNodeWithText("ベンチプレス").performClick()
@@ -115,9 +133,13 @@ class AppFlowTest {
         compose.onNodeWithText("履歴").assertDoesNotExist()
         compose.onNodeWithContentDescription("戻る").performClick()
         compose.onNodeWithText("最終 ${ja(day.toString(), day.toString())}・1日分").assertExists()
+    }
 
+    @Test fun settingsOpenFromTheRecordTabAndLeadBackToIt() {
+        gone("記録を読み込んでいます")
+        compose.closePicker()
         // Settings sit in the record tab's top bar, not on a tab, and lead back to it.
-        compose.onNodeWithText("記録").performClick()
+        compose.onNodeWithTag("records").assertExists()
         compose.onNodeWithContentDescription("設定").performClick()
         compose.onNodeWithText("バックアップを保存").assertExists()
         compose.onNodeWithText("新しい種目の重量単位").assertDoesNotExist()

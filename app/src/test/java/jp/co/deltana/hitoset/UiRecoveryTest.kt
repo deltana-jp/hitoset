@@ -2,6 +2,7 @@ package jp.co.deltana.hitoset
 
 import android.app.Application
 import android.net.Uri
+import android.os.Looper
 import android.os.Parcel
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isEnabled
@@ -39,6 +40,170 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+
+private fun restoredHandle(handle: SavedStateHandle): SavedStateHandle {
+    val parcel = Parcel.obtain()
+    return try {
+        parcel.writeBundle(handle.savedStateProvider().saveState())
+        parcel.setDataPosition(0)
+        val state = parcel.readBundle(Application::class.java.classLoader)
+        SavedStateHandle.createHandle(state, null)
+    } finally {
+        parcel.recycle()
+    }
+}
+
+/** Saved state of the real ViewModel over an in-memory database, without any screen. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35])
+class ViewModelSavedStateTest {
+    private val app: Application get() = ApplicationProvider.getApplicationContext()
+    private lateinit var db: WorkoutDb
+    private lateinit var vm: WorkoutViewModel
+    private lateinit var saved: SavedStateHandle
+
+    @Before fun launch() {
+        db = WorkoutDb.open(app, null)
+        saved = SavedStateHandle()
+        vm = WorkoutViewModel(app, db, saved)
+        awaitMain { vm.ready }
+        assertTrue(vm.rows.isEmpty())
+    }
+
+    @After fun close() {
+        vm.viewModelScope.cancel()
+        db.close()
+    }
+
+    private fun awaitMain(condition: () -> Boolean) {
+        val deadline = System.currentTimeMillis() + 15000
+        while (true) {
+            shadowOf(Looper.getMainLooper()).idle()
+            if (condition()) return
+            check(System.currentTimeMillis() < deadline) { "Timed out" }
+            Thread.sleep(10)
+        }
+    }
+
+    @Test fun processRecreationRestoresSelectionSideAndDraftsAndRestoreClearsDrafts() {
+        val day = ymd("2026-10-06")
+        val exerciseId = "one-arm-dumbbell-row"
+        val key = DraftKey(day, exerciseId, Side.LEFT)
+        val otherKey = DraftKey(day.plusDays(1), "custom|exercise", null)
+        val draft = Draft(weight = "22.5", weightUnit = WeightUnit.LB, reps = "8")
+        vm.select(day, exerciseId)
+        vm.chooseSide(exerciseId, Side.LEFT)
+        vm.updateDraft(key.date, key.exerciseId, key.side, draft)
+        vm.updateDraft(otherKey.date, otherKey.exerciseId, otherKey.side, Draft(seconds = "45"))
+        fun assertStandardValue(value: Any?) {
+            when (value) {
+                is String -> Unit
+
+                is List<*> -> value.forEach(::assertStandardValue)
+
+                is Map<*, *> -> value.forEach { (key, entry) ->
+                    assertStandardValue(key)
+                    assertStandardValue(entry)
+                }
+
+                else -> throw AssertionError(
+                    "Unexpected saved value: ${value?.javaClass?.name}"
+                )
+            }
+        }
+        val state = saved.savedStateProvider().saveState()
+        @Suppress("DEPRECATION")
+        state.keySet().forEach { assertStandardValue(state.get(it)) }
+        val handle = restoredHandle(saved)
+        val restored = WorkoutViewModel(app, db, handle)
+        try {
+            assertEquals(exerciseId, restored.selected[day])
+            assertEquals(Side.LEFT, restored.sides[exerciseId])
+            assertEquals(vm.drafts.toMap(), restored.drafts.toMap())
+            assertEquals(draft, restored.drafts[key])
+            assertEquals(Draft(seconds = "45"), restored.drafts[otherKey])
+            val uri = Uri.parse("content://jp.co.deltana.hitoset.test/recovery-backup")
+            shadowOf(app.contentResolver).registerInputStream(
+                uri,
+                Backup.encode(BackupData(emptyList(), emptyList())).byteInputStream()
+            )
+            restored.previewImport(uri)
+            awaitMain { !restored.isBackupRunning }
+            assertNull(restored.error)
+            assertNotNull(restored.pendingImport)
+            restored.restore()
+            awaitMain { !restored.isBackupRunning }
+            assertNull(restored.error)
+            assertTrue(restored.drafts.isEmpty())
+            val recreated = WorkoutViewModel(app, db, restoredHandle(handle))
+            try {
+                assertTrue(recreated.drafts.isEmpty())
+            } finally {
+                recreated.viewModelScope.cancel()
+            }
+        } finally {
+            restored.viewModelScope.cancel()
+        }
+    }
+
+    @Test fun draftsKeepThe32MostRecentlyUpdatedKeysAcrossRecreation() {
+        val day = ymd("2026-10-06")
+        repeat(32) { offset ->
+            vm.updateDraft(day.plusDays(offset.toLong()), "bench-press", null, Draft(reps = "8"))
+        }
+        vm.updateDraft(day, "bench-press", null, Draft(reps = "9"))
+        vm.updateDraft(day.plusDays(32), "bench-press", null, Draft(reps = "10"))
+        assertEquals(32, vm.drafts.size)
+        assertNull(vm.drafts[DraftKey(day.plusDays(1), "bench-press", null)])
+        val restored = WorkoutViewModel(app, db, restoredHandle(saved))
+        try {
+            assertEquals(vm.drafts.toMap(), restored.drafts.toMap())
+            restored.updateDraft(day.plusDays(33), "bench-press", null, Draft(reps = "11"))
+            assertEquals(32, restored.drafts.size)
+            assertEquals("9", restored.drafts[DraftKey(day, "bench-press", null)]?.reps)
+            assertNull(restored.drafts[DraftKey(day.plusDays(2), "bench-press", null)])
+        } finally {
+            restored.viewModelScope.cancel()
+        }
+    }
+
+    @Test fun malformedSavedStateIsIgnored() {
+        val key = DraftKey(ymd("2026-10-06"), "custom|exercise", null)
+        val draft = Draft(reps = "8")
+        val valid = arrayListOf("2026-10-06", "custom|exercise", "", "", "KG", "8", "", "", "")
+        val handles = listOf(
+            SavedStateHandle(
+                mapOf("selected" to "wrong type", "sides" to 1, "drafts" to "wrong type")
+            ),
+            SavedStateHandle(
+                mapOf(
+                    "selected" to hashMapOf("invalid date" to "bench-press", 1 to "plank"),
+                    "sides" to hashMapOf("bench-press" to "INVALID", "plank" to 1),
+                    "drafts" to arrayListOf(
+                        valid,
+                        arrayListOf("2026-10-07", "bench-press", "", "", "KG", 8, "", "", ""),
+                        arrayListOf("2026-10-07", "bench-press"),
+                        ArrayList(valid).apply { this[0] = "invalid date" },
+                        ArrayList(valid).apply { this[2] = "INVALID" },
+                        ArrayList(valid).apply { this[4] = "INVALID" },
+                        "not a list"
+                    )
+                )
+            )
+        )
+        handles.forEachIndexed { index, handle ->
+            val restored = WorkoutViewModel(app, db, handle)
+            try {
+                assertTrue(restored.selected.isEmpty())
+                assertTrue(restored.sides.isEmpty())
+                val expected = if (index == 0) emptyMap() else mapOf(key to draft)
+                assertEquals(expected, restored.drafts)
+            } finally {
+                restored.viewModelScope.cancel()
+            }
+        }
+    }
+}
 
 /** Exercises the real ViewModel and Room connection behind the app's screens. */
 @RunWith(RobolectricTestRunner::class)
@@ -86,171 +251,6 @@ class UiRecoveryTest {
         assertEquals(count, countRows())
     }
 
-    private fun restoredHandle(handle: SavedStateHandle): SavedStateHandle {
-        val parcel = Parcel.obtain()
-        return try {
-            parcel.writeBundle(handle.savedStateProvider().saveState())
-            parcel.setDataPosition(0)
-            val state = parcel.readBundle(Application::class.java.classLoader)
-            SavedStateHandle.createHandle(state, null)
-        } finally {
-            parcel.recycle()
-        }
-    }
-
-    @Test fun processRecreationRestoresSelectionSideAndDraftsAndRestoreClearsDrafts() {
-        val app = ApplicationProvider.getApplicationContext<Application>()
-        val day = ymd("2026-10-06")
-        val exerciseId = "one-arm-dumbbell-row"
-        val key = DraftKey(day, exerciseId, Side.LEFT)
-        val otherKey = DraftKey(day.plusDays(1), "custom|exercise", null)
-        val draft = Draft(weight = "22.5", weightUnit = WeightUnit.LB, reps = "8")
-        compose.runOnIdle {
-            vm.select(day, exerciseId)
-            vm.chooseSide(exerciseId, Side.LEFT)
-            vm.updateDraft(key.date, key.exerciseId, key.side, draft)
-            vm.updateDraft(otherKey.date, otherKey.exerciseId, otherKey.side, Draft(seconds = "45"))
-        }
-        compose.runOnIdle {
-            fun assertStandardValue(value: Any?) {
-                when (value) {
-                    is String -> Unit
-
-                    is List<*> -> value.forEach(::assertStandardValue)
-
-                    is Map<*, *> -> value.forEach { (key, entry) ->
-                        assertStandardValue(key)
-                        assertStandardValue(entry)
-                    }
-
-                    else -> throw AssertionError(
-                        "Unexpected saved value: ${value?.javaClass?.name}"
-                    )
-                }
-            }
-            val state = saved.savedStateProvider().saveState()
-            @Suppress("DEPRECATION")
-            state.keySet().forEach { assertStandardValue(state.get(it)) }
-            val entries = saved.get<ArrayList<ArrayList<String>>>("drafts")!!
-            assertEquals(
-                arrayListOf("2026-10-06", exerciseId, "LEFT", "22.5", "LB", "8", "", "", ""),
-                entries.first()
-            )
-        }
-        val handle = compose.runOnIdle { restoredHandle(saved) }
-        val restored = compose.runOnIdle { WorkoutViewModel(app, db, handle) }
-        try {
-            compose.runOnIdle {
-                assertEquals(exerciseId, restored.selected[day])
-                assertEquals(Side.LEFT, restored.sides[exerciseId])
-                assertEquals(vm.drafts.toMap(), restored.drafts.toMap())
-                assertEquals(draft, restored.drafts[key])
-            }
-            val uri = Uri.parse("content://jp.co.deltana.hitoset.test/recovery-backup")
-            shadowOf(app.contentResolver).registerInputStream(
-                uri,
-                Backup.encode(BackupData(emptyList(), emptyList())).byteInputStream()
-            )
-            compose.runOnIdle { restored.previewImport(uri) }
-            compose.waitUntil(15000) {
-                compose.onAllNodes(isRoot()).fetchSemanticsNodes()
-                !restored.isBackupRunning
-            }
-            compose.runOnIdle {
-                assertNull(restored.error)
-                assertNotNull(restored.pendingImport)
-                restored.restore()
-            }
-            compose.waitUntil(15000) {
-                compose.onAllNodes(isRoot()).fetchSemanticsNodes()
-                !restored.isBackupRunning
-            }
-            compose.runOnIdle {
-                assertNull(restored.error)
-                assertTrue(restored.drafts.isEmpty())
-                val recreated = WorkoutViewModel(app, db, restoredHandle(handle))
-                try {
-                    assertTrue(recreated.drafts.isEmpty())
-                } finally {
-                    recreated.viewModelScope.cancel()
-                }
-            }
-        } finally {
-            compose.runOnIdle { restored.viewModelScope.cancel() }
-        }
-    }
-
-    @Test fun draftsKeepThe32MostRecentlyUpdatedKeysAcrossRecreation() {
-        val app = ApplicationProvider.getApplicationContext<Application>()
-        val day = ymd("2026-10-06")
-        compose.runOnIdle {
-            repeat(32) { offset ->
-                vm.updateDraft(
-                    day.plusDays(offset.toLong()),
-                    "bench-press",
-                    null,
-                    Draft(reps = "8")
-                )
-            }
-            vm.updateDraft(day, "bench-press", null, Draft(reps = "9"))
-            vm.updateDraft(day.plusDays(32), "bench-press", null, Draft(reps = "10"))
-            assertEquals(32, vm.drafts.size)
-            assertNull(vm.drafts[DraftKey(day.plusDays(1), "bench-press", null)])
-        }
-        val restored = compose.runOnIdle { WorkoutViewModel(app, db, restoredHandle(saved)) }
-        try {
-            compose.runOnIdle {
-                assertEquals(vm.drafts.toMap(), restored.drafts.toMap())
-                restored.updateDraft(day.plusDays(33), "bench-press", null, Draft(reps = "11"))
-                assertEquals(32, restored.drafts.size)
-                assertEquals("9", restored.drafts[DraftKey(day, "bench-press", null)]?.reps)
-                assertNull(restored.drafts[DraftKey(day.plusDays(2), "bench-press", null)])
-            }
-        } finally {
-            compose.runOnIdle { restored.viewModelScope.cancel() }
-        }
-    }
-
-    @Test fun malformedSavedStateIsIgnored() {
-        val app = ApplicationProvider.getApplicationContext<Application>()
-        val key = DraftKey(ymd("2026-10-06"), "custom|exercise", null)
-        val draft = Draft(reps = "8")
-        val valid = arrayListOf("2026-10-06", "custom|exercise", "", "", "KG", "8", "", "", "")
-        val handles = listOf(
-            SavedStateHandle(
-                mapOf("selected" to "wrong type", "sides" to 1, "drafts" to "wrong type")
-            ),
-            SavedStateHandle(
-                mapOf(
-                    "selected" to hashMapOf("invalid date" to "bench-press", 1 to "plank"),
-                    "sides" to hashMapOf("bench-press" to "INVALID", "plank" to 1),
-                    "drafts" to arrayListOf(
-                        valid,
-                        arrayListOf("2026-10-07", "bench-press", "", "", "KG", 8, "", "", ""),
-                        arrayListOf("2026-10-07", "bench-press"),
-                        ArrayList(valid).apply { this[0] = "invalid date" },
-                        ArrayList(valid).apply { this[2] = "INVALID" },
-                        ArrayList(valid).apply { this[4] = "INVALID" },
-                        "not a list"
-                    )
-                )
-            )
-        )
-        handles.forEachIndexed { index, handle ->
-            compose.runOnIdle {
-                val restored = WorkoutViewModel(app, db, handle)
-                try {
-                    assertTrue(restored.selected.isEmpty())
-                    assertTrue(restored.sides.isEmpty())
-                    val expected = if (index == 0) emptyMap() else mapOf(key to draft)
-                    assertEquals(expected, restored.drafts)
-                } finally {
-                    restored.viewModelScope.cancel()
-                }
-            }
-        }
-    }
-
     @Test fun failedInsertKeepsDraftAndRetryPersistsExactlyOnce() {
         // Fail at SQLite INSERT, after UI validation and through the actual Room transaction.
         database().let { db ->
@@ -292,7 +292,14 @@ class UiRecoveryTest {
             assertEquals(22500L, vm.rows.single().weightMilli)
             assertEquals(WeightUnit.KG, vm.rows.single().weightUnit)
             assertEquals(8, vm.rows.single().reps)
-            assertTrue(saved.get<List<*>>("drafts").orEmpty().isEmpty())
+            assertTrue(vm.drafts.isEmpty())
+            val app = ApplicationProvider.getApplicationContext<Application>()
+            val recreated = WorkoutViewModel(app, db, restoredHandle(saved))
+            try {
+                assertTrue(recreated.drafts.isEmpty())
+            } finally {
+                recreated.viewModelScope.cancel()
+            }
         }
         database().let { db ->
             db.query("SELECT weightMilli, weightUnit, reps FROM sets").use { cursor ->

@@ -283,12 +283,21 @@ class RecordsTest {
         val name = "restart-${UUID.randomUUID()}.db"
         val fileDb = WorkoutDb.open(context, name)
         val a = sample()
-        Records(fileDb).save(a, false)
-        fileDb.close()
-        val reopened = WorkoutDb.open(context, name)
-        assertEquals(a, Records(reopened).all().single())
-        reopened.close()
-        context.deleteDatabase(name)
+        try {
+            try {
+                Records(fileDb).save(a, false)
+            } finally {
+                fileDb.close()
+            }
+            val reopened = WorkoutDb.open(context, name)
+            try {
+                assertEquals(a, Records(reopened).all().single())
+            } finally {
+                reopened.close()
+            }
+        } finally {
+            context.deleteDatabase(name)
+        }
         Unit
     }
 

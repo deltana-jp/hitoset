@@ -21,6 +21,7 @@ import jp.co.deltana.hitoset.data.Records
 import jp.co.deltana.hitoset.model.Exercise
 import jp.co.deltana.hitoset.model.Exercises
 import jp.co.deltana.hitoset.model.SetRecord
+import jp.co.deltana.hitoset.model.WeightUnit
 import jp.co.deltana.hitoset.model.text
 import jp.co.deltana.hitoset.ui.dateText
 import jp.co.deltana.hitoset.ui.label
@@ -32,6 +33,30 @@ suspend fun Records.restore(sets: List<SetRecord>): Int = restore(BackupData(set
 
 // A date written the ISO way.
 fun ymd(text: String): LocalDate = LocalDate.parse(text)
+
+fun testId(n: Int): String = "00000000-0000-0000-0000-%012d".format(n)
+fun testSet(
+    n: Int,
+    date: LocalDate,
+    exerciseId: String = "bench-press",
+    weightMilli: Long? = 40000,
+    reps: Int? = 8,
+    seconds: Int? = null,
+    warmup: Boolean = false,
+    createdAt: Long = 1_700_000_000_000L + n * 1000L,
+    weightUnit: WeightUnit? = weightMilli?.let { WeightUnit.KG }
+) = SetRecord(
+    testId(n),
+    date,
+    exerciseId,
+    weightMilli,
+    weightUnit,
+    reps,
+    seconds,
+    null,
+    warmup,
+    createdAt
+)
 
 // A built-in exercise by id.
 val builtIns = Exercises.builtIn.associateBy { it.id }

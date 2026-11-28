@@ -41,10 +41,8 @@ import org.robolectric.annotation.Config
 
 /** English is the default language; Japanese is selected by the ja locale. */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [35], qualifiers = "en-h800dp")
+@Config(sdk = [35])
 class LocalizationTest {
-    @get:Rule val compose = createAndroidComposeRule<MainActivity>()
-
     private fun resources(locale: Locale): Resources {
         val context: Context = ApplicationProvider.getApplicationContext()
         val config = Configuration(context.resources.configuration).apply { setLocale(locale) }
@@ -184,6 +182,9 @@ class LocalizationTest {
                 Kind.BODYWEIGHT
             )
         assertEquals(own.nameIn(Lang.JA), own.nameIn(Lang.EN))
+    }
+
+    @Test fun datesAndMetricsFollowLocale() {
         // Dates follow the language and leave out the current year; the exact separators are the locale's to choose.
         val today = ymd("2026-11-19")
         dateText(ymd("2026-10-31"), today, Locale.JAPANESE, weekday = true).let {
@@ -210,6 +211,12 @@ class LocalizationTest {
             Metric.TOTAL_DURATION.text(75).resolve(resources(Locale.ENGLISH))
         )
     }
+}
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35], qualifiers = "en-h800dp")
+class EnglishAppFlowTest {
+    @get:Rule val compose = createAndroidComposeRule<MainActivity>()
 
     @Test fun englishAppFlow() {
         compose.waitUntil(15000) {
