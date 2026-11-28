@@ -59,8 +59,6 @@
     <string name="err_load_records">記録を読み込めません。アプリを再起動してください。%1$s</string>
     <string name="err_failed">もう一度お試しください。\n%1$s</string>
     <string name="err_failed_generic">もう一度お試しください。</string>
-    <string name="notice_edited">編集しました</string>
-    <string name="notice_saved">1セット記録しました</string>
     <string name="notice_deleted">削除しました</string>
     <string name="undo">元に戻す</string>
     <string name="notice_exported">バックアップを書き出しました</string>
@@ -110,8 +108,6 @@
     <string name="err_kind_fixed">記録方法はあとから変更できません</string>
     <string name="err_exercise_in_use">記録がある種目は削除できません</string>
     <string name="err_duplicate_exercise_id">種目IDが重複しています</string>
-    <string name="notice_exercise_saved">種目を保存しました</string>
-    <string name="notice_exercise_deleted">種目を削除しました</string>
     <string name="no_records_yet">まだ記録がありません。</string>
     <string name="best_title">自己ベスト（%1$s）</string>
     <string name="metric_max_weight">最大重量</string>

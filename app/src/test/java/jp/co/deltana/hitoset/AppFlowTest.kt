@@ -76,7 +76,7 @@ class AppFlowTest {
         compose.onNodeWithText("記録する").performClick()
         compose.awaitSetLines(2)
         compose.onAllNodesWithText("40 kg × 10回").assertCountEquals(2)
-        compose.onNodeWithText("1セット記録しました").assertDoesNotExist()
+        compose.runOnIdle { org.junit.Assert.assertNull(vm.notice) }
 
         // 履歴: a list of days; a day opens read-only.
         compose.onNodeWithText("履歴").performClick()
@@ -199,9 +199,16 @@ class AppFlowTest {
             }
         }
         awaitRows(3)
+        val recordBoundsBefore =
+            compose.onNodeWithText("記録する").fetchSemanticsNode().boundsInRoot
         compose.onNodeWithContentDescription("1 セット目").performClick()
         compose.onNodeWithText("削除").performClick()
         awaitRows(2)
+        val undoBounds = compose.onNodeWithText("元に戻す").fetchSemanticsNode().boundsInRoot
+        val recordBoundsDuringNotice =
+            compose.onNodeWithText("記録する").fetchSemanticsNode().boundsInRoot
+        org.junit.Assert.assertEquals(recordBoundsBefore, recordBoundsDuringNotice)
+        org.junit.Assert.assertFalse(undoBounds.overlaps(recordBoundsDuringNotice))
         compose.onNodeWithText("元に戻す").performClick()
         awaitRows(3)
         compose.runOnIdle {
@@ -327,14 +334,14 @@ class AppFlowTest {
     }
 
     // Dismissing the values sheet without Apply discards unsaved changes, and editing the latest
-    // recorded set flows straight into the dock for the next set.
-    @Test fun dismissedSheetDiscardsDraftAndEditedLatestSetUpdatesDock() {
+    // recorded set flows straight into the panel for the next set.
+    @Test fun dismissedSheetDiscardsDraftAndEditedLatestSetUpdatesPanel() {
         gone("記録を読み込んでいます")
         compose.startSet()
         compose.enterValues("重量（kg）" to "40", "回数" to "10")
         compose.onNodeWithText("記録する").performClick()
         compose.awaitSetLines(1)
-        // Dismissing the sheet with an invalid or unapplied value leaves the dock at 40 kg.
+        // Dismissing the sheet with an invalid or unapplied value leaves the panel at 40 kg.
         compose.onNode(hasClickLabel("値を変える")).performClick()
         compose.onNodeWithText("重量（kg）").performTextReplacement("")
         compose.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsActions.Dismiss))
@@ -342,7 +349,7 @@ class AppFlowTest {
             .performSemanticsAction(SemanticsActions.Dismiss)
         gone("決定")
         compose.onNodeWithText("40 kg").assertExists()
-        // Editing the latest set updates the dock without needing to reopen the sheet.
+        // Editing the latest set updates the panel without needing to reopen the sheet.
         compose.onNodeWithContentDescription("1 セット目").performClick()
         compose.onNodeWithText("重量（kg）").performTextReplacement("45")
         compose.onNodeWithText("保存する").performClick()
@@ -360,8 +367,8 @@ class AppFlowTest {
             .assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.ContentDescription))
     }
 
-    // Backfilling a past day keeps its own draft without leaking into today's dock.
-    @Test fun pastDayRecordingDoesNotLeakDraftIntoTodayDock() {
+    // Backfilling a past day keeps its own draft without leaking into today's panel.
+    @Test fun pastDayRecordingDoesNotLeakDraftIntoTodayPanel() {
         gone("記録を読み込んでいます")
         val today = LocalDate.now()
         val past = today.minusDays(5)
@@ -400,7 +407,7 @@ class AppFlowTest {
         }
         awaitRows(2)
         compose.onNodeWithText("60 kg").assertExists()
-        // Record a 35 kg set on the past day via History; initial dock value comes from <= past (30 kg), not today's 60 kg.
+        // Record a 35 kg set on the past day via History; initial panel value comes from <= past (30 kg), not today's 60 kg.
         compose.onNodeWithText("履歴").performClick()
         compose.onNodeWithText(dateText(past, today, Locale.JAPANESE, weekday = true))
             .performClick()
@@ -409,7 +416,7 @@ class AppFlowTest {
         compose.enterValues("重量（kg）" to "35", "回数" to "8")
         compose.onNodeWithText("記録する").performClick()
         awaitRows(3)
-        // Past day shows 35 kg, and editing that set updates the past day's dock to 40 kg without affecting Today's 60 kg.
+        // Past day shows 35 kg, and editing that set updates the past day's panel to 40 kg without affecting Today's 60 kg.
         compose.onNodeWithText("35 kg").assertExists()
         compose.onNodeWithContentDescription("2 セット目").performClick()
         compose.onNodeWithText("重量（kg）").performTextReplacement("40")
@@ -447,5 +454,34 @@ class AppFlowTest {
                 .fetchSemanticsNodes().isNotEmpty()
         }
         compose.onNodeWithText("記録する").assertExists()
+    }
+
+    // Deleting a custom exercise dismisses any pending undo snackbar for a set of that exercise.
+    @Test fun deletingExerciseClearsItsUndoNotice() {
+        gone("記録を読み込んでいます")
+        compose.openPicker()
+        compose.onNodeWithText("新しい種目を作る").performClick()
+        compose.onNodeWithText("種目名").performTextInput("仮の種目")
+        compose.onNodeWithText("自重×回数").performClick()
+        compose.onNodeWithText("種目を保存").performClick()
+        gone("種目名で検索")
+        compose.enterValues("回数" to "5")
+        compose.onNodeWithText("記録する").performClick()
+        awaitRows(1)
+
+        compose.onNodeWithContentDescription("1 セット目").performClick()
+        compose.onNodeWithText("削除").performClick()
+        awaitRows(0)
+        shown("元に戻す")
+
+        compose.openPicker()
+        compose.onNodeWithText("種目名で検索").performTextInput("仮の種目")
+        compose.onNodeWithContentDescription("種目「仮の種目」を編集").performClick()
+        compose.onNodeWithText("この種目を削除").performClick()
+        gone("この種目を削除")
+        compose.closePicker()
+
+        gone("元に戻す")
+        compose.runOnIdle { org.junit.Assert.assertNull(vm.undoable) }
     }
 }

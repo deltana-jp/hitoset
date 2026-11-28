@@ -2,9 +2,11 @@ package jp.co.deltana.hitoset.ui
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -15,6 +17,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -50,7 +54,8 @@ import jp.co.deltana.hitoset.model.summary
     onPickOther: () -> Unit,
     onEdit: (SetRecord) -> Unit,
     onProgress: (String) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    snack: SnackbarHostState? = null
 ) {
     val rows = vm.rows
     val catalog = vm.catalog
@@ -82,50 +87,53 @@ import jp.co.deltana.hitoset.model.summary
     }
 
     Column(modifier) {
-        LazyColumn(Modifier.weight(1f).fillMaxWidth().testTag("records"), state = listState) {
-            item(key = "choices-head") {
-                ChoicesHeader(
-                    showRecentToggle = showChoices,
-                    recentCollapsed = vm.recentCollapsed,
-                    onToggleRecent = vm::toggleRecent,
-                    onPickOther = onPickOther
-                )
-            }
-            if (!vm.recentCollapsed && showChoices) {
-                item(key = "choices") {
-                    ChoiceGrid(choices, dayRows, selectedId) { vm.select(date, it) }
+        Box(Modifier.weight(1f).fillMaxWidth()) {
+            LazyColumn(Modifier.fillMaxSize().testTag("records"), state = listState) {
+                item(key = "choices-head") {
+                    ChoicesHeader(
+                        showRecentToggle = showChoices,
+                        recentCollapsed = vm.recentCollapsed,
+                        onToggleRecent = vm::toggleRecent,
+                        onPickOther = onPickOther
+                    )
                 }
-            }
-            if (exercise == null) {
-                item(key = "pick") {
-                    Button(
-                        onClick = onPickOther,
-                        modifier = Modifier.fillMaxWidth()
-                            .padding(vertical = 16.dp)
-                            .heightIn(min = 56.dp)
-                    ) { Text(stringResource(R.string.picker_title)) }
-                }
-            } else {
-                item(key = "header") {
-                    ExerciseHeader(exercise, sets, reference, onProgress)
-                }
-                if (sets.isEmpty()) {
-                    item(key = "none") {
-                        Text(
-                            stringResource(R.string.record_no_sets),
-                            Modifier.padding(vertical = 12.dp),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                if (!vm.recentCollapsed && showChoices) {
+                    item(key = "choices") {
+                        ChoiceGrid(choices, dayRows, selectedId) { vm.select(date, it) }
                     }
                 }
-                val numbers = sideNumbers(sets)
-                itemsIndexed(sets, key = { _, set -> set.id }) { index, set ->
-                    SetRow(exercise, set, numbers[index], onEdit)
+                if (exercise == null) {
+                    item(key = "pick") {
+                        Button(
+                            onClick = onPickOther,
+                            modifier = Modifier.fillMaxWidth()
+                                .padding(vertical = 16.dp)
+                                .heightIn(min = 56.dp)
+                        ) { Text(stringResource(R.string.picker_title)) }
+                    }
+                } else {
+                    item(key = "header") {
+                        ExerciseHeader(exercise, sets, reference, onProgress)
+                    }
+                    if (sets.isEmpty()) {
+                        item(key = "none") {
+                            Text(
+                                stringResource(R.string.record_no_sets),
+                                Modifier.padding(vertical = 12.dp),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                    val numbers = sideNumbers(sets)
+                    itemsIndexed(sets, key = { _, set -> set.id }) { index, set ->
+                        SetRow(exercise, set, numbers[index], onEdit)
+                    }
                 }
             }
+            if (snack != null) SnackbarHost(snack, Modifier.align(Alignment.BottomCenter))
         }
         if (exercise != null) {
-            RecordDock(
+            RecordPanel(
                 ex = exercise,
                 side = side,
                 date = date,

@@ -170,8 +170,8 @@ class WorkoutViewModel(
         }
     }
 
-    // Clear the dock draft once the recorded set lands as the latest set, so a later edit to it
-    // flows straight back into the dock without flickering.
+    // Clear the panel draft once the recorded set lands as the latest set, so a later edit to it
+    // flows straight back into the panel without flickering.
     private fun reconcilePendingDraftClears(sets: List<SetRecord>) {
         val pending = pendingDraftClears.entries.iterator()
         while (pending.hasNext()) {
@@ -301,7 +301,6 @@ class WorkoutViewModel(
         activeEdits++
         try {
             records.save(set, editing)
-            announce(text(if (editing) R.string.notice_edited else R.string.notice_saved))
             done()
         } finally {
             activeEdits--
@@ -325,7 +324,6 @@ class WorkoutViewModel(
         activeEdits++
         try {
             records.saveExercise(exercise)
-            announce(text(R.string.notice_exercise_saved))
             done()
         } finally {
             activeEdits--
@@ -336,7 +334,7 @@ class WorkoutViewModel(
         activeEdits++
         try {
             records.deleteExercise(id)
-            announce(text(R.string.notice_exercise_deleted))
+            if (undoable?.set?.exerciseId == id) clearNotice()
             done()
         } finally {
             activeEdits--

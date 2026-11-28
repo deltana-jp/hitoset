@@ -120,20 +120,22 @@ class WorkoutDeviceTest {
         record.performClick()
         compose.waitUntil(15000) { vm!!.rows.size == 2 }
         compose.runOnIdle { assertEquals(listOf(10, 10), vm!!.rows.map { it.reps }) }
+        val recordBoundsBefore = record.fetchSemanticsNode().boundsInRoot
         setRow(1).performClick()
         compose.onNodeWithText(label(R.string.reps_label)).performTextReplacement("8")
         compose.onNodeWithText(label(R.string.save)).performClick()
         compose.waitUntil(15000) { vm!!.rows.any { it.reps == 8 } }
-        val notice = compose.onNodeWithText(label(R.string.notice_edited)).assertIsDisplayed()
+        setRow(1).performClick()
+        compose.onNodeWithText(label(R.string.delete)).performClick()
+        compose.waitUntil(15000) { vm!!.rows.size == 1 }
+        val notice = compose.onNodeWithText(label(R.string.notice_deleted)).assertIsDisplayed()
+        assertEquals(recordBoundsBefore, record.fetchSemanticsNode().boundsInRoot)
         assertFalse(
             notice.fetchSemanticsNode().boundsInRoot.overlaps(
                 record.fetchSemanticsNode().boundsInRoot
             )
         )
         capture("notice-visible")
-        setRow(1).performClick()
-        compose.onNodeWithText(label(R.string.delete)).performClick()
-        compose.waitUntil(15000) { vm!!.rows.size == 1 }
         compose.runOnIdle { assertEquals(10, vm!!.rows.single().reps) }
     }
 

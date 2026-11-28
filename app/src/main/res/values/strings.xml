@@ -60,8 +60,6 @@
     <string name="err_load_records">Cannot read records. Please restart the app. %1$s</string>
     <string name="err_failed">Please try again.\n%1$s</string>
     <string name="err_failed_generic">Please try again.</string>
-    <string name="notice_edited">Updated</string>
-    <string name="notice_saved">Recorded 1 set</string>
     <string name="notice_deleted">Deleted</string>
     <string name="undo">Undo</string>
     <string name="notice_exported">Backup exported</string>
@@ -113,8 +111,6 @@
     <string name="err_kind_fixed">How an exercise is logged can’t be changed</string>
     <string name="err_exercise_in_use">An exercise with logged sets can’t be deleted</string>
     <string name="err_duplicate_exercise_id">Duplicate exercise ID</string>
-    <string name="notice_exercise_saved">Exercise saved</string>
-    <string name="notice_exercise_deleted">Exercise deleted</string>
     <string name="no_records_yet">No records yet.</string>
     <string name="best_title">Personal best (%1$s)</string>
     <string name="metric_max_weight">Max weight</string>

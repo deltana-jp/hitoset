@@ -82,7 +82,7 @@ import jp.co.deltana.hitoset.model.toRecord
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun RecordDock(
+fun RecordPanel(
     ex: Exercise,
     side: Side?,
     date: LocalDate,
@@ -283,15 +283,21 @@ private fun ValuesSheet(
     }
 }
 
+private const val DISABLED_OUTLINE_ALPHA = 0.38f
+
 @Composable private fun OutlinedIconButtonText(
     text: String,
     description: String,
     enabled: Boolean,
     onClick: () -> Unit
 ) {
+    val borderColor = MaterialTheme.colorScheme.outline.let {
+        if (enabled) it else it.copy(alpha = DISABLED_OUTLINE_ALPHA)
+    }
     OutlinedIconButton(
         onClick = onClick,
         enabled = enabled,
-        modifier = Modifier.size(48.dp).semantics { contentDescription = description }
+        border = BorderStroke(1.dp, borderColor),
+        modifier = Modifier.semantics { contentDescription = description }
     ) { Text(text, style = MaterialTheme.typography.titleLarge) }
 }

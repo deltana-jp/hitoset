@@ -5,13 +5,11 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentWidth
@@ -95,6 +93,7 @@ private val BACKUP_MIME_TYPES = arrayOf(
 private sealed interface Screen {
     val key: String
     val showsBottomTabs: Boolean get() = true
+    val isRecordScreen: Boolean get() = false
 
     data class Progress(val exercise: Exercise) : Screen {
         override val key get() = "progress-${exercise.id}"
@@ -108,10 +107,12 @@ private sealed interface Screen {
 
     data object Today : Screen {
         override val key = "record"
+        override val isRecordScreen get() = true
     }
 
     data class Day(val day: OpenDay) : Screen {
         override val key get() = "day-${day.date}"
+        override val isRecordScreen get() = day.editing
     }
 
     data object History : Screen {
@@ -189,9 +190,11 @@ fun WorkoutApp(
 
     val screens = rememberSaveableStateHolder()
     val topBarScroll = key(screen.key) { TopAppBarDefaults.pinnedScrollBehavior() }
+    val hostsSnackbarInRecord = vm.ready && screen.isRecordScreen
     CompositionLocalProvider(LocalToday provides today) {
         Scaffold(
             modifier = Modifier.nestedScroll(topBarScroll.nestedScrollConnection),
+            snackbarHost = { if (!hostsSnackbarInRecord) SnackbarHost(snack) },
             topBar = {
                 WorkoutTopBar(
                     screen = screen,
@@ -207,16 +210,17 @@ fun WorkoutApp(
                 )
             },
             bottomBar = {
-                WorkoutBottomBar(
-                    snack = snack,
-                    showTabs = screen.showsBottomTabs,
-                    selectedTab = tab,
-                    onSelectTab = { target ->
-                        // Pressing history again leaves the open day, like any tab returning to its top.
-                        if (target == Tab.RECORD || tab == Tab.HISTORY) openDay = null
-                        tab = target
-                    }
-                )
+                // Settings and progress are pages with their own way back, so the tabs step aside.
+                if (screen.showsBottomTabs) {
+                    WorkoutBottomBar(
+                        selectedTab = tab,
+                        onSelectTab = { target ->
+                            // Pressing history again leaves the open day, like any tab returning to its top.
+                            if (target == Tab.RECORD || tab == Tab.HISTORY) openDay = null
+                            tab = target
+                        }
+                    )
+                }
             }
         ) { padding ->
             // The side margin goes on each screen rather than here, as the settings list draws its rows edge to edge.
@@ -241,6 +245,7 @@ fun WorkoutApp(
                         screen = screen,
                         vm = vm,
                         today = today,
+                        snack = snack,
                         onPickOther = { pickerDate = it },
                         onEditSet = { editingSet = it.id },
                         onOpenDay = { openDay = OpenDay(it, editing = false) },
@@ -341,29 +346,17 @@ private fun WorkoutTopBar(
 }
 
 @Composable
-private fun WorkoutBottomBar(
-    snack: SnackbarHostState,
-    showTabs: Boolean,
-    selectedTab: Tab,
-    onSelectTab: (Tab) -> Unit
-) {
-    Column(Modifier.navigationBarsPadding().background(MaterialTheme.colorScheme.surface)) {
-        // Reserve space for notices so they cannot cover the scrollable record controls.
-        SnackbarHost(snack)
-        // Settings and progress are pages with their own way back, so the tabs step aside.
-        if (showTabs) {
-            NavigationBar {
-                Tab.entries.forEach { destination ->
-                    NavigationBarItem(
-                        selected = selectedTab == destination,
-                        onClick = { onSelectTab(destination) },
-                        icon = {
-                            Icon(painterResource(destination.icon), contentDescription = null)
-                        },
-                        label = { Text(stringResource(destination.label)) }
-                    )
-                }
-            }
+private fun WorkoutBottomBar(selectedTab: Tab, onSelectTab: (Tab) -> Unit) {
+    NavigationBar {
+        Tab.entries.forEach { destination ->
+            NavigationBarItem(
+                selected = selectedTab == destination,
+                onClick = { onSelectTab(destination) },
+                icon = {
+                    Icon(painterResource(destination.icon), contentDescription = null)
+                },
+                label = { Text(stringResource(destination.label)) }
+            )
         }
     }
 }
@@ -373,6 +366,7 @@ private fun WorkoutScreenBody(
     screen: Screen,
     vm: WorkoutViewModel,
     today: LocalDate,
+    snack: SnackbarHostState,
     onPickOther: (LocalDate) -> Unit,
     onEditSet: (SetRecord) -> Unit,
     onOpenDay: (LocalDate) -> Unit,
@@ -390,7 +384,8 @@ private fun WorkoutScreenBody(
                 onPickOther = { onPickOther(date) },
                 onEdit = onEditSet,
                 onProgress = onOpenProgress,
-                modifier = modifier
+                modifier = modifier,
+                snack = snack
             )
         }
     }
