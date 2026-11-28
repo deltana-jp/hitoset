@@ -38,7 +38,6 @@ import jp.co.deltana.hitoset.ui.WorkoutTheme
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -82,7 +81,9 @@ class CustomExerciseTest {
 
     @Test fun setOfAnAddedExerciseIsSavedOnlyAfterTheExerciseExists() = runBlocking<Unit> {
         val row = set(1, ymd("2026-11-01"), invertedRow.id, grams = null)
-        assertThrows(Exception::class.java) { runBlocking { records.save(row, false) } }
+        assertStateError("unknown custom exercise", R.string.err_unknown_exercise) {
+            runBlocking { records.save(row, false) }
+        }
         records.saveExercise(invertedRow)
         assertEquals(invertedRow, records.allExercises().last())
         records.save(row, false)
@@ -91,15 +92,21 @@ class CustomExerciseTest {
 
     @Test fun invalidExercisesAreRejected() = runBlocking<Unit> {
         listOf(
-            invertedRow.copy(id = "bench-press"),
-            invertedRow.named(""),
-            invertedRow.named(" 斜め懸垂"),
-            invertedRow.named("a".repeat(41)),
-            invertedRow.named("a\nb"),
-            invertedRow.copy(en = "Inverted row"),
-            invertedRow.named("ベンチプレス")
-        ).forEach { bad ->
-            assertThrows(Exception::class.java) { runBlocking { records.saveExercise(bad) } }
+            "built-in id" to (invertedRow.copy(id = "bench-press") to R.string.err_exercise_id),
+            "empty name" to (invertedRow.named("") to R.string.err_exercise_name),
+            "leading space" to (invertedRow.named(" 斜め懸垂") to R.string.err_exercise_name),
+            "trailing space" to (invertedRow.named("斜め懸垂 ") to R.string.err_exercise_name),
+            "long name" to (invertedRow.named("a".repeat(41)) to R.string.err_exercise_name),
+            "control character" to (invertedRow.named("a\nb") to R.string.err_exercise_name),
+            "English name" to (invertedRow.copy(en = "Inverted row") to R.string.err_exercise_name),
+            "taken name" to (invertedRow.named("ベンチプレス") to R.string.err_exercise_name_taken),
+            "unilateral cardio" to (
+                invertedRow.copy(kind = Kind.CARDIO, unilateral = true) to R.string.err_time_fields
+                )
+        ).forEach { (case, input) ->
+            assertInputError(case, input.second) {
+                runBlocking { records.saveExercise(input.first) }
+            }
         }
         assertEquals(Exercises.builtIn, records.allExercises())
     }
@@ -111,11 +118,16 @@ class CustomExerciseTest {
         records.saveExercise(invertedRow.named("インバーテッドロウ"))
         assertEquals("インバーテッドロウ", records.allExercises().last().name)
         assertEquals(listOf(row), records.all())
-        assertThrows(Exception::class.java) {
+        assertInputError("kind change", R.string.err_kind_fixed) {
             runBlocking { records.saveExercise(invertedRow.copy(kind = Kind.TIME)) }
         }
+        assertInputError("unilateral change", R.string.err_kind_fixed) {
+            runBlocking { records.saveExercise(invertedRow.copy(unilateral = true)) }
+        }
         val other = custom(901, "インバーテッドロウ", Kind.WEIGHT)
-        assertThrows(Exception::class.java) { runBlocking { records.saveExercise(other) } }
+        assertInputError("duplicate name", R.string.err_exercise_name_taken) {
+            runBlocking { records.saveExercise(other) }
+        }
         assertEquals(Exercises.builtIn.size + 1, records.allExercises().size)
     }
 
@@ -123,7 +135,7 @@ class CustomExerciseTest {
         records.saveExercise(invertedRow)
         val row = set(1, ymd("2026-11-01"), invertedRow.id, grams = null)
         records.save(row, false)
-        assertThrows(Exception::class.java) {
+        assertInputError("exercise in use", R.string.err_exercise_in_use) {
             runBlocking { records.deleteExercise(invertedRow.id) }
         }
         assertEquals(invertedRow, records.allExercises().last())
@@ -175,7 +187,7 @@ class CustomExerciseTest {
         assertEquals(listOf(row), records.all())
         // Saving without renaming stays valid; renaming onto a taken name is blocked.
         records.saveExercise(legacy)
-        assertThrows(Exception::class.java) {
+        assertInputError("rename to taken name", R.string.err_exercise_name_taken) {
             runBlocking { records.saveExercise(legacy.named("ベンチプレス")) }
         }
         records.saveExercise(legacy.named("加重懸垂"))

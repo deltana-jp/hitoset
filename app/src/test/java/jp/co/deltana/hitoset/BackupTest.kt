@@ -6,13 +6,17 @@ import jp.co.deltana.hitoset.data.Backup
 import jp.co.deltana.hitoset.data.BackupData
 import jp.co.deltana.hitoset.model.CUSTOM_ID_PREFIX
 import jp.co.deltana.hitoset.model.Exercise
+import jp.co.deltana.hitoset.model.InvalidInputException
 import jp.co.deltana.hitoset.model.InvalidStateException
 import jp.co.deltana.hitoset.model.Kind
+import jp.co.deltana.hitoset.model.Localized
 import jp.co.deltana.hitoset.model.SetRecord
+import jp.co.deltana.hitoset.model.Side
 import jp.co.deltana.hitoset.model.WeightUnit
 import jp.co.deltana.hitoset.model.text
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** Backup fields and validation, with expected values independent of the encoder. */
@@ -22,8 +26,10 @@ class BackupTest {
     private val customExercise = Exercise(CUSTOM_ID_PREFIX + id(900), "斜め懸垂", Kind.BODYWEIGHT)
     private val customExerciseJson =
         """{"id":"${customExercise.id}","name":"斜め懸垂","kind":"BODYWEIGHT"}"""
-    private fun rejects(text: String) {
-        assertThrows(Exception::class.java) { Backup.decode(text) }
+    private fun rejects(file: String, resourceId: Int, case: String = file) {
+        val error = assertThrows(case, RuntimeException::class.java) { Backup.decode(file) }
+        assertTrue(case, error is InvalidInputException || error is InvalidStateException)
+        assertErrorResource(case, resourceId, error as Localized)
     }
 
     private val fixture = """
@@ -123,6 +129,73 @@ class BackupTest {
         )
     }
 
+    private fun unilateralFile(
+        unilateral: Boolean = true,
+        kind: String = "BODYWEIGHT",
+        side: String = "\"LEFT\""
+    ) = """
+        {"format":"hitoset","version":1,"exercises":[
+          {"id":"${customExercise.id}","name":"片側懸垂","kind":"$kind","unilateral":$unilateral}
+        ],"sets":[
+          {"id":"${id(1)}","date":"2026-10-06","exerciseId":"${customExercise.id}",
+          "weightMilli":null,"weightUnit":null,"reps":8,"seconds":null,
+          "side":$side,"warmup":false,"createdAt":1000},
+          {"id":"${id(2)}","date":"2026-10-06","exerciseId":"${customExercise.id}",
+          "weightMilli":null,"weightUnit":null,"reps":10,"seconds":null,
+          "side":"RIGHT","warmup":false,"createdAt":2000}
+        ]}
+    """.trimIndent()
+
+    @Test fun unilateralCustomExerciseAndBothSidesRoundTrip() {
+        val decoded = Backup.decode(unilateralFile())
+        assertEquals(
+            listOf(customExercise.copy(name = "片側懸垂", unilateral = true)),
+            decoded.customExercises
+        )
+        assertEquals(
+            listOf(
+                SetRecord(
+                    id(1),
+                    day,
+                    customExercise.id,
+                    null,
+                    null,
+                    8,
+                    null,
+                    Side.LEFT,
+                    false,
+                    1000L
+                ),
+                SetRecord(
+                    id(2),
+                    day,
+                    customExercise.id,
+                    null,
+                    null,
+                    10,
+                    null,
+                    Side.RIGHT,
+                    false,
+                    2000L
+                )
+            ),
+            decoded.sets
+        )
+        val encoded = Backup.encode(decoded)
+        assertTrue(encoded.contains("\"unilateral\":true"))
+        assertTrue(encoded.contains("\"side\":\"LEFT\""))
+        assertTrue(encoded.contains("\"side\":\"RIGHT\""))
+        val roundTrip = Backup.decode(encoded)
+        assertEquals(decoded.customExercises, roundTrip.customExercises)
+        assertEquals(decoded.sets, roundTrip.sets)
+    }
+
+    @Test fun inconsistentUnilateralDataIsRejected() {
+        rejects(unilateralFile(side = "null"), R.string.err_side, "unilateral missing side")
+        rejects(unilateralFile(unilateral = false), R.string.err_side, "bilateral with side")
+        rejects(unilateralFile(kind = "CARDIO"), R.string.err_time_fields, "unilateral cardio")
+    }
+
     @Test fun malformedFilesAreRejected() {
         listOf(
             "{bad json",
@@ -153,12 +226,22 @@ class BackupTest {
                 "\"斜め懸垂\"",
                 "1"
             )}],"sets":[]}"""
-        ).forEach(::rejects)
+        ).forEachIndexed { index, file ->
+            rejects(file, R.string.err_backup_format, "malformed file $index: $file")
+        }
     }
 
     @Test fun unsupportedVersionsAreRejected() {
-        rejects("""{"format":"hitoset","version":2,"exercises":[],"sets":[]}""")
-        rejects("""{"format":"hitoset","version":0,"exercises":[],"sets":[]}""")
+        rejects(
+            """{"format":"hitoset","version":2,"exercises":[],"sets":[]}""",
+            R.string.err_backup_format,
+            "future version"
+        )
+        rejects(
+            """{"format":"hitoset","version":0,"exercises":[],"sets":[]}""",
+            R.string.err_backup_format,
+            "old version"
+        )
     }
 
     @Test fun valuesOutsideWhatTheKindAllowsAreRejected() {
@@ -190,7 +273,26 @@ class BackupTest {
                 "\"seconds\":600,\"side\":null,\"warmup\":false",
                 "\"seconds\":600,\"side\":null,\"warmup\":true"
             )
-        ).forEach(::rejects)
+        ).zip(
+            listOf(
+                "zero duration" to R.string.err_time,
+                "duration overflow" to R.string.err_time,
+                "reps overflow" to R.string.err_reps,
+                "zero weight" to R.string.err_weight,
+                "KG overflow" to R.string.err_weight,
+                "LB overflow" to R.string.err_weight,
+                "missing unit" to R.string.err_weight,
+                "unit without weight" to R.string.err_weight,
+                "negative creation time" to R.string.err_created_at,
+                "invalid date" to R.string.err_date_required,
+                "timed reps" to R.string.err_time,
+                "missing weight" to R.string.err_weight_required,
+                "timed weight" to R.string.err_weight_mismatch,
+                "cardio warmup" to R.string.err_time_fields
+            )
+        ).forEach { (file, expected) ->
+            rejects(file, expected.second, expected.first)
+        }
     }
 
     @Test fun setsAndExercisesAreCheckedAgainstEachOther() {
@@ -207,8 +309,16 @@ class BackupTest {
             decodeSets(file(customExerciseJson, customExercise.id)).single().exerciseId
         )
         assertEquals("push-up", decodeSets(file("", "push-up")).single().exerciseId)
-        rejects(file("", customExercise.id))
-        rejects(fixture.replace("treadmill", "not-a-known-exercise"))
+        rejects(
+            file("", customExercise.id),
+            R.string.err_unknown_exercise,
+            "missing custom exercise"
+        )
+        rejects(
+            fixture.replace("treadmill", "not-a-known-exercise"),
+            R.string.err_unknown_exercise,
+            "unknown exercise"
+        )
         // A custom exercise from an older backup may share a name with a built-in added later;
         // identity is by id, so duplicate ids are still rejected.
         val sameName = customExerciseJson.replace("斜め懸垂", "ベンチプレス")
@@ -216,20 +326,24 @@ class BackupTest {
             customExercise.id,
             decodeSets(file(sameName, customExercise.id)).single().exerciseId
         )
-        rejects(file("$customExerciseJson,$customExerciseJson", customExercise.id))
+        rejects(
+            file("$customExerciseJson,$customExerciseJson", customExercise.id),
+            R.string.err_duplicate_exercise_id,
+            "duplicate exercise"
+        )
         // Nor may two sets share an id.
-        rejects(fixture.replace(id(2), id(1)))
+        rejects(fixture.replace(id(2), id(1)), R.string.err_duplicate_id, "duplicate set")
     }
 
     // Backups made in code undergo the same validation as decoded files.
     @Test fun backupDataIsCheckedWhereverItIsMade() {
-        assertThrows(Exception::class.java) {
+        assertInputError("invalid reps", R.string.err_reps) {
             BackupData(listOf(expected()[0].copy(reps = 0)), emptyList())
         }
-        assertThrows(Exception::class.java) {
+        assertInputError("duplicate set id", R.string.err_duplicate_id) {
             BackupData(listOf(expected()[0], expected()[0]), emptyList())
         }
-        assertThrows(Exception::class.java) {
+        assertInputError("non-custom id", R.string.err_exercise_id) {
             BackupData(emptyList(), listOf(customExercise.copy(id = "bench-press")))
         }
     }

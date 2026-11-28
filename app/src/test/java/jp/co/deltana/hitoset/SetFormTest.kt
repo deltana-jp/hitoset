@@ -91,6 +91,57 @@ class SetFormTest {
         assertFalse(s.warmup)
     }
 
+    @Test fun cardioDurationBoundaries() {
+        listOf(
+            Triple("0", "1", 1),
+            Triple("1440", "0", 86400)
+        ).forEach { (minutes, seconds, expected) ->
+            assertEquals(
+                expected,
+                read(
+                    SetForm(ymd("2026-10-06"), minutes = minutes, cardioSeconds = seconds),
+                    "treadmill"
+                ).seconds
+            )
+        }
+        listOf(
+            Triple("1440", "1", SetField.MINUTES to R.string.err_time),
+            Triple("1441", "0", SetField.MINUTES to R.string.err_minutes),
+            Triple("-1", "10", SetField.MINUTES to R.string.err_minutes),
+            Triple("1", "-1", SetField.CARDIO_SECONDS to R.string.err_seconds_part)
+        ).forEach { (minutes, seconds, expected) ->
+            val case = "cardio $minutes:$seconds"
+            val error = assertThrows(case, InvalidFieldException::class.java) {
+                read(
+                    SetForm(ymd("2026-10-06"), minutes = minutes, cardioSeconds = seconds),
+                    "treadmill"
+                )
+            }
+            assertEquals(case, expected.first, error.field)
+            assertErrorResource(case, expected.second, error)
+        }
+    }
+
+    @Test fun yearAndSideValidationErrorsBelongToOther() {
+        listOf("1900-01-01", "2100-12-31").forEach { date ->
+            assertEquals(
+                ymd(date),
+                read(SetForm(ymd(date), weight = "20", reps = "8"), "bench-press").date
+            )
+        }
+        listOf(
+            Triple("2101-01-01", "bench-press", R.string.err_date_range),
+            Triple("2026-10-06", "one-arm-dumbbell-row", R.string.err_side)
+        ).forEach { (date, exercise, resourceId) ->
+            val case = "$date $exercise"
+            val error = assertThrows(case, InvalidFieldException::class.java) {
+                read(SetForm(ymd(date), weight = "20", reps = "8"), exercise)
+            }
+            assertEquals(case, SetField.OTHER, error.field)
+            assertErrorResource(case, resourceId, error)
+        }
+    }
+
     @Test fun errorsNameTheFieldAtFault() {
         assertEquals(
             SetField.OTHER,

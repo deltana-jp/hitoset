@@ -3,6 +3,7 @@ package jp.co.deltana.hitoset
 import android.content.Context
 import android.content.res.Configuration
 import android.content.res.Resources
+import android.os.Build
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
@@ -88,10 +89,6 @@ class LocalizationTest {
         assertEquals(Lang.JA, Lang.of(ja.configuration.locales[0]))
         assertEquals(Lang.EN, Lang.of(en.configuration.locales[0]))
         assertEquals(Lang.EN, Lang.of(Locale.FRENCH))
-        assertEquals(WeightUnit.LB, WeightUnit.systemDefault(Locale.US))
-        assertEquals(WeightUnit.KG, WeightUnit.systemDefault(Locale.UK))
-        assertEquals(WeightUnit.KG, WeightUnit.systemDefault(Locale.JAPAN))
-        assertEquals(WeightUnit.KG, WeightUnit.systemDefault(Locale.ENGLISH))
     }
 
     @Test fun referenceSetGroupsCompactConsecutiveLoads() {
@@ -242,5 +239,29 @@ class LocalizationTest {
         compose.onNodeWithText("Log").performClick()
         compose.onNodeWithContentDescription("Settings").performClick()
         compose.onNodeWithText("Save backup").assertExists()
+    }
+}
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [26, 35])
+class WeightUnitDefaultTest {
+    @Test fun defaultsFollowTheRegionsMeasurementSystem() {
+        val myanmarExpected =
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) WeightUnit.LB else WeightUnit.KG
+        listOf(
+            Locale.US to WeightUnit.LB,
+            Locale.forLanguageTag("en-LR") to WeightUnit.LB,
+            Locale.forLanguageTag("my-MM") to myanmarExpected,
+            Locale.UK to WeightUnit.KG,
+            Locale.JAPAN to WeightUnit.KG,
+            Locale.ENGLISH to WeightUnit.KG,
+            null to WeightUnit.KG
+        ).forEach { (locale, expected) ->
+            assertEquals(
+                "API ${Build.VERSION.SDK_INT}: $locale",
+                expected,
+                WeightUnit.systemDefault(locale)
+            )
+        }
     }
 }

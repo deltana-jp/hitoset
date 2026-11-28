@@ -3,6 +3,7 @@ package jp.co.deltana.hitoset
 import java.time.LocalDate
 import jp.co.deltana.hitoset.model.Metric
 import jp.co.deltana.hitoset.model.SetRecord
+import jp.co.deltana.hitoset.model.Side
 import jp.co.deltana.hitoset.model.WeightUnit
 import jp.co.deltana.hitoset.model.approxWeightLabel
 import jp.co.deltana.hitoset.model.estimateOneRepMax
@@ -135,6 +136,61 @@ class ProgressTest {
         assertEquals(80000L to id(1), estimateOneRepMax(sets)?.let { it.milli to it.set.id })
         assertEquals(70000L, estimateOneRepMax(sets.drop(1))?.milli)
         assertNull(estimateOneRepMax(sets.drop(2)))
+    }
+
+    @Test fun estimatedMaxIncludesTwelveRepsButExcludesThirteen() {
+        val twelve = set(1, ymd("2026-11-01"), grams = 60000, reps = 12)
+        val thirteen = set(2, ymd("2026-11-02"), grams = 100000, reps = 13)
+        val estimate = estimateOneRepMax(listOf(twelve, thirteen))!!
+        assertEquals(twelve, estimate.set)
+        assertEquals(84000L, estimate.milli)
+        assertNull(estimateOneRepMax(listOf(thirteen)))
+    }
+
+    @Test fun unilateralProgressAggregatesEachSideIndependently() {
+        val exercise = builtIn("one-arm-dumbbell-row")
+        val day = ymd("2026-11-01")
+        val left = set(1, day, exercise.id, grams = 20000).copy(side = Side.LEFT)
+        val right = set(2, day, exercise.id, grams = 30000).copy(side = Side.RIGHT)
+        val laterLeft = set(3, day.plusDays(1), exercise.id, grams = 25000).copy(side = Side.LEFT)
+        val rows = listOf(laterLeft, left, right)
+        val leftProgress = progress(rows, exercise, Side.LEFT)
+        val rightProgress = progress(rows, exercise, Side.RIGHT)
+        assertEquals(listOf(listOf(left), listOf(laterLeft)), leftProgress.days.map { it.sets })
+        assertEquals(
+            listOf(20000L, 25000L).map(WeightUnit.KG::exactKey),
+            leftProgress.points.map {
+                it.value
+            }
+        )
+        assertEquals(day.plusDays(1), leftProgress.best?.date)
+        assertEquals(listOf(listOf(right)), rightProgress.days.map { it.sets })
+        assertEquals(WeightUnit.KG.exactKey(30000L), rightProgress.best?.value)
+        assertEquals(day, rightProgress.best?.date)
+    }
+
+    @Test fun displayUnitPrefersLatestWorkSetOverNewerWarmup() {
+        val rows = listOf(
+            set(3, ymd("2026-11-03"), warmup = true, unit = WeightUnit.KG),
+            set(2, ymd("2026-11-02"), unit = WeightUnit.LB),
+            set(1, ymd("2026-11-01"), unit = WeightUnit.KG)
+        )
+        val result = progress(rows, bench)
+        assertEquals(WeightUnit.LB, result.displayUnit)
+        assertEquals(ymd("2026-11-01"), result.best?.date)
+        assertNull(result.days.last().value)
+    }
+
+    @Test fun warmupsAloneUseLatestUnitWithoutAnyBest() {
+        val rows = listOf(
+            set(2, ymd("2026-11-02"), warmup = true, unit = WeightUnit.LB),
+            set(1, ymd("2026-11-01"), warmup = true, unit = WeightUnit.KG)
+        )
+        val result = progress(rows, bench)
+        assertEquals(WeightUnit.LB, result.displayUnit)
+        assertNull(result.best)
+        assertEquals(emptyList<Long>(), result.points.map { it.value })
+        assertEquals(listOf(null, null), result.days.map { it.value })
     }
 
     @Test fun estimatedMaxConvertsPoundsToKilogramsAfterEpley() {

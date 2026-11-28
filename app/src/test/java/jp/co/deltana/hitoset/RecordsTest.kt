@@ -2,6 +2,7 @@ package jp.co.deltana.hitoset
 
 import android.app.Application
 import android.content.Context
+import android.database.sqlite.SQLiteException
 import androidx.test.core.app.ApplicationProvider
 import java.time.LocalDate
 import java.util.UUID
@@ -86,7 +87,7 @@ class RecordsTest {
     }
 
     @Test fun theKindDecidesWhetherAWeightIsNeeded() = runBlocking {
-        assertThrows(Exception::class.java) {
+        assertInputError("missing weight", R.string.err_weight_required) {
             runBlocking {
                 records.save(sample().copy(weightMilli = null, weightUnit = null), false)
             }
@@ -111,7 +112,7 @@ class RecordsTest {
     @Test fun changedReplayedDraftIsNotSilentlyDropped() = runBlocking {
         val original = sample()
         records.save(original, false)
-        assertThrows(Exception::class.java) {
+        assertInputError("changed replay", R.string.err_already_saved) {
             runBlocking { records.save(original.copy(reps = 12), false) }
         }
         assertEquals(listOf(original), records.all())
@@ -191,12 +192,16 @@ class RecordsTest {
     @Test fun invalidSavePreservesExisting() = runBlocking {
         val a = sample()
         records.save(a, false)
-        assertThrows(Exception::class.java) { runBlocking { records.save(a.copy(reps = 0), true) } }
+        assertInputError("invalid reps", R.string.err_reps) {
+            runBlocking { records.save(a.copy(reps = 0), true) }
+        }
         assertEquals(10, records.all().single().reps)
     }
 
     @Test fun missingEditDoesNotInsert() {
-        assertThrows(Exception::class.java) { runBlocking { records.save(sample(), true) } }
+        assertInputError("missing edit", R.string.err_record_not_found) {
+            runBlocking { records.save(sample(), true) }
+        }
     }
 
     @Test fun restoreReplacesEverySet() = runBlocking {
@@ -214,7 +219,9 @@ class RecordsTest {
         db.openHelper.writableDatabase.execSQL(
             "CREATE TRIGGER fail_restore BEFORE INSERT ON sets BEGIN SELECT RAISE(ABORT, 'simulated write failure'); END"
         )
-        assertThrows(Exception::class.java) { runBlocking { records.restore(listOf(sample())) } }
+        assertThrows(SQLiteException::class.java) {
+            runBlocking { records.restore(listOf(sample())) }
+        }
         assertEquals(listOf(a), records.all())
     }
 
@@ -324,7 +331,7 @@ class RecordsTest {
         db.openHelper.writableDatabase.execSQL(
             "CREATE TRIGGER fail_write BEFORE INSERT ON sets BEGIN SELECT RAISE(ABORT, 'simulated write failure'); END"
         )
-        assertThrows(Exception::class.java) { runBlocking { records.save(sample(), false) } }
+        assertThrows(SQLiteException::class.java) { runBlocking { records.save(sample(), false) } }
         assertEquals(listOf(original), records.all())
     }
 

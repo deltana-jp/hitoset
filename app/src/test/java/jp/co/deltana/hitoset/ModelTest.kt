@@ -5,6 +5,7 @@ import java.util.UUID
 import jp.co.deltana.hitoset.model.Draft
 import jp.co.deltana.hitoset.model.Exercise
 import jp.co.deltana.hitoset.model.Exercises
+import jp.co.deltana.hitoset.model.InvalidStateException
 import jp.co.deltana.hitoset.model.Kind
 import jp.co.deltana.hitoset.model.Rules
 import jp.co.deltana.hitoset.model.SetRecord
@@ -14,6 +15,8 @@ import jp.co.deltana.hitoset.model.exercisesByLastRecorded
 import jp.co.deltana.hitoset.model.inheritedWeightUnit
 import jp.co.deltana.hitoset.model.recentExercises
 import jp.co.deltana.hitoset.model.recordChoices
+import jp.co.deltana.hitoset.model.referenceSets
+import jp.co.deltana.hitoset.model.sideNumbers
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
@@ -53,16 +56,37 @@ class ModelTest {
 
     @Test fun decimalWeightExact() {
         assertEquals(22500L, Rules.milliFromWeight("22.5", WeightUnit.KG))
+        assertEquals(1L, Rules.milliFromWeight("0.001", WeightUnit.KG))
+        assertEquals(2_000_000L, Rules.milliFromWeight("2000", WeightUnit.KG))
+        assertEquals(22500L, Rules.milliFromWeight(" 22.5 ", WeightUnit.KG))
         assertEquals(1001L, Rules.milliFromWeight("1.001", WeightUnit.KG))
         assertEquals(135500L, Rules.milliFromWeight("135.5", WeightUnit.LB))
         assertEquals(5000000L, Rules.milliFromWeight("5000", WeightUnit.LB))
     }
 
     @Test fun invalidWeightRejected() {
-        listOf("NaN", "-1", "0", "1.0001", "2001", "1e3").forEach {
-            assertThrows(Exception::class.java) { Rules.milliFromWeight(it, WeightUnit.KG) }
+        listOf(
+            "" to R.string.err_weight_required,
+            "   " to R.string.err_weight_required,
+            "0" to R.string.err_weight_range,
+            "0.000" to R.string.err_weight_range,
+            "-1" to R.string.err_weight_format,
+            "1.0001" to R.string.err_weight_format,
+            "2000.001" to R.string.err_weight_range,
+            "2001" to R.string.err_weight_range,
+            "NaN" to R.string.err_weight_format,
+            "1e3" to R.string.err_weight_format,
+            "abc" to R.string.err_weight_format
+        ).forEach { (value, error) ->
+            assertInputError("KG weight '$value'", error) {
+                Rules.milliFromWeight(value, WeightUnit.KG)
+            }
         }
-        assertThrows(Exception::class.java) { Rules.milliFromWeight("5001", WeightUnit.LB) }
+        listOf("5000.001", "5001").forEach { value ->
+            assertInputError("LB weight '$value'", R.string.err_weight_range) {
+                Rules.milliFromWeight(value, WeightUnit.LB)
+            }
+        }
     }
 
     @Test fun draftStartInheritsUnitAcrossSidesAndPlainBodyweightSets() {
@@ -224,23 +248,137 @@ class ModelTest {
             WeightUnit.LB,
             inheritedWeightUnit(rows, "deadlift", ymd("2026-10-03"), WeightUnit.KG)
         )
-
-        // Timed sets ignore weightUnit differences when checking for edits.
-        val timedKg = Draft(weightUnit = WeightUnit.KG, seconds = "30")
-        val timedLb = timedKg.copy(weightUnit = WeightUnit.LB)
-        assertEquals(false, timedKg.differsFrom(timedLb, Kind.TIME))
-        assertEquals(false, timedKg.differsFrom(timedLb, Kind.CARDIO))
     }
 
-    @Test fun decimalRepsRejected() {
-        assertThrows(IllegalArgumentException::class.java) {
-            Rules.positiveInt("1.5", 10000, R.string.reps_label)
+    @Test fun draftDifferencesIgnoreUnitsOnlyWhenNoWeightIsRecorded() {
+        listOf(Kind.TIME, Kind.CARDIO, Kind.BODYWEIGHT).forEach { kind ->
+            val draft = Draft.default(kind)
+            assertEquals(
+                kind.name,
+                false,
+                draft.differsFrom(draft.copy(weightUnit = WeightUnit.LB), kind)
+            )
+            val changed = when (kind) {
+                Kind.TIME -> draft.copy(seconds = "31")
+                Kind.CARDIO -> draft.copy(minutes = "11")
+                else -> draft.copy(reps = "11")
+            }
+            assertTrue(kind.name, draft.differsFrom(changed, kind))
+        }
+        val loaded = Draft(weight = "10", reps = "8")
+        assertTrue(loaded.differsFrom(loaded.copy(weightUnit = WeightUnit.LB), Kind.BODYWEIGHT))
+    }
+
+    @Test fun positiveIntChecksBoundsAndFormat() {
+        listOf("1" to 1, "10000" to 10000, " 42 " to 42).forEach { (value, expected) ->
+            assertEquals(expected, Rules.positiveInt(value, 10000, R.string.reps_label))
+        }
+        listOf("0", "10001", "-1", "", "1.5", "2147483648").forEach { value ->
+            assertInputError("integer '$value'", R.string.err_int_range) {
+                Rules.positiveInt(value, 10000, R.string.reps_label)
+            }
         }
     }
 
     @Test fun dateBoundaryAndLeap() {
         assertEquals(ymd("2024-02-29"), Rules.date("2024-02-29"))
-        assertThrows(Exception::class.java) { Rules.date("2026-02-29") }
+        listOf("2026-02-29", "", "2026/10/06").forEach { value ->
+            val error = assertThrows(value, InvalidStateException::class.java) { Rules.date(value) }
+            assertErrorResource(value, R.string.err_date_required, error)
+        }
+    }
+
+    @Test fun validationChecksYearAndSideBoundaries() {
+        val plain = row(ymd("2026-10-06"), "push-up")
+        listOf("1900-01-01", "2100-12-31").forEach { date ->
+            val record = plain.copy(date = ymd(date))
+            assertEquals(record, Rules.validate(record, builtIns::get))
+        }
+        listOf("1899-12-31", "2101-01-01").forEach { date ->
+            assertInputError(date, R.string.err_date_range) {
+                Rules.validate(plain.copy(date = ymd(date)), builtIns::get)
+            }
+        }
+        val unilateral = plain.copy(
+            exerciseId = "one-arm-dumbbell-row",
+            weightMilli = 10000,
+            weightUnit = WeightUnit.KG
+        )
+        assertInputError("missing side", R.string.err_side) {
+            Rules.validate(unilateral, builtIns::get)
+        }
+        assertInputError("unexpected side", R.string.err_side) {
+            Rules.validate(plain.copy(side = Side.LEFT), builtIns::get)
+        }
+        Side.entries.forEach { side ->
+            val record = unilateral.copy(side = side)
+            assertEquals(record, Rules.validate(record, builtIns::get))
+        }
+    }
+
+    @Test fun customExerciseChecksIdentityNameAndUnilateralKind() {
+        val valid = Exercise("custom-boundary", "a".repeat(40), Kind.BODYWEIGHT, unilateral = true)
+        assertEquals(valid, Rules.customExercise(valid))
+        listOf(
+            "built-in id" to (valid.copy(id = "push-up") to R.string.err_exercise_id),
+            "empty name" to (valid.copy(name = "") to R.string.err_exercise_name),
+            "long name" to (valid.copy(name = "a".repeat(41)) to R.string.err_exercise_name),
+            "leading space" to (valid.copy(name = " name") to R.string.err_exercise_name),
+            "trailing space" to (valid.copy(name = "name ") to R.string.err_exercise_name),
+            "newline" to (valid.copy(name = "a\nb") to R.string.err_exercise_name),
+            "tab" to (valid.copy(name = "a\tb") to R.string.err_exercise_name),
+            "English name" to (valid.copy(en = "Name") to R.string.err_exercise_name),
+            "unilateral cardio" to (valid.copy(kind = Kind.CARDIO) to R.string.err_time_fields)
+        ).forEach { (case, input) ->
+            assertInputError(case, input.second) { Rules.customExercise(input.first) }
+        }
+    }
+
+    @Test fun sideNumbersCountEachSideIndependently() {
+        val base = row(ymd("2026-10-06"), "push-up")
+        assertEquals(
+            listOf(1, 1, 2, 2, 3),
+            sideNumbers(
+                listOf(Side.LEFT, Side.RIGHT, Side.LEFT, Side.RIGHT, Side.LEFT).map {
+                    base.copy(side = it)
+                }
+            )
+        )
+        assertEquals(listOf(1, 2, 3), sideNumbers(List(3) { base }))
+        assertEquals(emptyList<Int>(), sideNumbers(emptyList()))
+    }
+
+    @Test fun referenceSetsReturnAllSetsFromTheNearestPastDayInOrder() {
+        val day = ymd("2026-10-06")
+        val first = row(day.minusDays(1), "push-up")
+        val second = first.copy(id = UUID.randomUUID().toString(), reps = 12)
+        val rows = listOf(
+            row(day.plusDays(1), "push-up"),
+            row(day, "push-up"),
+            first,
+            row(day.minusDays(1), "plank"),
+            second,
+            row(day.minusDays(2), "push-up")
+        )
+        assertEquals(listOf(first, second), referenceSets(rows, "push-up", day))
+        assertEquals(emptyList<SetRecord>(), referenceSets(rows, "push-up", day.minusDays(2)))
+    }
+
+    @Test fun todaysSeventhExerciseDoesNotReorderTheSixRecentChoices() {
+        val day = ymd("2026-10-06")
+        val exercises = Exercises.builtIn.take(7)
+        val past = exercises.take(6).map { row(day.minusDays(1), it.id) }
+        val before = recordChoices(past, builtIns, day).map { it.id }
+        assertEquals(exercises.take(6).reversed().map { it.id }, before)
+        val today = row(day, exercises[6].id)
+        val after =
+            recordChoices(
+                listOf(today, today.copy(id = UUID.randomUUID().toString())) + past,
+                builtIns,
+                day
+            )
+        assertEquals(before + today.exerciseId, after.map { it.id })
+        assertEquals(after.size, after.map { it.id }.distinct().size)
     }
 
     @Test fun recentKeepsLatestFirstWithoutDuplicates() {
