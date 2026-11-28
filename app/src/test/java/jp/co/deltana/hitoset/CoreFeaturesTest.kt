@@ -3,6 +3,7 @@ package jp.co.deltana.hitoset
 import android.content.Context
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.centerLeft
 import androidx.compose.ui.test.click
@@ -30,6 +31,7 @@ import jp.co.deltana.hitoset.model.Exercises
 import jp.co.deltana.hitoset.model.Kind
 import jp.co.deltana.hitoset.model.Metric
 import jp.co.deltana.hitoset.model.SetRecord
+import jp.co.deltana.hitoset.model.Side
 import jp.co.deltana.hitoset.model.progress
 import jp.co.deltana.hitoset.model.text
 import jp.co.deltana.hitoset.ui.LocalToday
@@ -230,6 +232,23 @@ class ProgressScreenTest {
         compose.onNodeWithText("${ja("2026-11-01", today)}・40 kg").assertExists()
         compose.onNodeWithTag("progress").performScrollToIndex(3)
         compose.onNodeWithText("2日分の記録").assertExists()
+    }
+
+    @Test fun unilateralProgressStartsOnLeftAndSwitchesToRight() {
+        val exercise = builtIn("one-arm-dumbbell-row")
+        val date = ymd("2026-11-01")
+        show(
+            exercise,
+            listOf(
+                testSet(1, date, exercise.id, weightMilli = 20000).copy(side = Side.LEFT),
+                testSet(2, date, exercise.id, weightMilli = 30000).copy(side = Side.RIGHT)
+            )
+        )
+        compose.onNodeWithText("20 kg").assertIsDisplayed()
+        compose.onNodeWithText("30 kg").assertDoesNotExist()
+        compose.onNodeWithText("右").performClick()
+        compose.onNodeWithText("30 kg").assertIsDisplayed()
+        compose.onNodeWithText("20 kg").assertDoesNotExist()
     }
 
     @Test fun oneDayExplainsTheMissingChart() {

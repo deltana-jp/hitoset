@@ -113,6 +113,45 @@ class EditorTest {
         }
     }
 
+    @Test fun cancelWithoutChangesClosesImmediately() {
+        var closed = false
+        var saved = false
+        editor("bench-press", close = { closed = true }) { saved = true }
+        compose.onNodeWithText("キャンセル").performClick()
+        compose.onNodeWithText("破棄").assertDoesNotExist()
+        compose.runOnIdle {
+            assertTrue(closed)
+            assertFalse(saved)
+        }
+    }
+
+    @Test fun continuingAfterCancelKeepsChanges() {
+        var closed = false
+        editor("bench-press", close = { closed = true }) {}
+        compose.onNodeWithText("回数").performTextReplacement("8")
+        compose.onNodeWithText("キャンセル").performClick()
+        compose.onNodeWithText("編集を続ける").performClick()
+        compose.onNodeWithText("破棄").assertDoesNotExist()
+        compose.onNodeWithText("回数").assertTextContains("8")
+        compose.runOnIdle { assertFalse(closed) }
+    }
+
+    @Test fun changedDateIsSavedThroughDatePicker() {
+        var saved: SetRecord? = null
+        compose.setContent {
+            CompositionLocalProvider(LocalToday provides ymd("2026-10-15")) {
+                WorkoutTheme {
+                    SetEditor(builtIn("bench-press"), old("bench-press"), {}, { saved = it }, {})
+                }
+            }
+        }
+        compose.onNodeWithText("実施日", substring = true).performClick()
+        compose.onNode(hasText("10日", substring = true) and hasClickAction()).performClick()
+        compose.onNodeWithText("OK").performClick()
+        compose.onNodeWithText("保存する").performClick()
+        compose.runOnIdle { assertEquals(ymd("2026-10-10"), saved?.date) }
+    }
+
     @Test fun invalidInputStaysOpen() {
         var saved = false
         editor("bench-press") { saved = true }

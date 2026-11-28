@@ -167,6 +167,17 @@ class ViewModelSavedStateTest {
         }
     }
 
+    @Test fun recordingDropsConsecutiveTapUntilFirstSaveCompletes() {
+        val first = testSet(1, ymd("2026-10-15"))
+        val second = testSet(2, ymd("2026-10-15"), weightMilli = 50000)
+        vm.record(first)
+        assertTrue(vm.recording)
+        vm.record(second)
+        awaitMain { !vm.recording && vm.rows.isNotEmpty() }
+        assertNull(vm.error)
+        assertEquals(listOf(first), vm.rows)
+    }
+
     @Test fun malformedSavedStateIsIgnored() {
         val key = DraftKey(ymd("2026-10-06"), "custom|exercise", null)
         val draft = Draft(reps = "8")
