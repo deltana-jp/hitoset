@@ -1,5 +1,4 @@
 <resources>
-    <color name="launcher_background">#1F6293</color>
     <color name="window_background">#F7F9FF</color>
     <color name="system_accent">#1F6293</color>
     <bool name="light_system_bars">true</bool>
