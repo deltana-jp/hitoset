@@ -247,6 +247,14 @@ class WorkoutViewModel(
         analytics.log(AnalyticsEvent.ProgressOpened(source, hasChart))
     }
 
+    fun openFeedback() {
+        analytics.log(AnalyticsEvent.FeedbackOpened)
+    }
+
+    fun feedbackAddressCopied() {
+        announce(text(R.string.notice_feedback_copied))
+    }
+
     fun clearError() {
         error = null
     }

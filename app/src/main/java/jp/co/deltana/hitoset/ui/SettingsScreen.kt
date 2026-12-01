@@ -1,5 +1,10 @@
 package jp.co.deltana.hitoset.ui
 
+import android.content.ActivityNotFoundException
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Intent
+import android.net.Uri
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
@@ -29,11 +34,14 @@ import androidx.compose.ui.unit.dp
 import jp.co.deltana.hitoset.R
 
 private const val DISABLED_ALPHA = 0.38f
+private const val FEEDBACK_EMAIL = "support@deltana.co.jp"
 
 @Composable fun SettingsScreen(
     enabled: Boolean,
     onExport: () -> Unit,
     onRestore: () -> Unit,
+    onFeedback: () -> Unit,
+    onFeedbackAddressCopied: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -67,6 +75,24 @@ private const val DISABLED_ALPHA = 0.38f
             supporting = null,
             enabled = true,
             onClick = { showLicenses = true }
+        )
+        val subject = stringResource(R.string.feedback_subject, version)
+        ActionRow(
+            title = stringResource(R.string.feedback_title),
+            supporting = FEEDBACK_EMAIL,
+            enabled = true,
+            onClick = {
+                onFeedback()
+                val intent = Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:$FEEDBACK_EMAIL"))
+                    .putExtra(Intent.EXTRA_SUBJECT, subject)
+                try {
+                    context.startActivity(intent)
+                } catch (_: ActivityNotFoundException) {
+                    context.getSystemService(ClipboardManager::class.java)
+                        .setPrimaryClip(ClipData.newPlainText(FEEDBACK_EMAIL, FEEDBACK_EMAIL))
+                    onFeedbackAddressCopied()
+                }
+            }
         )
     }
     if (showLicenses) LicensesDialog(onDismiss = { showLicenses = false })

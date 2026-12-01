@@ -250,6 +250,18 @@ class AnalyticsTest {
         assertTrue(analytics.events.isEmpty())
     }
 
+    @Test fun feedbackOpenedHasFixedNameAndNoParameters() {
+        assertEquals("feedback_opened", AnalyticsEvent.FeedbackOpened.name)
+        assertTrue(AnalyticsEvent.FeedbackOpened.parameters.isEmpty())
+    }
+
+    @Test fun openingFeedbackSendsOnlyTheEventName() {
+        vm.openFeedback()
+        assertEquals(listOf("feedback_opened" to emptyMap<String, Any>()), analytics.events)
+        vm.feedbackAddressCopied()
+        assertEquals(1, analytics.events.size)
+    }
+
     @Test fun trackerWithoutFirebaseConfigurationIsSafe() {
         val tracker = FirebaseAnalyticsTracker(app)
         tracker.log(AnalyticsEvent.BackupExported)

@@ -428,7 +428,9 @@ private fun WorkoutScreenBody(
         Screen.Settings -> SettingsScreen(
             enabled = vm.ready && !vm.isBackupRunning,
             onExport = onExport,
-            onRestore = onRestore
+            onRestore = onRestore,
+            onFeedback = vm::openFeedback,
+            onFeedbackAddressCopied = vm::feedbackAddressCopied
         )
 
         Screen.Today -> RecordFor(today)

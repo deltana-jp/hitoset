@@ -56,6 +56,11 @@ sealed interface AnalyticsEvent {
         override val name = "backup_restored"
         override val parameters = emptyMap<String, Any>()
     }
+
+    data object FeedbackOpened : AnalyticsEvent {
+        override val name = "feedback_opened"
+        override val parameters = emptyMap<String, Any>()
+    }
 }
 
 class FirebaseAnalyticsTracker(context: Context) : Analytics {
