@@ -48,6 +48,7 @@ class Records(private val db: WorkoutDb) {
             // A repeated submission of the same draft is idempotent.
             need(existing == record, R.string.err_already_saved)
         }
+        exercises.getValue(record.exerciseId)
     }
 
     suspend fun delete(id: String): DeletedSet? = db.withTransaction {
@@ -96,6 +97,7 @@ class Records(private val db: WorkoutDb) {
             need(!all.nameTaken(exercise.name, exercise.id), R.string.err_exercise_name_taken)
         }
         db.exercises().put(exercise)
+        existing == null
     }
 
     suspend fun deleteExercise(id: String) = db.withTransaction {

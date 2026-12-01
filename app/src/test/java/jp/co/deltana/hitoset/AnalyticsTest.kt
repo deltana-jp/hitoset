@@ -1,0 +1,322 @@
+package jp.co.deltana.hitoset
+
+import android.app.Application
+import android.net.Uri
+import android.os.Looper
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.ui.test.isRoot
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.lifecycle.viewModelScope
+import androidx.test.core.app.ApplicationProvider
+import java.io.File
+import java.time.Instant
+import java.time.LocalDate
+import jp.co.deltana.hitoset.data.Analytics
+import jp.co.deltana.hitoset.data.AnalyticsEvent
+import jp.co.deltana.hitoset.data.Backup
+import jp.co.deltana.hitoset.data.BackupData
+import jp.co.deltana.hitoset.data.FirebaseAnalyticsTracker
+import jp.co.deltana.hitoset.data.ProgressSource
+import jp.co.deltana.hitoset.data.Records
+import jp.co.deltana.hitoset.data.WorkoutDb
+import jp.co.deltana.hitoset.model.Exercise
+import jp.co.deltana.hitoset.model.Kind
+import jp.co.deltana.hitoset.model.Side
+import jp.co.deltana.hitoset.ui.WorkoutApp
+import jp.co.deltana.hitoset.ui.WorkoutTheme
+import jp.co.deltana.hitoset.ui.WorkoutViewModel
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+
+private class FakeAnalytics : Analytics {
+    val events = mutableListOf<Pair<String, Map<String, Any>>>()
+
+    override fun log(event: AnalyticsEvent) {
+        events += event.name to event.parameters
+    }
+}
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35])
+class AnalyticsTest {
+    private val app: Application get() = ApplicationProvider.getApplicationContext()
+    private lateinit var db: WorkoutDb
+    private lateinit var vm: WorkoutViewModel
+    private lateinit var analytics: FakeAnalytics
+    private val today = LocalDate.of(2026, 10, 15)
+    private val custom = Exercise("custom-${testId(51)}", "秘密の種目名", Kind.WEIGHT, unilateral = true)
+    private lateinit var backup: File
+
+    @Before fun setup() {
+        db = WorkoutDb.open(app, null)
+        analytics = FakeAnalytics()
+        vm = WorkoutViewModel(app, db, analytics = analytics, today = { today })
+        backup = File(app.cacheDir, "analytics-backup.json")
+        await { vm.ready }
+    }
+
+    @After fun close() {
+        vm.viewModelScope.cancel()
+        db.close()
+        backup.delete()
+    }
+
+    private fun await(condition: () -> Boolean) {
+        val deadline = System.currentTimeMillis() + 15000
+        while (true) {
+            shadowOf(Looper.getMainLooper()).idle()
+            if (condition()) return
+            check(System.currentTimeMillis() < deadline) { "Timed out" }
+            Thread.sleep(10)
+        }
+    }
+
+    private fun saveExercise(exercise: Exercise) {
+        var done = false
+        vm.saveExercise(exercise) { done = true }
+        await { done || vm.error != null }
+    }
+
+    @Test fun exerciseCreationSendsOnlyKindAndUnilateralAndRenamingIsExcluded() {
+        Kind.entries.forEachIndexed { index, kind ->
+            val exercise = custom.copy(
+                id = "custom-${testId(50 + index)}",
+                name = "秘密の種目名$index",
+                kind = kind,
+                unilateral = kind != Kind.CARDIO
+            )
+            saveExercise(exercise)
+            assertNull(vm.error)
+            assertEquals(
+                "exercise_created" to mapOf(
+                    "exercise_kind" to listOf("weight", "bodyweight", "time", "cardio")[index],
+                    "unilateral" to exercise.unilateral
+                ),
+                analytics.events.last()
+            )
+            saveExercise(exercise.copy(name = "変更後$index"))
+            assertNull(vm.error)
+            assertEquals(index + 1, analytics.events.size)
+        }
+    }
+
+    @Test fun failedExerciseCreationDoesNotSendAnEvent() {
+        db.openHelper.writableDatabase.execSQL(
+            """
+            CREATE TRIGGER analytics_fail BEFORE INSERT ON exercises
+            BEGIN SELECT RAISE(ABORT, 'private failure'); END
+            """.trimIndent()
+        )
+        saveExercise(custom)
+        assertNotNull(vm.error)
+        assertTrue(analytics.events.isEmpty())
+    }
+
+    @Test fun recordSendsOnlyClassificationFlagsAndEditingDoesNotSendAnEvent() {
+        saveExercise(custom)
+        await { vm.catalog.containsKey(custom.id) }
+        analytics.events.clear()
+        val samples = listOf(
+            testSet(1, today),
+            testSet(2, today.minusDays(1), custom.id).copy(side = Side.LEFT),
+            testSet(3, today.plusDays(1), "plank", weightMilli = null, reps = null, seconds = 123),
+            testSet(4, today, "push-up", weightMilli = null),
+            testSet(5, today, "running", weightMilli = null, reps = null, seconds = 456)
+        )
+        val kinds = listOf("weight", "weight", "time", "bodyweight", "cardio")
+        samples.forEachIndexed { index, set ->
+            vm.record(set)
+            await { !vm.recording }
+            assertNull(vm.error)
+            assertEquals(
+                "set_recorded" to mapOf(
+                    "exercise_kind" to kinds[index],
+                    "is_custom" to (index == 1),
+                    "is_backfill" to (index == 1 || index == 2)
+                ),
+                analytics.events.last()
+            )
+            var edited = false
+            vm.save(set, editing = true) { edited = true }
+            await { edited || vm.error != null }
+            assertNull(vm.error)
+            assertEquals(index + 1, analytics.events.size)
+        }
+    }
+
+    @Test fun failedRecordDoesNotSendAnEvent() {
+        db.openHelper.writableDatabase.execSQL(
+            """
+            CREATE TRIGGER analytics_fail BEFORE INSERT ON sets
+            BEGIN SELECT RAISE(ABORT, 'private failure'); END
+            """.trimIndent()
+        )
+        vm.record(testSet(1, today))
+        await { !vm.recording }
+        assertNotNull(vm.error)
+        assertTrue(analytics.events.isEmpty())
+    }
+
+    @Test fun progressCountsDistinctDaysForTheSelectedExerciseAndSendsOnlySourceAndFlag() {
+        fun open(source: ProgressSource, expected: Boolean) {
+            vm.openProgress("bench-press", source)
+            assertEquals(
+                "progress_opened" to mapOf(
+                    "source" to source.name.lowercase(java.util.Locale.ROOT),
+                    "has_chart" to expected
+                ),
+                analytics.events.last()
+            )
+        }
+        open(ProgressSource.RECORD, false)
+        val sets = listOf(
+            testSet(1, today),
+            testSet(2, today),
+            testSet(3, today.minusDays(1), "barbell-squat"),
+            testSet(4, today.minusDays(1))
+        )
+        sets.forEachIndexed { index, set ->
+            var done = false
+            vm.save(set, false) { done = true }
+            await { done || vm.error != null }
+            assertNull(vm.error)
+            await { vm.rows.size == index + 1 }
+            open(ProgressSource.DAY, index == 3)
+        }
+        open(ProgressSource.HISTORY, true)
+        assertEquals(6, analytics.events.size)
+    }
+
+    @Test fun successfulBackupsSendNoParametersAndPreviewAndCancellationSendNothing() {
+        saveExercise(custom)
+        await { vm.catalog.containsKey(custom.id) }
+        vm.record(testSet(1, today, custom.id).copy(side = Side.LEFT))
+        await { !vm.recording }
+        assertNull(vm.error)
+        analytics.events.clear()
+        vm.export(Uri.fromFile(backup))
+        await { !vm.isBackupRunning }
+        assertNull(vm.error)
+        assertEquals(listOf("backup_exported" to emptyMap<String, Any>()), analytics.events)
+        vm.previewImport(Uri.fromFile(backup))
+        await { !vm.isBackupRunning }
+        vm.cancelImport()
+        assertEquals(1, analytics.events.size)
+        vm.restore()
+        assertEquals(1, analytics.events.size)
+        vm.previewImport(Uri.fromFile(backup))
+        await { !vm.isBackupRunning }
+        vm.restore()
+        await { !vm.isBackupRunning }
+        assertNull(vm.error)
+        assertEquals("backup_restored" to emptyMap<String, Any>(), analytics.events.last())
+        assertEquals(2, analytics.events.size)
+    }
+
+    @Test fun failedBackupsSendNothing() {
+        vm.export(Uri.fromFile(File(backup, "missing/output.json")))
+        await { !vm.isBackupRunning }
+        assertNotNull(vm.error)
+        assertTrue(analytics.events.isEmpty())
+        vm.clearError()
+        backup.writeText(Backup.encode(BackupData(listOf(testSet(1, today)), emptyList())))
+        vm.previewImport(Uri.fromFile(backup))
+        await { !vm.isBackupRunning }
+        assertNotNull(vm.pendingImport)
+        db.openHelper.writableDatabase.execSQL(
+            """
+            CREATE TRIGGER analytics_fail BEFORE INSERT ON sets
+            BEGIN SELECT RAISE(ABORT, 'private failure'); END
+            """.trimIndent()
+        )
+        vm.restore()
+        await { !vm.isBackupRunning }
+        assertNotNull(vm.error)
+        assertTrue(analytics.events.isEmpty())
+    }
+
+    @Test fun trackerWithoutFirebaseConfigurationIsSafe() {
+        val tracker = FirebaseAnalyticsTracker(app)
+        tracker.log(AnalyticsEvent.BackupExported)
+        tracker.log(AnalyticsEvent.SetRecorded(Kind.BODYWEIGHT, true, false))
+    }
+}
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35], qualifiers = "ja-h800dp")
+class ProgressAnalyticsFlowTest {
+    @get:Rule val compose = createComposeRule()
+    private lateinit var db: WorkoutDb
+    private lateinit var vm: WorkoutViewModel
+    private val analytics = FakeAnalytics()
+    private val redraw = mutableIntStateOf(0)
+
+    @Before fun setup() {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        db = WorkoutDb.open(app, null)
+        runBlocking {
+            Records(db).save(testSet(1, LocalDate.of(2026, 10, 15)), false)
+        }
+        vm = WorkoutViewModel(app, db, analytics = analytics)
+        compose.setContent {
+            val generation = redraw.intValue
+            WorkoutTheme {
+                WorkoutApp(
+                    vm,
+                    now = { Instant.parse("2026-10-15T12:00:00Z").plusSeconds(generation.toLong()) }
+                )
+            }
+        }
+        compose.waitUntil(15000) {
+            compose.onAllNodes(isRoot()).fetchSemanticsNodes()
+            vm.ready
+        }
+    }
+
+    @After fun close() {
+        compose.runOnIdle { vm.viewModelScope.cancel() }
+        db.close()
+    }
+
+    private fun assertOpened(source: String, count: Int) {
+        compose.runOnIdle {
+            assertEquals(count, analytics.events.size)
+            assertEquals(
+                "progress_opened" to mapOf("source" to source, "has_chart" to false),
+                analytics.events.last()
+            )
+            redraw.intValue++
+        }
+        compose.runOnIdle { assertEquals(count, analytics.events.size) }
+        compose.onNodeWithContentDescription("戻る").performClick()
+    }
+
+    @Test fun openingFromEachScreenSendsOnceAndRecompositionSendsNothing() {
+        compose.runOnIdle { assertTrue(analytics.events.isEmpty()) }
+        compose.onNodeWithContentDescription("ベンチプレスの推移を見る").performClick()
+        assertOpened("record", 1)
+        compose.onNodeWithText("履歴").performClick()
+        compose.onNodeWithText("ベンチプレス ×1").performClick()
+        compose.onNodeWithContentDescription("ベンチプレスの推移を見る").performClick()
+        assertOpened("day", 2)
+        compose.onNodeWithContentDescription("履歴に戻る").performClick()
+        compose.onNodeWithText("種目別").performClick()
+        compose.onNodeWithText("ベンチプレス").performClick()
+        assertOpened("history", 3)
+    }
+}

@@ -37,6 +37,9 @@ releaseはR8で縮小・難読化する。Robolectricテストはdebugで走る�
 | `UPLOAD_STORE_PASSWORD` | キーストアのパスワード |
 | `UPLOAD_KEY_ALIAS` | 鍵のエイリアス |
 | `UPLOAD_KEY_PASSWORD` | 鍵のパスワード |
+| `GOOGLE_SERVICES_JSON_BASE64` | app/google-services.jsonをbase64にしたもの |
+
+ローカルでFirebaseを有効にしてビルドするときは、Firebase Consoleから取得した `app/google-services.json` を置く。未配置でも通常のビルドとテストは通る。
 
 ## バージョンを上げる
 

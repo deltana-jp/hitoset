@@ -4,6 +4,8 @@ This app includes the following open source software, distributed under the Apac
   Copyright The Android Open Source Project
 - Kotlin Standard Library, kotlinx.coroutines, kotlinx.serialization, JetBrains Java Annotations
   Copyright JetBrains s.r.o. and Kotlin Programming Language contributors
+- Firebase Android SDK (Analytics, Crashlytics)
+  Copyright Google LLC
 - Guava ListenableFuture
   Copyright The Guava Authors
 - JSpecify

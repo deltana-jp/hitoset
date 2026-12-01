@@ -13,9 +13,13 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
 import java.time.LocalDate
 import jp.co.deltana.hitoset.R
+import jp.co.deltana.hitoset.data.Analytics
+import jp.co.deltana.hitoset.data.AnalyticsEvent
 import jp.co.deltana.hitoset.data.Backup
 import jp.co.deltana.hitoset.data.BackupData
 import jp.co.deltana.hitoset.data.DeletedSet
+import jp.co.deltana.hitoset.data.NoOpAnalytics
+import jp.co.deltana.hitoset.data.ProgressSource
 import jp.co.deltana.hitoset.data.Records
 import jp.co.deltana.hitoset.data.WorkoutDb
 import jp.co.deltana.hitoset.model.Draft
@@ -46,7 +50,9 @@ private const val MAX_DRAFTS = 32
 class WorkoutViewModel(
     app: Application,
     private val db: WorkoutDb = WorkoutDb.shared(app),
-    private val saved: SavedStateHandle = SavedStateHandle()
+    private val saved: SavedStateHandle = SavedStateHandle(),
+    private val analytics: Analytics = NoOpAnalytics,
+    private val today: () -> LocalDate = { LocalDate.now() }
 ) : AndroidViewModel(app) {
     private val records = Records(db)
     private val resolver get() = getApplication<Application>().contentResolver
@@ -235,6 +241,12 @@ class WorkoutViewModel(
         prefs.edit().putBoolean(PREF_RECENT_COLLAPSED, recentCollapsed).apply()
     }
 
+    fun openProgress(exerciseId: String, source: ProgressSource) {
+        val hasChart = rows.asSequence().filter { it.exerciseId == exerciseId }
+            .map { it.date }.distinct().take(2).count() >= 2
+        analytics.log(AnalyticsEvent.ProgressOpened(source, hasChart))
+    }
+
     fun clearError() {
         error = null
     }
@@ -273,7 +285,10 @@ class WorkoutViewModel(
         if (pendingClear != null) pendingDraftClears[key] = pendingClear
         launchAction {
             try {
-                records.save(set, editing = false)
+                val exercise = records.save(set, editing = false)
+                analytics.log(
+                    AnalyticsEvent.SetRecorded(exercise.kind, exercise.custom, set.date != today())
+                )
             } catch (e: Exception) {
                 if (pendingClear != null && pendingDraftClears[key] == pendingClear) {
                     pendingDraftClears.remove(key)
@@ -311,7 +326,10 @@ class WorkoutViewModel(
     fun saveExercise(exercise: Exercise, done: () -> Unit) = launchAction {
         activeEdits++
         try {
-            records.saveExercise(exercise)
+            val created = records.saveExercise(exercise)
+            if (created) {
+                analytics.log(AnalyticsEvent.ExerciseCreated(exercise.kind, exercise.unilateral))
+            }
             done()
         } finally {
             activeEdits--
@@ -343,6 +361,7 @@ class WorkoutViewModel(
 
     fun export(uri: Uri) = launchBackupTask {
         Backup.save(resolver, uri, records.backup())
+        analytics.log(AnalyticsEvent.BackupExported)
         announce(text(R.string.notice_exported))
     }
 
@@ -358,6 +377,7 @@ class WorkoutViewModel(
         val incoming = pendingImport ?: return
         launchBackupTask {
             val count = records.restore(incoming)
+            analytics.log(AnalyticsEvent.BackupRestored)
             draftsState.clear()
             draftsSaved.clear()
             persistDrafts()
