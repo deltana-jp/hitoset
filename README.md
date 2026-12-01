@@ -85,7 +85,7 @@ JDK 17 以上、Android SDK platform 37.2 / build-tools 37.0.0 を用意し、`A
 ## ライセンス・開発体制
 
 - 開発・運営: デルタナ合同会社（DELTANA LLC）
-- お問い合わせ: `info@deltana.co.jp`
+- お問い合わせ: `support@deltana.co.jp`
 - ライセンス: **All Rights Reserved**（詳細は [LICENSE](LICENSE) を参照）
   - 本リポジトリは閲覧・参照目的で公開しています。GitHub 利用規約上の閲覧・fork および評価目的のローカルビルド・テスト実行を除き、事前の書面による許可なく複製・改変・再配布・商用利用（ビルド済み成果物や派生アプリの公開・配布を含む）はできません。
   - 外部からの Issue・Pull Request の受付は行っていません。

@@ -10,7 +10,7 @@
 2. 利用状況・クラッシュ情報：本アプリの改善のため、Google の Firebase Analytics および Firebase Crashlytics を用いて、匿名の操作イベントとクラッシュ時の診断情報を収集します。広告 ID は使用しません。収集された情報は Google のプライバシーポリシー（https://policies.google.com/privacy）に従って取り扱われます。
 3. 削除：本アプリをアンインストールすると、端末内のデータは削除されます。
 4. 改定：本ポリシーを改定する場合は、このページで告知します。
-5. お問い合わせ：info@deltana.co.jp
+5. お問い合わせ：support@deltana.co.jp
 
 ## English
 
@@ -20,4 +20,4 @@ DELTANA LLC ("we") describes below how the Android app "HitoSet" (the "App") han
 2. Usage and crash data: To improve the App, we use Google Firebase Analytics and Firebase Crashlytics to collect anonymous usage events and crash diagnostics. The App does not use the advertising ID. This data is handled under Google's Privacy Policy (https://policies.google.com/privacy).
 3. Deletion: Uninstalling the App deletes its data from your device.
 4. Changes: Any changes to this policy will be announced on this page.
-5. Contact: info@deltana.co.jp
+5. Contact: support@deltana.co.jp
