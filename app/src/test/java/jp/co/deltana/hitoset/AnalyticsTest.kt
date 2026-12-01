@@ -1,14 +1,18 @@
 package jp.co.deltana.hitoset
 
 import android.app.Application
+import android.content.ClipboardManager
+import android.content.Intent
 import android.net.Uri
 import android.os.Looper
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.lifecycle.viewModelScope
 import androidx.test.core.app.ApplicationProvider
 import java.io.File
@@ -24,6 +28,7 @@ import jp.co.deltana.hitoset.data.Records
 import jp.co.deltana.hitoset.data.WorkoutDb
 import jp.co.deltana.hitoset.model.Exercise
 import jp.co.deltana.hitoset.model.Kind
+import jp.co.deltana.hitoset.model.SetRecord
 import jp.co.deltana.hitoset.model.Side
 import jp.co.deltana.hitoset.ui.WorkoutApp
 import jp.co.deltana.hitoset.ui.WorkoutTheme
@@ -202,6 +207,54 @@ class AnalyticsTest {
         assertEquals(6, analytics.events.size)
     }
 
+    private fun saveProgressRows(vararg sets: SetRecord) {
+        sets.forEach { set ->
+            var done = false
+            vm.save(set, false) { done = true }
+            await { done || vm.error != null }
+            assertNull(vm.error)
+        }
+        await { sets.all { set -> vm.rows.any { it.id == set.id } } }
+    }
+
+    private fun assertHasChart(exerciseId: String, expected: Boolean) {
+        vm.openProgress(exerciseId, ProgressSource.HISTORY)
+        assertEquals(
+            "progress_opened" to mapOf("source" to "history", "has_chart" to expected),
+            analytics.events.last()
+        )
+    }
+
+    @Test fun progressWithOnlyWarmupsOnTwoDaysHasNoChart() {
+        saveProgressRows(
+            testSet(1, today, warmup = true),
+            testSet(2, today.minusDays(1), warmup = true)
+        )
+        assertHasChart("bench-press", false)
+    }
+
+    @Test fun unilateralProgressRequiresTwoValidDaysOnTheInitialLeftSide() {
+        saveExercise(custom)
+        await { vm.exercises.any { it.id == custom.id } }
+        saveProgressRows(
+            testSet(1, today, custom.id).copy(side = Side.LEFT),
+            testSet(2, today.minusDays(1), custom.id).copy(side = Side.RIGHT)
+        )
+        assertHasChart(custom.id, false)
+        saveProgressRows(testSet(3, today, custom.id).copy(side = Side.RIGHT))
+        assertHasChart(custom.id, false)
+        saveProgressRows(
+            testSet(4, today.minusDays(1), custom.id, warmup = true).copy(side = Side.LEFT)
+        )
+        assertHasChart(custom.id, false)
+        saveProgressRows(testSet(5, today.minusDays(1), custom.id).copy(side = Side.LEFT))
+        assertHasChart(custom.id, true)
+    }
+
+    @Test fun missingExerciseHasNoChart() {
+        assertHasChart("missing", false)
+    }
+
     @Test fun successfulBackupsSendNoParametersAndPreviewAndCancellationSendNothing() {
         saveExercise(custom)
         await { vm.catalog.containsKey(custom.id) }
@@ -316,6 +369,43 @@ class ProgressAnalyticsFlowTest {
         }
         compose.runOnIdle { assertEquals(count, analytics.events.size) }
         compose.onNodeWithContentDescription("戻る").performClick()
+    }
+
+    @Test fun feedbackTapLaunchesEmailWithVersionedSubjectAndSendsOnce() {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        compose.onNodeWithContentDescription("設定").performClick()
+        compose.onNodeWithText("フィードバックを送る").performScrollTo().performClick()
+        compose.runOnIdle {
+            val intent = shadowOf(app).nextStartedActivity
+            assertNotNull(intent)
+            assertEquals(Intent.ACTION_SENDTO, intent.action)
+            assertEquals(Uri.parse("mailto:support@deltana.co.jp"), intent.data)
+            val version = app.packageManager.getPackageInfo(app.packageName, 0).versionName
+            assertEquals("[ひとセット v$version] フィードバック", intent.getStringExtra(Intent.EXTRA_SUBJECT))
+            assertEquals(listOf("feedback_opened" to emptyMap<String, Any>()), analytics.events)
+            redraw.intValue++
+        }
+        compose.runOnIdle { assertEquals(1, analytics.events.size) }
+    }
+
+    @Test fun feedbackWithoutEmailAppCopiesAddressAndShowsSnackbar() {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        shadowOf(app).checkActivities(true)
+        try {
+            compose.onNodeWithContentDescription("設定").performClick()
+            compose.onNodeWithText("フィードバックを送る").performScrollTo().performClick()
+            compose.onNodeWithText("メールアプリが見つからないため、アドレスをコピーしました").assertIsDisplayed()
+            compose.runOnIdle {
+                val clipboard = app.getSystemService(ClipboardManager::class.java)
+                assertEquals(
+                    "support@deltana.co.jp",
+                    clipboard.primaryClip!!.getItemAt(0).text.toString()
+                )
+                assertEquals(listOf("feedback_opened" to emptyMap<String, Any>()), analytics.events)
+            }
+        } finally {
+            shadowOf(app).checkActivities(false)
+        }
     }
 
     @Test fun openingFromEachScreenSendsOnceAndRecompositionSendsNothing() {

@@ -31,6 +31,7 @@ import jp.co.deltana.hitoset.model.UiText
 import jp.co.deltana.hitoset.model.WeightUnit
 import jp.co.deltana.hitoset.model.lastSet
 import jp.co.deltana.hitoset.model.plural
+import jp.co.deltana.hitoset.model.progress
 import jp.co.deltana.hitoset.model.text
 import jp.co.deltana.hitoset.model.uiText
 import kotlinx.coroutines.CancellationException
@@ -242,8 +243,9 @@ class WorkoutViewModel(
     }
 
     fun openProgress(exerciseId: String, source: ProgressSource) {
-        val hasChart = rows.asSequence().filter { it.exerciseId == exerciseId }
-            .map { it.date }.distinct().take(2).count() >= 2
+        val hasChart = exercises.find { it.id == exerciseId }?.let { ex ->
+            progress(rows, ex, if (ex.unilateral) Side.LEFT else null).points.size >= 2
+        } ?: false
         analytics.log(AnalyticsEvent.ProgressOpened(source, hasChart))
     }
 
