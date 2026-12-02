@@ -83,7 +83,10 @@ private const val FEEDBACK_EMAIL = "support@deltana.co.jp"
             enabled = true,
             onClick = {
                 onFeedback()
-                val intent = Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:$FEEDBACK_EMAIL"))
+                val mailtoUri = Uri.parse(
+                    "mailto:$FEEDBACK_EMAIL?subject=${Uri.encode(subject)}"
+                )
+                val intent = Intent(Intent.ACTION_SENDTO, mailtoUri)
                     .putExtra(Intent.EXTRA_SUBJECT, subject)
                 try {
                     context.startActivity(intent)

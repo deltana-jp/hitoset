@@ -421,9 +421,13 @@ class ProgressAnalyticsFlowTest {
             val intent = shadowOf(app).nextStartedActivity
             assertNotNull(intent)
             assertEquals(Intent.ACTION_SENDTO, intent.action)
-            assertEquals(Uri.parse("mailto:support@deltana.co.jp"), intent.data)
             val version = app.packageManager.getPackageInfo(app.packageName, 0).versionName
-            assertEquals("[ひとセット v$version] フィードバック", intent.getStringExtra(Intent.EXTRA_SUBJECT))
+            val expectedSubject = "[ひとセット v$version] フィードバック"
+            assertEquals(
+                Uri.parse("mailto:support@deltana.co.jp?subject=${Uri.encode(expectedSubject)}"),
+                intent.data
+            )
+            assertEquals(expectedSubject, intent.getStringExtra(Intent.EXTRA_SUBJECT))
             assertEquals(listOf("feedback_opened" to emptyMap<String, Any>()), analytics.events)
             redraw.intValue++
         }
