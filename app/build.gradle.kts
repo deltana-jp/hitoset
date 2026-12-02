@@ -7,6 +7,17 @@ plugins {
     id("androidx.room")
     id("org.jlleitschuh.gradle.ktlint")
 }
+if (file("google-services.json").isFile) {
+    apply(plugin = "com.google.gms.google-services")
+    apply(plugin = "com.google.firebase.crashlytics")
+    tasks.configureEach {
+        if (name.contains("UiTest") &&
+            (name.contains("GoogleServices") || name.contains("Crashlytics"))
+        ) {
+            enabled = false
+        }
+    }
+}
 android {
     namespace = "jp.co.deltana.hitoset"
     compileSdk { version = release(37) { minorApiLevel = 2 } }
@@ -15,8 +26,8 @@ android {
         manifestPlaceholders["appLabel"] = "@string/app_name"
         minSdk = 26
         targetSdk = 37
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = 2
+        versionName = "1.0.1"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     // The upload key never enters the repository. Without these values the release build is left unsigned.
@@ -37,8 +48,12 @@ android {
     buildTypes {
         getByName("debug") {
             enableUnitTestCoverage = true
+            manifestPlaceholders["firebaseAnalyticsDeactivated"] = "true"
+            manifestPlaceholders["firebaseCrashlyticsEnabled"] = "false"
         }
         getByName("release") {
+            manifestPlaceholders["firebaseAnalyticsDeactivated"] = "false"
+            manifestPlaceholders["firebaseCrashlyticsEnabled"] = "true"
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
@@ -79,6 +94,9 @@ tasks.withType<Test>().configureEach {
     }
 }
 dependencies {
+    implementation(platform("com.google.firebase:firebase-bom:35.2.0"))
+    implementation("com.google.firebase:firebase-analytics")
+    implementation("com.google.firebase:firebase-crashlytics")
     implementation(platform("androidx.compose:compose-bom:2026.11.01"))
     implementation("androidx.compose.material3:material3")
     implementation("androidx.compose.ui:ui-tooling-preview")

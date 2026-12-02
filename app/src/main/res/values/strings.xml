@@ -155,6 +155,9 @@
     <string name="about_title">About</string>
     <string name="about_version">Version %1$s</string>
     <string name="about_licenses">Open source licenses</string>
+    <string name="feedback_title">Send feedback</string>
+    <string name="feedback_subject">[HitoSet v%1$s] Feedback</string>
+    <string name="notice_feedback_copied">No email app found. Address copied</string>
     <string name="side_left">Left</string>
     <string name="side_right">Right</string>
     <string name="err_side">The side does not match the exercise</string>

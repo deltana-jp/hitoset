@@ -37,12 +37,16 @@ releaseはR8で縮小・難読化する。Robolectricテストはdebugで走る�
 | `UPLOAD_STORE_PASSWORD` | キーストアのパスワード |
 | `UPLOAD_KEY_ALIAS` | 鍵のエイリアス |
 | `UPLOAD_KEY_PASSWORD` | 鍵のパスワード |
+| `GOOGLE_SERVICES_JSON_BASE64` | app/google-services.jsonをbase64にしたもの |
+
+ローカルでFirebaseを有効にしてビルドするときは、Firebase Consoleから取得した `app/google-services.json` を置く。未配置でも通常のビルドとテストは通る。
 
 ## バージョンを上げる
 
-1. `app/build.gradle.kts` の `versionCode` を増やし、`versionName` を決める。
-2. mainへマージし、`git tag v<versionName>` をpushする。
-3. CIのAABとmapping.txtをPlay Consoleの内部テストへ上げ、実機で確かめてから本番へ昇格する。
+1. `develop`（大きな変更は `develop` から切った作業ブランチ）で `app/build.gradle.kts` の `versionCode` を増やし、`versionName` を決める。
+2. `develop` から `main` へ PR を作成し、レビューと CI `verify` を通して通常マージ（Squash 不可）し、`main` に `git tag v<versionName>` を付けて push する。
+3. CI の AAB と `mapping.txt` を Play Console の内部テストへ上げ、実機で確かめてから本番へ昇格する。
+4. 緊急修正を `main` へ直接入れたときだけ、`main` から `develop` へ取り込む。
 
 ## 依存ライブラリを足したとき
 

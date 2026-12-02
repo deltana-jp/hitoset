@@ -57,6 +57,8 @@ import java.time.Instant
 import java.time.LocalDate
 import java.util.UUID
 import jp.co.deltana.hitoset.R
+import jp.co.deltana.hitoset.data.FirebaseAnalyticsTracker
+import jp.co.deltana.hitoset.data.ProgressSource
 import jp.co.deltana.hitoset.model.CUSTOM_ID_PREFIX
 import jp.co.deltana.hitoset.model.Exercise
 import jp.co.deltana.hitoset.model.Progress
@@ -126,7 +128,14 @@ private sealed interface Screen {
 @Composable
 fun WorkoutApp(
     vm: WorkoutViewModel =
-        viewModel { WorkoutViewModel(this[APPLICATION_KEY]!!, saved = createSavedStateHandle()) },
+        viewModel {
+            val app = this[APPLICATION_KEY]!!
+            WorkoutViewModel(
+                app,
+                saved = createSavedStateHandle(),
+                analytics = FirebaseAnalyticsTracker(app)
+            )
+        },
     now: () -> Instant = { Instant.now() }
 ) {
     // An open draft keeps the date it was started on; today follows midnight, clock and timezone changes.
@@ -260,7 +269,15 @@ fun WorkoutApp(
                         onPickOther = { pickerDate = it },
                         onEditSet = { editingSet = it.id },
                         onOpenDay = { openDay = OpenDay(it, editing = false) },
-                        onOpenProgress = { progressId = it },
+                        onOpenProgress = {
+                            val source = when (screen) {
+                                Screen.Today -> ProgressSource.RECORD
+                                is Screen.Day -> ProgressSource.DAY
+                                else -> ProgressSource.HISTORY
+                            }
+                            vm.openProgress(it, source)
+                            progressId = it
+                        },
                         onExport = { export.launch("hitoset-$today.json") },
                         onRestore = { restore.launch(BACKUP_MIME_TYPES) },
                         modifier = body
@@ -411,7 +428,9 @@ private fun WorkoutScreenBody(
         Screen.Settings -> SettingsScreen(
             enabled = vm.ready && !vm.isBackupRunning,
             onExport = onExport,
-            onRestore = onRestore
+            onRestore = onRestore,
+            onFeedback = vm::openFeedback,
+            onFeedbackAddressCopied = vm::feedbackAddressCopied
         )
 
         Screen.Today -> RecordFor(today)

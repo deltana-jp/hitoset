@@ -13,9 +13,13 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
 import java.time.LocalDate
 import jp.co.deltana.hitoset.R
+import jp.co.deltana.hitoset.data.Analytics
+import jp.co.deltana.hitoset.data.AnalyticsEvent
 import jp.co.deltana.hitoset.data.Backup
 import jp.co.deltana.hitoset.data.BackupData
 import jp.co.deltana.hitoset.data.DeletedSet
+import jp.co.deltana.hitoset.data.NoOpAnalytics
+import jp.co.deltana.hitoset.data.ProgressSource
 import jp.co.deltana.hitoset.data.Records
 import jp.co.deltana.hitoset.data.WorkoutDb
 import jp.co.deltana.hitoset.model.Draft
@@ -27,6 +31,7 @@ import jp.co.deltana.hitoset.model.UiText
 import jp.co.deltana.hitoset.model.WeightUnit
 import jp.co.deltana.hitoset.model.lastSet
 import jp.co.deltana.hitoset.model.plural
+import jp.co.deltana.hitoset.model.progress
 import jp.co.deltana.hitoset.model.text
 import jp.co.deltana.hitoset.model.uiText
 import kotlinx.coroutines.CancellationException
@@ -46,7 +51,9 @@ private const val MAX_DRAFTS = 32
 class WorkoutViewModel(
     app: Application,
     private val db: WorkoutDb = WorkoutDb.shared(app),
-    private val saved: SavedStateHandle = SavedStateHandle()
+    private val saved: SavedStateHandle = SavedStateHandle(),
+    private val analytics: Analytics = NoOpAnalytics,
+    private val today: () -> LocalDate = { LocalDate.now() }
 ) : AndroidViewModel(app) {
     private val records = Records(db)
     private val resolver get() = getApplication<Application>().contentResolver
@@ -235,6 +242,29 @@ class WorkoutViewModel(
         prefs.edit().putBoolean(PREF_RECENT_COLLAPSED, recentCollapsed).apply()
     }
 
+    private fun logAnalytics(event: AnalyticsEvent) {
+        try {
+            analytics.log(event)
+        } catch (e: Exception) {
+            if (e is CancellationException) throw e
+        }
+    }
+
+    fun openProgress(exerciseId: String, source: ProgressSource) {
+        val hasChart = exercises.find { it.id == exerciseId }?.let { ex ->
+            progress(rows, ex, if (ex.unilateral) Side.LEFT else null).points.size >= 2
+        } ?: false
+        logAnalytics(AnalyticsEvent.ProgressOpened(source, hasChart))
+    }
+
+    fun openFeedback() {
+        logAnalytics(AnalyticsEvent.FeedbackOpened)
+    }
+
+    fun feedbackAddressCopied() {
+        announce(text(R.string.notice_feedback_copied))
+    }
+
     fun clearError() {
         error = null
     }
@@ -273,7 +303,10 @@ class WorkoutViewModel(
         if (pendingClear != null) pendingDraftClears[key] = pendingClear
         launchAction {
             try {
-                records.save(set, editing = false)
+                val exercise = records.save(set, editing = false)
+                logAnalytics(
+                    AnalyticsEvent.SetRecorded(exercise.kind, exercise.custom, set.date != today())
+                )
             } catch (e: Exception) {
                 if (pendingClear != null && pendingDraftClears[key] == pendingClear) {
                     pendingDraftClears.remove(key)
@@ -311,7 +344,10 @@ class WorkoutViewModel(
     fun saveExercise(exercise: Exercise, done: () -> Unit) = launchAction {
         activeEdits++
         try {
-            records.saveExercise(exercise)
+            val created = records.saveExercise(exercise)
+            if (created) {
+                logAnalytics(AnalyticsEvent.ExerciseCreated(exercise.kind, exercise.unilateral))
+            }
             done()
         } finally {
             activeEdits--
@@ -344,6 +380,7 @@ class WorkoutViewModel(
     fun export(uri: Uri) = launchBackupTask {
         Backup.save(resolver, uri, records.backup())
         announce(text(R.string.notice_exported))
+        logAnalytics(AnalyticsEvent.BackupExported)
     }
 
     fun previewImport(uri: Uri) = launchBackupTask {
@@ -364,6 +401,7 @@ class WorkoutViewModel(
             pendingDraftClears.clear()
             pendingImport = null
             announce(plural(R.plurals.notice_restored, count))
+            logAnalytics(AnalyticsEvent.BackupRestored)
         }
     }
 }
