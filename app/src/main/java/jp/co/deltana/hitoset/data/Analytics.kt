@@ -67,17 +67,20 @@ class FirebaseAnalyticsTracker(context: Context) : Analytics {
     private val context = context.applicationContext
 
     override fun log(event: AnalyticsEvent) {
-        if (FirebaseApp.getApps(context).isEmpty()) return
-        val parameters = Bundle().apply {
-            event.parameters.forEach { (key, value) ->
-                when (value) {
-                    is String -> putString(key, value)
+        try {
+            if (FirebaseApp.getApps(context).isEmpty()) return
+            val parameters = Bundle().apply {
+                event.parameters.forEach { (key, value) ->
+                    when (value) {
+                        is String -> putString(key, value)
 
-                    // Firebase event parameters represent booleans as 0/1 integers.
-                    is Boolean -> putLong(key, if (value) 1L else 0L)
+                        // Firebase event parameters represent booleans as 0/1 integers.
+                        is Boolean -> putLong(key, if (value) 1L else 0L)
+                    }
                 }
             }
+            FirebaseAnalytics.getInstance(context).logEvent(event.name, parameters)
+        } catch (_: Exception) {
         }
-        FirebaseAnalytics.getInstance(context).logEvent(event.name, parameters)
     }
 }

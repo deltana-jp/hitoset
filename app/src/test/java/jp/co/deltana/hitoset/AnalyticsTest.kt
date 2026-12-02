@@ -320,6 +320,48 @@ class AnalyticsTest {
         tracker.log(AnalyticsEvent.BackupExported)
         tracker.log(AnalyticsEvent.SetRecorded(Kind.BODYWEIGHT, true, false))
     }
+
+    @Test fun analyticsFailuresDoNotBreakUserActions() {
+        val failingVm = WorkoutViewModel(
+            app,
+            db,
+            analytics = Analytics { error("analytics boom") },
+            today = { today }
+        )
+        try {
+            await { failingVm.ready }
+            var createdDone = false
+            failingVm.saveExercise(custom) { createdDone = true }
+            await { createdDone || failingVm.error != null }
+            assertTrue(createdDone)
+            assertNull(failingVm.error)
+            await { failingVm.catalog.containsKey(custom.id) }
+
+            failingVm.record(testSet(1, today, custom.id).copy(side = Side.LEFT))
+            await { !failingVm.recording }
+            assertNull(failingVm.error)
+            await { failingVm.rows.any { it.id == testId(1) } }
+
+            failingVm.openProgress(custom.id, ProgressSource.RECORD)
+            failingVm.openFeedback()
+
+            failingVm.export(Uri.fromFile(backup))
+            await { !failingVm.isBackupRunning }
+            assertNull(failingVm.error)
+            assertNotNull(failingVm.notice)
+
+            failingVm.previewImport(Uri.fromFile(backup))
+            await { !failingVm.isBackupRunning }
+            assertNotNull(failingVm.pendingImport)
+            failingVm.restore()
+            await { !failingVm.isBackupRunning }
+            assertNull(failingVm.error)
+            assertNull(failingVm.pendingImport)
+            assertNotNull(failingVm.notice)
+        } finally {
+            failingVm.viewModelScope.cancel()
+        }
+    }
 }
 
 @RunWith(RobolectricTestRunner::class)

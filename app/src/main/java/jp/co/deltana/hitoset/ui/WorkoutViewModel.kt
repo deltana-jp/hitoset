@@ -242,15 +242,23 @@ class WorkoutViewModel(
         prefs.edit().putBoolean(PREF_RECENT_COLLAPSED, recentCollapsed).apply()
     }
 
+    private fun logAnalytics(event: AnalyticsEvent) {
+        try {
+            analytics.log(event)
+        } catch (e: Exception) {
+            if (e is CancellationException) throw e
+        }
+    }
+
     fun openProgress(exerciseId: String, source: ProgressSource) {
         val hasChart = exercises.find { it.id == exerciseId }?.let { ex ->
             progress(rows, ex, if (ex.unilateral) Side.LEFT else null).points.size >= 2
         } ?: false
-        analytics.log(AnalyticsEvent.ProgressOpened(source, hasChart))
+        logAnalytics(AnalyticsEvent.ProgressOpened(source, hasChart))
     }
 
     fun openFeedback() {
-        analytics.log(AnalyticsEvent.FeedbackOpened)
+        logAnalytics(AnalyticsEvent.FeedbackOpened)
     }
 
     fun feedbackAddressCopied() {
@@ -296,7 +304,7 @@ class WorkoutViewModel(
         launchAction {
             try {
                 val exercise = records.save(set, editing = false)
-                analytics.log(
+                logAnalytics(
                     AnalyticsEvent.SetRecorded(exercise.kind, exercise.custom, set.date != today())
                 )
             } catch (e: Exception) {
@@ -338,7 +346,7 @@ class WorkoutViewModel(
         try {
             val created = records.saveExercise(exercise)
             if (created) {
-                analytics.log(AnalyticsEvent.ExerciseCreated(exercise.kind, exercise.unilateral))
+                logAnalytics(AnalyticsEvent.ExerciseCreated(exercise.kind, exercise.unilateral))
             }
             done()
         } finally {
@@ -371,8 +379,8 @@ class WorkoutViewModel(
 
     fun export(uri: Uri) = launchBackupTask {
         Backup.save(resolver, uri, records.backup())
-        analytics.log(AnalyticsEvent.BackupExported)
         announce(text(R.string.notice_exported))
+        logAnalytics(AnalyticsEvent.BackupExported)
     }
 
     fun previewImport(uri: Uri) = launchBackupTask {
@@ -387,13 +395,13 @@ class WorkoutViewModel(
         val incoming = pendingImport ?: return
         launchBackupTask {
             val count = records.restore(incoming)
-            analytics.log(AnalyticsEvent.BackupRestored)
             draftsState.clear()
             draftsSaved.clear()
             persistDrafts()
             pendingDraftClears.clear()
             pendingImport = null
             announce(plural(R.plurals.notice_restored, count))
+            logAnalytics(AnalyticsEvent.BackupRestored)
         }
     }
 }
