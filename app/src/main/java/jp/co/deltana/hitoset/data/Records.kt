@@ -34,7 +34,7 @@ class Records(private val db: WorkoutDb) {
         BackupData(db.sets().inOrderAdded(), db.exercises().all().filter { it.custom })
     }
 
-    suspend fun save(record: SetRecord, editing: Boolean) = db.withTransaction {
+    suspend fun save(record: SetRecord, editing: Boolean): Exercise? = db.withTransaction {
         val exercises = db.exercises().all().associateBy { it.id }
         Rules.validate(record, exercises::get)
         val existing = db.sets().find(record.id)
@@ -42,13 +42,15 @@ class Records(private val db: WorkoutDb) {
             need(existing != null, R.string.err_record_not_found)
             // An update keeps the row, and so its place among the sets of its day, even on another date.
             db.sets().update(record)
+            null
         } else if (existing == null) {
             db.sets().insert(record)
+            exercises.getValue(record.exerciseId)
         } else {
             // A repeated submission of the same draft is idempotent.
             need(existing == record, R.string.err_already_saved)
+            null
         }
-        exercises.getValue(record.exerciseId)
     }
 
     suspend fun delete(id: String): DeletedSet? = db.withTransaction {

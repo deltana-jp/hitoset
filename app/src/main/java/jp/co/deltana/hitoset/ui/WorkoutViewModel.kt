@@ -304,9 +304,15 @@ class WorkoutViewModel(
         launchAction {
             try {
                 val exercise = records.save(set, editing = false)
-                logAnalytics(
-                    AnalyticsEvent.SetRecorded(exercise.kind, exercise.custom, set.date != today())
-                )
+                if (exercise != null) {
+                    logAnalytics(
+                        AnalyticsEvent.SetRecorded(
+                            exercise.kind,
+                            exercise.custom,
+                            set.date != today()
+                        )
+                    )
+                }
             } catch (e: Exception) {
                 if (pendingClear != null && pendingDraftClears[key] == pendingClear) {
                     pendingDraftClears.remove(key)

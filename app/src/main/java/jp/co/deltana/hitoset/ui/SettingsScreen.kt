@@ -5,9 +5,13 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
@@ -93,7 +97,9 @@ private const val FEEDBACK_EMAIL = "support@deltana.co.jp"
                 } catch (_: ActivityNotFoundException) {
                     context.getSystemService(ClipboardManager::class.java)
                         .setPrimaryClip(ClipData.newPlainText(FEEDBACK_EMAIL, FEEDBACK_EMAIL))
-                    onFeedbackAddressCopied()
+                    if (Build.VERSION.SDK_INT <= Build.VERSION_CODES.S_V2) {
+                        onFeedbackAddressCopied()
+                    }
                 }
             }
         )
@@ -104,18 +110,17 @@ private const val FEEDBACK_EMAIL = "support@deltana.co.jp"
 @Composable
 private fun LicensesDialog(onDismiss: () -> Unit) {
     val resources = LocalResources.current
-    val licenseText = remember {
+    val paragraphs = remember {
         resources.openRawResource(R.raw.licenses).bufferedReader().use { it.readText() }
+            .split(Regex("\\R{2,}"))
     }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.about_licenses)) },
         text = {
-            Text(
-                licenseText,
-                Modifier.verticalScroll(rememberScrollState()),
-                style = MaterialTheme.typography.bodySmall
-            )
+            LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(paragraphs) { Text(it, style = MaterialTheme.typography.bodySmall) }
+            }
         },
         confirmButton = {
             TextButton(onClick = onDismiss) { Text(stringResource(R.string.close)) }

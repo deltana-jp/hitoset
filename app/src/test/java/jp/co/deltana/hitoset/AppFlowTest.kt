@@ -147,7 +147,7 @@ class AppFlowTest {
         compose.onNodeWithText("履歴").assertDoesNotExist()
         // The notices the bundled libraries require are reachable from settings.
         compose.onNodeWithText("オープンソースライセンス").performScrollTo().performClick()
-        compose.onNodeWithText("Apache License", substring = true).assertExists()
+        compose.onAllNodesWithText("Apache License", substring = true).onFirst().assertExists()
         compose.onNodeWithText("閉じる").performClick()
         compose.onNodeWithContentDescription("記録に戻る").performClick()
         compose.onNodeWithTag("records").assertExists()

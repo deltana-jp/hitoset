@@ -11,7 +11,7 @@ if (file("google-services.json").isFile) {
     apply(plugin = "com.google.gms.google-services")
     apply(plugin = "com.google.firebase.crashlytics")
     tasks.configureEach {
-        if (name.contains("UiTest") &&
+        if ((name.contains("UiTest") || name.contains("Debug")) &&
             (name.contains("GoogleServices") || name.contains("Crashlytics"))
         ) {
             enabled = false

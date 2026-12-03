@@ -20,6 +20,8 @@ import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
@@ -105,7 +107,8 @@ class RecordsTest {
 
     @Test fun sameDraftRepeatedOnce() = runBlocking {
         val s = sample()
-        repeat(10) { records.save(s, false) }
+        assertEquals(s.exerciseId, records.save(s, false)?.id)
+        repeat(9) { assertNull(records.save(s, false)) }
         assertEquals(1, records.all().size)
     }
 
@@ -135,9 +138,9 @@ class RecordsTest {
 
     @Test fun editPreservesIdAndOrder() = runBlocking {
         val s = sample()
-        records.save(s, false)
+        assertNotNull(records.save(s, false))
         records.save(sample(), false)
-        records.save(s.copy(reps = 8), true)
+        assertNull(records.save(s.copy(reps = 8), true))
         assertEquals(s.id, records.all().first().id)
         assertEquals(8, records.all().first().reps)
     }

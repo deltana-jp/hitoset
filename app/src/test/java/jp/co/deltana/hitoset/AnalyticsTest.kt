@@ -10,11 +10,13 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.lifecycle.viewModelScope
 import androidx.test.core.app.ApplicationProvider
+import com.google.firebase.FirebaseApp
 import java.io.File
 import java.time.Instant
 import java.time.LocalDate
@@ -316,9 +318,23 @@ class AnalyticsTest {
     }
 
     @Test fun trackerWithoutFirebaseConfigurationIsSafe() {
+        assertTrue(FirebaseApp.getApps(app).isEmpty())
         val tracker = FirebaseAnalyticsTracker(app)
         tracker.log(AnalyticsEvent.BackupExported)
         tracker.log(AnalyticsEvent.SetRecorded(Kind.BODYWEIGHT, true, false))
+        assertTrue(FirebaseApp.getApps(app).isEmpty())
+    }
+
+    @Test fun resubmittingTheSameSetRecordsOnce() {
+        val set = testSet(1, today)
+        repeat(2) {
+            vm.record(set)
+            await { !vm.recording }
+            assertNull(vm.error)
+        }
+        assertEquals(listOf("set_recorded"), analytics.events.map { it.first })
+        await { vm.rows.any { it.id == set.id } }
+        assertEquals(1, vm.rows.count { it.id == set.id })
     }
 
     @Test fun analyticsFailuresDoNotBreakUserActions() {
@@ -375,6 +391,9 @@ class ProgressAnalyticsFlowTest {
 
     @Before fun setup() {
         val app = ApplicationProvider.getApplicationContext<Application>()
+        shadowOf(app).grantPermissions(
+            "${app.packageName}.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"
+        )
         db = WorkoutDb.open(app, null)
         runBlocking {
             Records(db).save(testSet(1, LocalDate.of(2026, 10, 15)), false)
@@ -434,13 +453,12 @@ class ProgressAnalyticsFlowTest {
         compose.runOnIdle { assertEquals(1, analytics.events.size) }
     }
 
-    @Test fun feedbackWithoutEmailAppCopiesAddressAndShowsSnackbar() {
+    private fun feedbackWithoutEmailAppCopiesAddress(snackbarShown: Boolean) {
         val app = ApplicationProvider.getApplicationContext<Application>()
         shadowOf(app).checkActivities(true)
         try {
             compose.onNodeWithContentDescription("設定").performClick()
             compose.onNodeWithText("フィードバックを送る").performScrollTo().performClick()
-            compose.onNodeWithText("メールアプリが見つからないため、アドレスをコピーしました").assertIsDisplayed()
             compose.runOnIdle {
                 val clipboard = app.getSystemService(ClipboardManager::class.java)
                 assertEquals(
@@ -449,8 +467,49 @@ class ProgressAnalyticsFlowTest {
                 )
                 assertEquals(listOf("feedback_opened" to emptyMap<String, Any>()), analytics.events)
             }
+            val snackbar = compose.onNodeWithText("メールアプリが見つからないため、アドレスをコピーしました")
+            if (snackbarShown) snackbar.assertIsDisplayed() else snackbar.assertDoesNotExist()
         } finally {
             shadowOf(app).checkActivities(false)
+        }
+    }
+
+    @Config(sdk = [32])
+    @Test
+    fun feedbackWithoutEmailAppCopiesAddressAndShowsSnackbarBeforeAndroid13() {
+        feedbackWithoutEmailAppCopiesAddress(snackbarShown = true)
+    }
+
+    @Test fun feedbackWithoutEmailAppCopiesAddressAndLeavesTheNoticeToTheSystem() {
+        feedbackWithoutEmailAppCopiesAddress(snackbarShown = false)
+    }
+
+    @Test fun reopeningUnilateralProgressStartsOnTheLeftLikeItsAnalytics() {
+        val exercise = "ワンハンドダンベルロウ"
+        fun set(n: Int, day: Int, side: Side) =
+            testSet(n, LocalDate.of(2026, 10, day), "one-arm-dumbbell-row").copy(side = side)
+        compose.runOnIdle {
+            listOf(set(2, 15, Side.LEFT), set(3, 15, Side.RIGHT), set(4, 14, Side.RIGHT))
+                .forEach { vm.save(it, false) {} }
+        }
+        compose.waitUntil(15000) {
+            compose.onAllNodes(isRoot()).fetchSemanticsNodes()
+            vm.rows.size == 4
+        }
+        compose.onNodeWithText("履歴").performClick()
+        compose.onNodeWithText("種目別").performClick()
+        compose.onNodeWithText(exercise).performClick()
+        compose.onNodeWithTag("chart").assertDoesNotExist()
+        compose.onNodeWithText("右").performClick()
+        compose.onNodeWithTag("chart").assertIsDisplayed()
+        compose.onNodeWithContentDescription("戻る").performClick()
+        compose.onNodeWithText(exercise).performClick()
+        compose.onNodeWithTag("chart").assertDoesNotExist()
+        compose.runOnIdle {
+            assertEquals(
+                List(2) { "progress_opened" to mapOf("source" to "history", "has_chart" to false) },
+                analytics.events
+            )
         }
     }
 

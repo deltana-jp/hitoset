@@ -99,8 +99,12 @@ private sealed interface Screen {
     val isRecordScreen: Boolean get() = false
 
     data class Progress(val exercise: Exercise) : Screen {
-        override val key get() = "progress-${exercise.id}"
+        override val key get() = keyOf(exercise.id)
         override val showsBottomTabs get() = false
+
+        companion object {
+            fun keyOf(exerciseId: String) = "progress-$exerciseId"
+        }
     }
 
     data object Settings : Screen {
@@ -164,12 +168,18 @@ fun WorkoutApp(
         else -> Screen.History
     }
 
+    val screens = rememberSaveableStateHolder()
+    val closeProgress = {
+        progressId?.let { screens.removeState(Screen.Progress.keyOf(it)) }
+        progressId = null
+    }
+
     BackHandler(settings) { settings = false }
     BackHandler(openHistoryDay != null) { openDay = null }
     // The record tab is where the app starts, so it is also the last screen before Back leaves the app.
     BackHandler(screen == Screen.History) { tab = Tab.RECORD }
     // Last, so it is handled first: the progress page sits above the screen it was opened from.
-    BackHandler(progressExercise != null) { progressId = null }
+    BackHandler(progressExercise != null, closeProgress)
 
     val snack = remember { SnackbarHostState() }
     val resources = LocalResources.current
@@ -208,7 +218,6 @@ fun WorkoutApp(
         it?.let(vm::previewImport)
     }
 
-    val screens = rememberSaveableStateHolder()
     val topBarScroll = key(screen.key) { TopAppBarDefaults.pinnedScrollBehavior() }
     val hostsSnackbarInRecord = vm.ready && screen.isRecordScreen
     CompositionLocalProvider(LocalToday provides today) {
@@ -221,7 +230,7 @@ fun WorkoutApp(
                     today = today,
                     ready = vm.ready,
                     scrollBehavior = topBarScroll,
-                    onCloseProgress = { progressId = null },
+                    onCloseProgress = closeProgress,
                     onCloseSettings = { settings = false },
                     onCloseDay = { openDay = null },
                     onOpenSettings = { settings = true },
