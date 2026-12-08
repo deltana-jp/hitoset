@@ -4,7 +4,6 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -26,6 +25,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -40,7 +40,10 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import java.math.BigDecimal
 import java.time.LocalDate
 import java.util.UUID
 import jp.co.deltana.hitoset.R
@@ -98,7 +101,15 @@ fun RecordPanel(
         Draft.start(rows, ex, side, date, defaultUnit)
     }
     val draft = saved ?: initial
+    val latestDraft = remember { arrayOf(draft) }
+    SideEffect { latestDraft[0] = draft }
     var editing by rememberSaveable(ex.id, side) { mutableStateOf(false) }
+
+    fun updateDraft(transform: (Draft) -> Draft) {
+        val next = transform(latestDraft[0])
+        latestDraft[0] = next
+        onDraftChange(next)
+    }
 
     Surface(
         Modifier.fillMaxWidth(),
@@ -106,18 +117,20 @@ fun RecordPanel(
         shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp)
     ) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            FlowRow(
-                Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-                itemVerticalAlignment = Alignment.CenterVertically
-            ) {
+            if (ex.kind.timed) {
                 DraftValueButton(
                     text = valueText(ex.kind, draft) ?: "—",
-                    onClick = { editing = true },
-                    modifier = if (ex.kind.timed) Modifier else Modifier.padding(end = 8.dp)
+                    onClick = { editing = true }
                 )
-                if (!ex.kind.timed) RepsStepper(draft, onDraftChange)
+            } else {
+                WeightStepper(
+                    kind = ex.kind,
+                    draft = draft,
+                    updateDraft = ::updateDraft,
+                    onEdit = { editing = true },
+                    modifier = Modifier.fillMaxWidth()
+                )
+                RepsStepper(draft, ::updateDraft, Modifier.fillMaxWidth())
             }
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -127,7 +140,8 @@ fun RecordPanel(
                 Button(
                     onClick = {
                         val record = runCatching {
-                            draft.form(date, side).toRecord(UUID.randomUUID().toString(), ex)
+                            latestDraft[0].form(date, side)
+                                .toRecord(UUID.randomUUID().toString(), ex)
                         }.getOrNull()
                         if (record == null) editing = true else onRecord(record)
                     },
@@ -147,9 +161,9 @@ fun RecordPanel(
             exercise = ex,
             side = side,
             date = date,
-            initialDraft = draft,
-            onApply = {
-                onDraftChange(it)
+            initialDraft = latestDraft[0],
+            onApply = { applied ->
+                updateDraft { applied }
                 editing = false
             },
             onDismiss = { editing = false }
@@ -171,11 +185,15 @@ private fun DraftValueButton(text: String, onClick: () -> Unit, modifier: Modifi
     ) {
         Row(
             Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
                 text,
                 style = MaterialTheme.typography.titleLarge,
+                textAlign = TextAlign.Center,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f, fill = false)
             )
             Spacer(Modifier.width(8.dp))
@@ -256,30 +274,103 @@ private fun ValuesSheet(
     }
 }
 
-@Composable private fun RepsStepper(draft: Draft, onDraftChange: (Draft) -> Unit) {
+private fun minimumWeight(kind: Kind, unit: WeightUnit): BigDecimal =
+    if (kind == Kind.BODYWEIGHT) BigDecimal.ZERO else unit.step
+
+private fun Draft.decreaseWeight(kind: Kind): Draft {
+    val current = weight.trim().toBigDecimalOrNull()
+    if (current == null || current <= minimumWeight(kind, weightUnit)) return this
+    val next = current.subtract(weightUnit.step).max(BigDecimal.ZERO)
+    return copy(weight = if (next.signum() == 0) "" else next.stripTrailingZeros().toPlainString())
+}
+
+private fun Draft.increaseWeight(): Draft {
+    val current = weight.trim().toBigDecimalOrNull() ?: BigDecimal.ZERO
+    val max = BigDecimal(weightUnit.maxUnits)
+    val next = current.max(BigDecimal.ZERO).add(weightUnit.step).min(max)
+    return copy(weight = next.stripTrailingZeros().toPlainString())
+}
+
+private fun Draft.decreaseReps(): Draft {
+    val current = reps.trim().toIntOrNull()
+    return if (current == null || current <= 1) this else copy(reps = (current - 1).toString())
+}
+
+private fun Draft.increaseReps(): Draft {
+    val current = reps.trim().toIntOrNull() ?: 0
+    return if (current >= Rules.MAX_REPS) this else copy(reps = (current + 1).toString())
+}
+
+@Composable
+private fun WeightStepper(
+    kind: Kind,
+    draft: Draft,
+    updateDraft: ((Draft) -> Draft) -> Unit,
+    onEdit: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val current = draft.weight.trim().toBigDecimalOrNull()
+    val step = draft.weightUnit.step
+    val label = stringResource(
+        if (kind == Kind.BODYWEIGHT) R.string.added_weight_label else R.string.weight_label,
+        stringResource(draft.weightUnit.label)
+    )
+    Row(
+        modifier,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        OutlinedIconButtonText(
+            text = "−",
+            description = stringResource(R.string.decrease_value, label, step.toPlainString()),
+            enabled = current != null && current > minimumWeight(kind, draft.weightUnit)
+        ) { updateDraft { it.decreaseWeight(kind) } }
+        DraftValueButton(
+            text = valueText(kind, draft) ?: "—",
+            onClick = onEdit,
+            modifier = Modifier.weight(1f)
+        )
+        OutlinedIconButtonText(
+            text = "+",
+            description = stringResource(R.string.increase_value, label, step.toPlainString()),
+            enabled = current == null || current < BigDecimal(draft.weightUnit.maxUnits)
+        ) { updateDraft { it.increaseWeight() } }
+    }
+}
+
+@Composable
+private fun RepsStepper(
+    draft: Draft,
+    updateDraft: ((Draft) -> Draft) -> Unit,
+    modifier: Modifier = Modifier
+) {
     val reps = draft.reps.trim().toIntOrNull()
     val label = stringResource(R.string.reps_label)
-    Row(verticalAlignment = Alignment.CenterVertically) {
+    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
         OutlinedIconButtonText(
             text = "−",
             description = stringResource(R.string.decrease_value, label, "1"),
             enabled = reps != null && reps > 1
+        ) { updateDraft { it.decreaseReps() } }
+        Row(
+            Modifier.weight(1f),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            if (reps != null && reps > 1) onDraftChange(draft.copy(reps = (reps - 1).toString()))
+            Text(
+                reps?.toString() ?: "—",
+                style = MaterialTheme.typography.titleLarge,
+                modifier = Modifier.padding(horizontal = 12.dp).semantics {
+                    contentDescription = "$label ${reps ?: ""}"
+                }
+            )
+            Text(stringResource(R.string.unit_reps), modifier = Modifier.padding(end = 12.dp))
         }
-        Text(
-            reps?.toString() ?: "—",
-            style = MaterialTheme.typography.titleLarge,
-            modifier = Modifier.padding(horizontal = 12.dp).semantics {
-                contentDescription = "$label ${reps ?: ""}"
-            }
-        )
-        Text(stringResource(R.string.unit_reps), modifier = Modifier.padding(end = 12.dp))
         OutlinedIconButtonText(
             text = "+",
             description = stringResource(R.string.increase_value, label, "1"),
             enabled = reps == null || reps < Rules.MAX_REPS
-        ) { onDraftChange(draft.copy(reps = ((reps ?: 0) + 1).toString())) }
+        ) { updateDraft { it.increaseReps() } }
     }
 }
 
