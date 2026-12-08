@@ -2,7 +2,7 @@ name: Intent Audit
 
 on:
   pull_request:
-    types: [opened, synchronize, reopened, edited]
+    types: [opened, synchronize, reopened]
 
 permissions:
   contents: read
@@ -44,7 +44,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: deltana-jp/intent-audit
-          ref: fcf90d39801e4f486aa9c1212712d641734e8541
+          ref: 6e3406284b74d9aaeed638ef594cd1d72b25f5df
           path: .intent-audit-cli
           persist-credentials: false
 
@@ -122,10 +122,6 @@ jobs:
           const { pull_request: event } = JSON.parse(readFileSync(GITHUB_EVENT_PATH, 'utf8'));
           const marker = '<!-- intent-audit -->';
           const comments = `repos/${REPO}/issues/${PR_NUMBER}/comments`;
-          const commentId = execFileSync('gh', [
-            'api', '--paginate', comments, '--jq',
-            `.[] | select(.user.login == "github-actions[bot]" and (.body // "" | contains(${JSON.stringify(marker)}))) | .id`,
-          ], { encoding: 'utf8' }).trim().split('\n')[0];
 
           const range = `${event.base.sha.slice(0, 12)}...${event.head.sha.slice(0, 12)}`;
           const runUrl = `${GITHUB_SERVER_URL}/${REPO}/actions/runs/${GITHUB_RUN_ID}`;
@@ -137,8 +133,8 @@ jobs:
           const live = JSON.parse(execFileSync('gh', [
             'api', `repos/${REPO}/pulls/${PR_NUMBER}`,
           ], { encoding: 'utf8' }));
-          if (live.head.sha !== event.head.sha || live.title !== event.title || live.body !== event.body) {
-            console.log('Skipping stale audit because the PR head, title, or body changed.');
+          if (live.head.sha !== event.head.sha) {
+            console.log('Skipping stale audit because the PR head changed.');
             process.exit(0);
           }
 
@@ -163,7 +159,5 @@ jobs:
             }
           }
 
-          const endpoint = commentId ? `repos/${REPO}/issues/comments/${commentId}` : comments;
-          const method = commentId ? 'PATCH' : 'POST';
-          execFileSync('gh', ['api', endpoint, '--method', method, '--input', payload, '--silent']);
+          execFileSync('gh', ['api', comments, '--method', 'POST', '--input', payload, '--silent']);
           NODE
