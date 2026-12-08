@@ -1,0 +1,169 @@
+name: Intent Audit
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, edited]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+concurrency:
+  group: intent-audit-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  audit:
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check for an API key
+        id: key
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: |
+          if [[ -n "$ANTHROPIC_API_KEY" || -n "$OPENAI_API_KEY" || -n "$GEMINI_API_KEY" ]]; then
+            echo 'available=true' >> "$GITHUB_OUTPUT"
+          else
+            echo 'Skipping intent audit because no API key is configured.'
+            echo 'available=false' >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Check out repository
+        if: steps.key.outputs.available == 'true'
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Check out intent-audit CLI
+        if: steps.key.outputs.available == 'true'
+        uses: actions/checkout@v4
+        with:
+          repository: deltana-jp/intent-audit
+          ref: fcf90d39801e4f486aa9c1212712d641734e8541
+          path: .intent-audit-cli
+          persist-credentials: false
+
+      - name: Set up Node.js
+        if: steps.key.outputs.available == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Run intent audit
+        if: steps.key.outputs.available == 'true'
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          mv -T -- .intent-audit-cli /tmp/intent-audit-cli
+
+          if ! git cat-file -e "${BASE_SHA}^{commit}"; then
+            git fetch --no-tags origin "$BASE_SHA"
+          fi
+          if ! git cat-file -e "${HEAD_SHA}^{commit}"; then
+            git fetch --no-tags origin "$HEAD_SHA" ||
+              git fetch --no-tags origin "refs/pull/${PR_NUMBER}/head"
+          fi
+          git cat-file -e "${HEAD_SHA}^{commit}"
+
+          node --input-type=module <<'NODE'
+          import { execFileSync } from 'node:child_process';
+          import { readFileSync } from 'node:fs';
+
+          function limitJsonBytes(value, maxBytes) {
+            // Reserve the JSON string quotes and count escapes as serialized.
+            let bytes = 2;
+            let result = '';
+            for (const character of (value ?? '').toWellFormed().replaceAll('\0', '\uFFFD')) {
+              bytes += Buffer.byteLength(JSON.stringify(character)) - 2;
+              if (bytes > maxBytes) break;
+              result += character;
+            }
+            return result;
+          }
+
+          const { BASE_SHA, HEAD_SHA, GITHUB_EVENT_PATH, GITHUB_WORKSPACE } = process.env;
+          const { pull_request: pr } = JSON.parse(readFileSync(GITHUB_EVENT_PATH, 'utf8'));
+          try {
+            execFileSync(process.execPath, [
+              '/tmp/intent-audit-cli/bin/intent-audit.mjs',
+              '--repo', GITHUB_WORKSPACE, `${BASE_SHA}...${HEAD_SHA}`,
+              `--pr-title=${limitJsonBytes(pr.title, 1000)}`,
+              `--pr-body=${limitJsonBytes(pr.body, 8000)}`,
+              '--runner', 'api', '--out', '/tmp/intent-audit.md',
+            ], { stdio: 'pipe' });
+          } catch {
+            console.error('intent-audit CLI failed.');
+            process.exitCode = 1;
+          }
+          NODE
+
+      - name: Publish intent audit comment
+        if: steps.key.outputs.available == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          node --input-type=module <<'NODE'
+          import { execFileSync } from 'node:child_process';
+          import { readFileSync, writeFileSync } from 'node:fs';
+
+          const { REPO, PR_NUMBER, GITHUB_EVENT_PATH, GITHUB_SERVER_URL, GITHUB_RUN_ID } = process.env;
+          const { pull_request: event } = JSON.parse(readFileSync(GITHUB_EVENT_PATH, 'utf8'));
+          const marker = '<!-- intent-audit -->';
+          const comments = `repos/${REPO}/issues/${PR_NUMBER}/comments`;
+          const commentId = execFileSync('gh', [
+            'api', '--paginate', comments, '--jq',
+            `.[] | select(.user.login == "github-actions[bot]" and (.body // "" | contains(${JSON.stringify(marker)}))) | .id`,
+          ], { encoding: 'utf8' }).trim().split('\n')[0];
+
+          const range = `${event.base.sha.slice(0, 12)}...${event.head.sha.slice(0, 12)}`;
+          const runUrl = `${GITHUB_SERVER_URL}/${REPO}/actions/runs/${GITHUB_RUN_ID}`;
+          const report = readFileSync('/tmp/intent-audit.md', 'utf8').trimEnd();
+          const body = `${marker}\n${report}\n\n---\nAudited range: \`${range}\` · [Actions run](${runUrl})`;
+          const payload = '/tmp/intent-audit-comment.json';
+          writeFileSync(payload, JSON.stringify({ body }));
+
+          const live = JSON.parse(execFileSync('gh', [
+            'api', `repos/${REPO}/pulls/${PR_NUMBER}`,
+          ], { encoding: 'utf8' }));
+          if (live.head.sha !== event.head.sha || live.title !== event.title || live.body !== event.body) {
+            console.log('Skipping stale audit because the PR head, title, or body changed.');
+            process.exit(0);
+          }
+
+          if (live.base.sha !== event.base.sha) {
+            function mergeBase(baseSha) {
+              try {
+                return execFileSync('git', ['merge-base', baseSha, event.head.sha], { encoding: 'utf8' }).trim();
+              } catch (error) {
+                if (error.status === 1) return null;
+                throw error;
+              }
+            }
+
+            try {
+              execFileSync('git', ['cat-file', '-e', `${live.base.sha}^{commit}`], { stdio: 'ignore' });
+            } catch {
+              execFileSync('git', ['fetch', '--no-tags', 'origin', live.base.sha]);
+            }
+            if (mergeBase(live.base.sha) !== mergeBase(event.base.sha)) {
+              console.log('Skipping stale audit because the PR merge base changed.');
+              process.exit(0);
+            }
+          }
+
+          const endpoint = commentId ? `repos/${REPO}/issues/comments/${commentId}` : comments;
+          const method = commentId ? 'PATCH' : 'POST';
+          execFileSync('gh', ['api', endpoint, '--method', method, '--input', payload, '--silent']);
+          NODE
