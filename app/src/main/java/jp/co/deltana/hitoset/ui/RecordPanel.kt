@@ -172,7 +172,12 @@ fun RecordPanel(
 }
 
 @Composable
-private fun DraftValueButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+private fun DraftValueButton(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    singleLine: Boolean = false
+) {
     val changeLabel = stringResource(R.string.change_values)
     val shape = RoundedCornerShape(8.dp)
     Surface(
@@ -185,15 +190,15 @@ private fun DraftValueButton(text: String, onClick: () -> Unit, modifier: Modifi
     ) {
         Row(
             Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.Center,
+            horizontalArrangement = if (singleLine) Arrangement.Center else Arrangement.Start,
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
                 text,
                 style = MaterialTheme.typography.titleLarge,
-                textAlign = TextAlign.Center,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+                textAlign = if (singleLine) TextAlign.Center else TextAlign.Unspecified,
+                maxLines = if (singleLine) 1 else Int.MAX_VALUE,
+                overflow = if (singleLine) TextOverflow.Ellipsis else TextOverflow.Clip,
                 modifier = Modifier.weight(1f, fill = false)
             )
             Spacer(Modifier.width(8.dp))
@@ -328,7 +333,8 @@ private fun WeightStepper(
         DraftValueButton(
             text = valueText(kind, draft) ?: "—",
             onClick = onEdit,
-            modifier = Modifier.weight(1f)
+            modifier = Modifier.weight(1f),
+            singleLine = true
         )
         OutlinedIconButtonText(
             text = "+",
