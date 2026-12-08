@@ -11,7 +11,7 @@ Kotlin / Jetpack Compose / Room を用い、DI フレームワークに依存せ
 > **HitoSet** is a calm, offline-first workout log app for Android built with Kotlin, Jetpack Compose, and Room. It focuses on fast one-tap set logging from previous values, exact unit-safe weight tracking, transactional JSON backup/restore, and full Japanese/English localization. *(Published by DELTANA LLC for reference purposes; All rights reserved.)*
 
 - 開発・著作権: デルタナ合同会社（DELTANA LLC）
-- 公開状況: Google Play 公開準備中
+- 公開状況: [Google Play で公開中](https://play.google.com/store/apps/details?id=jp.co.deltana.hitoset)（v1.0.1）
 
 ## スクリーンショット
 
