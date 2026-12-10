@@ -5,7 +5,6 @@ import androidx.activity.compose.setContent
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
-import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextReplacement
@@ -109,8 +108,6 @@ class DateBoundaryTest {
         compose.runOnIdle { instant = Instant.parse("2026-10-07T00:00:01Z") }
         advanceToMidnight()
         compose.awaitSetLines(1)
-        compose.onNodeWithText("記録する").assertDoesNotExist()
-        compose.onNodeWithContentDescription("編集").performClick()
         add("30")
         save(2)
         assertEquals(listOf(ymd("2026-10-06"), ymd("2026-10-06")), vm.rows.map { it.date })
