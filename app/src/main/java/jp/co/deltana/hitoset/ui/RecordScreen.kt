@@ -98,7 +98,6 @@ private val BlockShape = RoundedCornerShape(16.dp)
     }
 
     val listState = rememberLazyListState()
-    val current = remember { BringIntoViewRequester() }
     val newest = remember { BringIntoViewRequester() }
     var previousExerciseId by remember { mutableStateOf(exercise?.id) }
     var previousSetCount by remember { mutableIntStateOf(sets.size) }
@@ -108,12 +107,15 @@ private val BlockShape = RoundedCornerShape(16.dp)
         previousExerciseId = exercise?.id
         previousSetCount = sets.size
         if (exercise == null || !(switched || added)) return@LaunchedEffect
-        val index = if (!vm.recentCollapsed && showChoices) 2 else 1
-        if (listState.layoutInfo.visibleItemsInfo.none { it.index == index }) {
-            listState.animateScrollToItem(0)
-        }
         withFrameNanos {}
-        if (added) newest.bringIntoView() else current.bringIntoView()
+        val index = if (!vm.recentCollapsed && showChoices) 2 else 1
+        val item = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.index == index }
+        if (added) {
+            if (item == null) listState.scrollToItem(index)
+            newest.bringIntoView()
+        } else if (item == null || item.offset < 0) {
+            listState.animateScrollToItem(index)
+        }
     }
 
     Column(modifier) {
@@ -156,7 +158,7 @@ private val BlockShape = RoundedCornerShape(16.dp)
                             onEdit = onEdit,
                             onDelete = { vm.delete(it) {} },
                             newest = newest,
-                            modifier = Modifier.animateItem().bringIntoViewRequester(current)
+                            modifier = Modifier.animateItem()
                         )
                     }
                     items(others, key = { it.exercise.id }) { entry ->

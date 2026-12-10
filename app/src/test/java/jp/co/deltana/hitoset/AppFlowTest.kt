@@ -4,6 +4,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
@@ -13,6 +14,7 @@ import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.isRoot
+import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
@@ -21,6 +23,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performCustomAccessibilityActionWithLabel
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performSemanticsAction
@@ -235,16 +238,56 @@ class AppFlowTest {
     }
 
     // A swiped set is deleted with a way back, and bringing it back does not swipe it away again.
-    @Test fun aSwipedSetIsDeletedAndUndoKeepsItBack() {
+    @OptIn(ExperimentalTestApi::class)
+    @Test
+    fun aSwipedSetIsDeletedAndUndoKeepsItBack() {
         seedBenchToday(2)
         compose.awaitSetLines(2)
         compose.onNodeWithContentDescription("2 セット目").performTouchInput { swipeLeft() }
         awaitRows(1)
+        compose.runOnIdle { org.junit.Assert.assertEquals(testId(1), vm.rows.single().id) }
         compose.onNodeWithText("元に戻す").performClick()
         awaitRows(2)
         compose.awaitSetLines(2)
         compose.mainClock.advanceTimeBy(1000)
         compose.runOnIdle { org.junit.Assert.assertEquals(2, vm.rows.size) }
+        compose.onNodeWithContentDescription("2 セット目")
+            .performCustomAccessibilityActionWithLabel("ベンチプレスの2セット目を削除")
+        awaitRows(1)
+        compose.runOnIdle { org.junit.Assert.assertEquals(testId(1), vm.rows.single().id) }
+    }
+
+    // Switching from the recent exercises leaves them in place, so they can be tried one after another.
+    @Test fun switchingFromRecentExercisesLeavesThemInPlace() {
+        gone("記録を読み込んでいます")
+        compose.closePicker()
+        val today = LocalDate.now()
+        val ids =
+            listOf(
+                "bench-press",
+                "barbell-squat",
+                "deadlift",
+                "lat-pulldown",
+                "chest-press",
+                "seated-row"
+            )
+        compose.runOnIdle {
+            ids.forEachIndexed { i, id ->
+                vm.save(testSet(i + 1, today.minusDays(1), id), false) {}
+            }
+            (1..6).forEach { vm.save(testSet(10 + it, today, "barbell-squat"), false) {} }
+            (1..2).forEach { vm.save(testSet(20 + it, today, "bench-press"), false) {} }
+        }
+        awaitRows(14)
+        compose.awaitSetLines(2)
+        val head = compose.onNodeWithText("最近の種目").fetchSemanticsNode().boundsInRoot
+        compose.onNode(hasText("バーベルスクワット") and isSelectable()).performClick()
+        compose.awaitSetLines(6)
+        compose.waitForIdle()
+        org.junit.Assert.assertEquals(
+            head,
+            compose.onNodeWithText("最近の種目").fetchSemanticsNode().boundsInRoot
+        )
     }
 
     // The day's other exercises show their sets, and tapping one makes it the exercise being recorded.

@@ -425,14 +425,14 @@ private fun TodayDate(today: LocalDate, enabled: Boolean, onClick: () -> Unit) {
 @Composable
 private fun DateTitle(date: LocalDate, enabled: Boolean, onClick: () -> Unit) {
     Row(
-        Modifier.clip(RoundedCornerShape(8.dp))
+        Modifier.heightIn(min = 48.dp)
+            .clip(RoundedCornerShape(8.dp))
             .clickable(
                 enabled = enabled,
                 onClickLabel = stringResource(R.string.change_date),
                 role = Role.Button,
                 onClick = onClick
-            )
-            .padding(vertical = 4.dp),
+            ),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(
