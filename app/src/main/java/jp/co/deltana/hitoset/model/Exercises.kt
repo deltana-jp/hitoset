@@ -23,8 +23,21 @@ object Exercises {
         // Back
         Exercise("pull-up", "懸垂", Kind.BODYWEIGHT, "Pull-up"),
         Exercise("lat-pulldown", "ラットプルダウン", Kind.WEIGHT, "Lat pulldown"),
+        Exercise(
+            "reverse-grip-lat-pulldown",
+            "逆手ラットプルダウン",
+            Kind.WEIGHT,
+            "Reverse-grip lat pulldown"
+        ),
+        Exercise(
+            "behind-neck-lat-pulldown",
+            "ビハインドネック・ラットプルダウン",
+            Kind.WEIGHT,
+            "Behind-the-neck lat pulldown"
+        ),
         Exercise("barbell-row", "ベントオーバーロウ", Kind.WEIGHT, "Barbell row"),
         Exercise("seated-row", "シーテッドロウ", Kind.WEIGHT, "Seated row"),
+        Exercise("vertical-row", "バーティカルロウ", Kind.WEIGHT, "Vertical row"),
         Exercise(
             "one-arm-dumbbell-row",
             "ワンハンドダンベルロウ",
@@ -40,6 +53,12 @@ object Exercises {
         Exercise("front-raise", "フロントレイズ", Kind.WEIGHT, "Front raise"),
         // Arms
         Exercise("dumbbell-curl", "ダンベルカール", Kind.WEIGHT, "Dumbbell curl"),
+        Exercise(
+            "incline-dumbbell-curl",
+            "インクラインダンベルカール",
+            Kind.WEIGHT,
+            "Incline dumbbell curl"
+        ),
         Exercise("hammer-curl", "ハンマーカール", Kind.WEIGHT, "Hammer curl"),
         Exercise("barbell-curl", "バーベルカール", Kind.WEIGHT, "Barbell curl"),
         Exercise(
@@ -99,7 +118,8 @@ object Exercises {
         Exercise("treadmill", "トレッドミル", Kind.CARDIO, "Treadmill"),
         Exercise("bike", "フィットネスバイク", Kind.CARDIO, "Stationary bike"),
         Exercise("elliptical", "クロストレーナー", Kind.CARDIO, "Elliptical"),
-        Exercise("swimming", "水泳", Kind.CARDIO, "Swimming")
+        Exercise("swimming", "水泳", Kind.CARDIO, "Swimming"),
+        Exercise("pool-walking", "プールウォーキング", Kind.CARDIO, "Pool walking")
     )
 
     private val builtInOrder = builtIn.withIndex().associate { (i, e) -> e.id to i }
