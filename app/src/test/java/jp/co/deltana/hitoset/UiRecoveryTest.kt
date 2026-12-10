@@ -7,6 +7,7 @@ import android.os.Parcel
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.isRoot
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -16,6 +17,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
 import androidx.sqlite.db.SupportSQLiteDatabase
 import androidx.test.core.app.ApplicationProvider
+import java.time.ZoneId
 import jp.co.deltana.hitoset.data.Backup
 import jp.co.deltana.hitoset.data.BackupData
 import jp.co.deltana.hitoset.data.WorkoutDb
@@ -221,6 +223,8 @@ class ViewModelSavedStateTest {
 @Config(sdk = [35], qualifiers = "ja-h800dp")
 class UiRecoveryTest {
     @get:Rule val compose = createComposeRule()
+    private val restoration = StateRestorationTester(compose)
+    private var today = ymd("2026-10-06")
     private lateinit var db: WorkoutDb
     private lateinit var vm: WorkoutViewModel
     private lateinit var saved: SavedStateHandle
@@ -230,7 +234,10 @@ class UiRecoveryTest {
         db = WorkoutDb.open(app, null)
         saved = SavedStateHandle()
         vm = WorkoutViewModel(app, db, saved)
-        compose.setContent { WorkoutTheme { WorkoutApp(vm) } }
+        val zone = ZoneId.systemDefault()
+        restoration.setContent {
+            WorkoutTheme { WorkoutApp(vm, now = { today.atTime(12, 0).atZone(zone).toInstant() }) }
+        }
         // Reading the semantics lets Robolectric run the main looper, where the first load arrives.
         compose.waitUntil(15000) {
             compose.onAllNodes(isRoot()).fetchSemanticsNodes()
@@ -260,6 +267,27 @@ class UiRecoveryTest {
     private fun awaitSavedCount(count: Int) {
         compose.awaitSetLines(count)
         assertEquals(count, countRows())
+    }
+
+    @Test fun restoredPastDayStaysOpenOnlyOnTheDayItWasOpened() {
+        compose.closePicker()
+        val past = today.minusDays(1)
+        val title = ja(past.toString(), today.toString(), weekday = true)
+        compose.runOnIdle { vm.record(testSet(1, past)) }
+        compose.onNodeWithText("履歴").performClick()
+        compose.waitUntil(15000) {
+            compose.onAllNodesWithText(title).fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithText(title).performClick()
+
+        restoration.emulateSavedInstanceStateRestore()
+        compose.onNode(hasText(title) and hasClickLabel("日付を変える")).assertExists()
+        compose.openPicker()
+        compose.onNodeWithText("種目名で検索").assertExists()
+        compose.runOnIdle { today = today.plusDays(1) }
+        restoration.emulateSavedInstanceStateRestore()
+        compose.onNodeWithText("日付別").assertExists()
+        compose.onNodeWithText("種目名で検索").assertDoesNotExist()
     }
 
     @Test fun failedInsertKeepsDraftAndRetryPersistsExactlyOnce() {

@@ -93,14 +93,15 @@ class AppFlowTest {
         compose.runOnIdle { org.junit.Assert.assertNull(vm.notice) }
     }
 
-    @Test fun aHistoryDayOpensForRecordingAndEditsInPlace() {
+    @Test fun todaysHistoryRowOpensTheRecordTabForEditing() {
         seedBenchToday(2)
-        // 履歴: a list of days; a day opens as the record screen for that day.
         compose.onNodeWithText("履歴").performClick()
         compose.onNodeWithText("ベンチプレス ×2").assertExists()
         // The day the app saved under, not a second reading of the clock that could fall after midnight.
         val day = vm.rows.first().date
         compose.onNodeWithText(dateText(day, day, Locale.JAPANESE, weekday = true)).performClick()
+        compose.onNodeWithText("今日の記録").assertIsDisplayed()
+        compose.onNodeWithText("記録").assertIsSelected()
         compose.awaitSetLines(2)
         compose.onNodeWithText("記録する").assertExists()
         compose.onNodeWithContentDescription("1 セット目").performClick()
@@ -113,7 +114,7 @@ class AppFlowTest {
         compose.onNodeWithText("削除").performClick()
         compose.awaitSetLines(1)
         compose.onNodeWithText("40 kg × 10回").assertExists()
-        compose.onNodeWithContentDescription("履歴に戻る").performClick()
+        compose.onNodeWithText("履歴").performClick()
         compose.onNodeWithText("ベンチプレス ×1").assertExists()
     }
 
@@ -515,6 +516,8 @@ class AppFlowTest {
         compose.onNodeWithText("保存する").performClick()
         shown("40 kg × 8回")
         compose.onNodeWithText("40 kg").assertExists()
+        compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
+        compose.onNodeWithText("日付別").assertIsDisplayed()
         compose.onNodeWithText("記録").performClick()
         compose.onNodeWithText("60 kg").assertExists()
     }
@@ -583,13 +586,10 @@ class AppFlowTest {
 
     // Leaving the screen dismisses a pending undo snackbar.
     @Test fun leavingScreenDismissesUndoSnackbar() {
-        gone("記録を読み込んでいます")
-        compose.startSet()
-        compose.enterValues("重量（kg）" to "40", "回数" to "10")
-        compose.onNodeWithText("記録する").performClick()
-        awaitRows(1)
-        enabled("記録する")
-        compose.onNodeWithText("記録する").performClick()
+        seedBenchToday(1)
+        val today = vm.rows.single().date
+        val past = today.minusDays(1)
+        compose.runOnIdle { vm.save(testSet(2, past), false) {} }
         awaitRows(2)
 
         compose.onNodeWithContentDescription("1 セット目").performClick()
@@ -604,14 +604,16 @@ class AppFlowTest {
         }
         gone("元に戻す")
 
-        val day = vm.rows.single().date
-        compose.onNodeWithText(dateText(day, day, Locale.JAPANESE, weekday = true)).performClick()
+        compose.onNodeWithText(dateText(past, today, Locale.JAPANESE, weekday = true))
+            .performClick()
         compose.onNodeWithContentDescription("1 セット目").performClick()
         compose.onNodeWithText("削除").performClick()
         awaitRows(0)
         shown("元に戻す")
 
-        compose.onNodeWithContentDescription("履歴に戻る").performClick()
+        compose.onNodeWithContentDescription(compose.activity.getString(R.string.back))
+            .performClick()
+        compose.onNodeWithText("日付別").assertIsDisplayed()
         compose.runOnIdle {
             org.junit.Assert.assertNull(vm.notice)
             org.junit.Assert.assertNull(vm.undoable)

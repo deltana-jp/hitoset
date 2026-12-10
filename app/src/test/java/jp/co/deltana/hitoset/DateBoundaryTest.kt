@@ -3,6 +3,10 @@ package jp.co.deltana.hitoset
 import android.content.Intent
 import androidx.activity.compose.setContent
 import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
@@ -99,21 +103,17 @@ class DateBoundaryTest {
         assertEquals(listOf(30000L, 22500L), vm.rows.map { it.weightMilli })
     }
 
-    @Test fun historySelectionAndPastDayInputRemainFixedAcrossMidnight() {
-        add()
-        save(1)
-        // A past day opened from the history stays that day, and input there goes to it, across midnight.
+    @Test fun midnightClosesThePastDayAndItsExercisePickerBackToHistory() {
+        compose.runOnIdle { vm.record(testSet(1, ymd("2026-10-05"))) }
+        await { vm.rows.size == 1 }
         compose.onNodeWithText("履歴").performClick()
-        compose.onNodeWithText(ja("2026-10-06", "2026-10-06", weekday = true)).performClick()
+        compose.onNodeWithText(ja("2026-10-05", "2026-10-06", weekday = true)).performClick()
+        compose.openPicker()
+        compose.onNodeWithText("種目名で検索").assertExists()
         compose.runOnIdle { instant = Instant.parse("2026-10-07T00:00:01Z") }
         advanceToMidnight()
-        compose.awaitSetLines(1)
-        add("30")
-        save(2)
-        assertEquals(listOf(ymd("2026-10-06"), ymd("2026-10-06")), vm.rows.map { it.date })
-        compose.onNodeWithText("記録").performClick()
-        compose.onNodeWithText(ja("2026-10-07", "2026-10-07")).assertExists()
-        compose.awaitSetLines(0)
+        compose.onNodeWithText("日付別").assertExists()
+        compose.onNodeWithText("種目名で検索").assertDoesNotExist()
     }
 
     @Test fun timezoneChangesTodayInBothDirectionsWithoutRedatingSavedRows() {
@@ -136,14 +136,23 @@ class DateBoundaryTest {
         assertEquals(ymd("2026-10-07"), vm.rows.single().date)
     }
 
-    @Test fun dateChangedBroadcastAndResumeRefreshToday() {
-        compose.runOnIdle { instant = Instant.parse("2026-10-07T08:00:00Z") }
+    @Test fun dateChangedBroadcastRefreshesTodayAndNextDayResumeClosesPastDayAndCalendar() {
+        compose.runOnIdle { instant = Instant.parse("2026-10-27T08:00:00Z") }
         notifySystem(Intent.ACTION_DATE_CHANGED)
-        compose.onNodeWithText(ja("2026-10-07", "2026-10-07")).assertExists()
+        compose.onNodeWithText(ja("2026-10-27", "2026-10-27")).assertExists()
+        compose.onNode(hasClickLabel("日付を変える")).performClick()
+        compose.onNode(
+            hasText("26日", substring = true) and hasClickAction() and hasAnyAncestor(isDialog())
+        ).performClick()
+        compose.onNodeWithText("OK").performClick()
+        compose.onNodeWithText(ja("2026-10-26", "2026-10-27", weekday = true)).performClick()
+        compose.onNodeWithText("OK").assertExists()
         compose.activityRule.scenario.moveToState(Lifecycle.State.STARTED)
-        compose.runOnIdle { instant = Instant.parse("2026-10-08T08:00:00Z") }
+        compose.runOnIdle { instant = Instant.parse("2026-10-28T08:00:00Z") }
         compose.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
         compose.waitForIdle()
-        compose.onNodeWithText(ja("2026-10-08", "2026-10-08")).assertExists()
+        compose.onNodeWithText("OK").assertDoesNotExist()
+        compose.onNodeWithText("今日の記録").assertExists()
+        compose.onNodeWithText(ja("2026-10-28", "2026-10-28")).assertExists()
     }
 }
