@@ -175,6 +175,7 @@
     <string name="exercise_unilateral_new">Record each side separately (cannot be changed later)</string>
     <string name="exercise_unilateral_fixed">Record each side separately (cannot be changed)</string>
     <string name="change_values">Change values</string>
+    <string name="change_reps">Change reps</string>
     <string name="apply">Apply</string>
     <string name="discard_title">Discard your changes?</string>
     <string name="discard">Discard</string>
