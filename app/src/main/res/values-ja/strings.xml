@@ -71,8 +71,6 @@
     <string name="tab_record">記録</string>
     <string name="settings">設定</string>
     <string name="settings_back">記録に戻る</string>
-    <string name="history_back">履歴に戻る</string>
-    <string name="today_back">今日に戻る</string>
     <string name="change_date">日付を変える</string>
     <string name="delete_set_action">%1$sの%2$dセット目を削除</string>
     <string name="select_exercise_action">%1$sに切り替える</string>
@@ -84,7 +82,6 @@
     <string name="reference_set_group">%1$s × %2$s</string>
     <string name="summary_separator">・</string>
     <string name="exercise_count">%1$s ×%2$d</string>
-    <string name="pick_date">日付を指定</string>
     <string name="history_empty">記録した日がここに並びます。</string>
     <string name="exercises_empty">記録した種目がここに並びます。押すと推移を見られます。</string>
     <string name="exercise_last">最終 %1$s・%2$s</string>

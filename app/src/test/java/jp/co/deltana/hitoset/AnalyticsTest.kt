@@ -396,7 +396,7 @@ class ProgressAnalyticsFlowTest {
         )
         db = WorkoutDb.open(app, null)
         runBlocking {
-            Records(db).save(testSet(1, LocalDate.of(2026, 10, 15)), false)
+            Records(db).save(testSet(1, LocalDate.of(2026, 10, 14)), false)
         }
         vm = WorkoutViewModel(app, db, analytics = analytics)
         compose.setContent {
@@ -521,7 +521,7 @@ class ProgressAnalyticsFlowTest {
         compose.onNodeWithText("ベンチプレス ×1").performClick()
         compose.onNodeWithContentDescription("ベンチプレスの推移を見る").performClick()
         assertOpened("day", 2)
-        compose.onNodeWithContentDescription("履歴に戻る").performClick()
+        compose.onNodeWithContentDescription("戻る").performClick()
         compose.onNodeWithText("種目別").performClick()
         compose.onNodeWithText("ベンチプレス").performClick()
         assertOpened("history", 3)

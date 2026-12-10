@@ -82,6 +82,15 @@ private val ExerciseDraftSaver: Saver<ExerciseDraft?, Any> = listSaver<ExerciseD
     restore = { if (it.size == 2) ExerciseDraft(it[0], it[1]) else null }
 )
 
+private data class OpenDay(val date: LocalDate, val openedOn: LocalDate)
+
+private val OpenDaySaver: Saver<OpenDay?, Any> = listSaver<OpenDay?, String>(
+    save = { open -> open?.let { listOf(it.date.toString(), it.openedOn.toString()) }.orEmpty() },
+    restore = {
+        if (it.size == 2) OpenDay(LocalDate.parse(it[0]), LocalDate.parse(it[1])) else null
+    }
+)
+
 private enum class Tab(@StringRes val label: Int, @DrawableRes val icon: Int) {
     RECORD(R.string.tab_record, R.drawable.ic_record),
     HISTORY(R.string.tab_history, R.drawable.ic_history)
@@ -118,8 +127,9 @@ private sealed interface Screen {
         override val isRecordScreen get() = true
     }
 
-    data class Day(val date: LocalDate, val fromHistory: Boolean) : Screen {
+    data class Day(val date: LocalDate) : Screen {
         override val key get() = keyOf(date)
+        override val showsBottomTabs get() = false
         override val isRecordScreen get() = true
 
         companion object {
@@ -151,12 +161,7 @@ fun WorkoutApp(
     val today = rememberToday(now)
     var tab by rememberSaveable(stateSaver = enumSaver(Tab.RECORD)) { mutableStateOf(Tab.RECORD) }
     var settings by rememberSaveable { mutableStateOf(false) }
-    var day by rememberSaveable(stateSaver = NullableLocalDateSaver) {
-        mutableStateOf<LocalDate?>(null)
-    }
-    var lastDay by rememberSaveable(stateSaver = NullableLocalDateSaver) {
-        mutableStateOf<LocalDate?>(null)
-    }
+    var day by rememberSaveable(stateSaver = OpenDaySaver) { mutableStateOf<OpenDay?>(null) }
     var progressId by rememberSaveable { mutableStateOf<String?>(null) }
     var pickerDate by rememberSaveable(stateSaver = NullableLocalDateSaver) {
         mutableStateOf<LocalDate?>(null)
@@ -171,11 +176,11 @@ fun WorkoutApp(
 
     // The progress of an exercise is a page of its own above whichever screen opened it; it waits for the exercises to load.
     val progressExercise = progressId?.let(vm.catalog::get)
-    val openDay = day.takeIf { !settings }
+    val shownDay = day
     val screen = when {
         progressExercise != null -> Screen.Progress(progressExercise)
         settings -> Screen.Settings
-        openDay != null -> Screen.Day(openDay, fromHistory = tab == Tab.HISTORY)
+        shownDay != null -> Screen.Day(shownDay.date)
         tab == Tab.RECORD -> Screen.Today
         else -> Screen.History
     }
@@ -185,14 +190,31 @@ fun WorkoutApp(
         progressId?.let { screens.removeState(Screen.Progress.keyOf(it)) }
         progressId = null
     }
-    val showDay = { date: LocalDate? ->
-        day?.takeIf { it != date }?.let { screens.removeState(Screen.Day.keyOf(it)) }
-        day = date
-        if (date != null) lastDay = date
+    val closeDay = {
+        day?.let { screens.removeState(Screen.Day.keyOf(it.date)) }
+        day = null
+    }
+    fun openDay(date: LocalDate) {
+        if (date == today) {
+            closeDay()
+            tab = Tab.RECORD
+        } else {
+            if (day?.date != date) closeDay()
+            day = OpenDay(date, openedOn = today)
+        }
+    }
+    LaunchedEffect(today) {
+        day?.let {
+            if (it.openedOn != today) {
+                if (pickerDate == it.date) pickerDate = null
+                if (pickingFrom == it.date) pickingFrom = null
+                closeDay()
+            }
+        }
     }
 
     BackHandler(settings) { settings = false }
-    BackHandler(openDay != null) { showDay(null) }
+    BackHandler(day != null) { closeDay() }
     // The record tab is where the app starts, so it is also the last screen before Back leaves the app.
     BackHandler(screen == Screen.History) { tab = Tab.RECORD }
     // Last, so it is handled first: the progress page sits above the screen it was opened from.
@@ -249,20 +271,17 @@ fun WorkoutApp(
                     scrollBehavior = topBarScroll,
                     onCloseProgress = closeProgress,
                     onCloseSettings = { settings = false },
-                    onCloseDay = { showDay(null) },
+                    onCloseDay = { closeDay() },
                     onOpenSettings = { settings = true },
-                    onPickDay = { pickingFrom = it ?: lastDay ?: today }
+                    onPickDay = { pickingFrom = it }
                 )
             },
             bottomBar = {
-                // Settings and progress are pages with their own way back, so the tabs step aside.
+                // Settings, progress and another day are pages with their own way back, so the tabs step aside.
                 if (screen.showsBottomTabs) {
                     WorkoutBottomBar(
                         selectedTab = tab,
-                        onSelectTab = { target ->
-                            showDay(null)
-                            tab = target
-                        }
+                        onSelectTab = { tab = it }
                     )
                 }
             }
@@ -292,7 +311,7 @@ fun WorkoutApp(
                         snack = snack,
                         onPickOther = { pickerDate = it },
                         onEditSet = { editingSet = it.id },
-                        onOpenDay = { showDay(it) },
+                        onOpenDay = { openDay(it) },
                         onOpenProgress = {
                             val source = when (screen) {
                                 Screen.Today -> ProgressSource.RECORD
@@ -319,7 +338,7 @@ fun WorkoutApp(
             onDismissPickingDay = { pickingFrom = null },
             onPickDay = { picked ->
                 pickingFrom = null
-                showDay(picked.takeUnless { tab == Tab.RECORD && it == today })
+                openDay(picked)
             },
             onDismissPicker = { pickerDate = null },
             onStartExerciseDraft = { exerciseDraft = it },
@@ -340,7 +359,7 @@ private fun WorkoutTopBar(
     onCloseSettings: () -> Unit,
     onCloseDay: () -> Unit,
     onOpenSettings: () -> Unit,
-    onPickDay: (LocalDate?) -> Unit
+    onPickDay: (LocalDate) -> Unit
 ) {
     TopAppBar(
         scrollBehavior = scrollBehavior,
@@ -365,33 +384,19 @@ private fun WorkoutTopBar(
         navigationIcon = {
             when (screen) {
                 is Screen.Progress -> BackButton(R.string.back, onCloseProgress)
-
                 Screen.Settings -> BackButton(R.string.settings_back, onCloseSettings)
-
-                is Screen.Day -> BackButton(
-                    if (screen.fromHistory) R.string.history_back else R.string.today_back,
-                    onCloseDay
-                )
-
+                is Screen.Day -> BackButton(R.string.back, onCloseDay)
                 Screen.Today, Screen.History -> {}
             }
         },
         actions = {
             when (screen) {
-                is Screen.Progress, Screen.Settings, is Screen.Day -> {}
+                is Screen.Progress, Screen.Settings, is Screen.Day, Screen.History -> {}
 
                 Screen.Today -> {
                     TodayDate(today, enabled = ready) { onPickDay(today) }
                     BarAction(R.drawable.ic_settings, R.string.settings, onClick = onOpenSettings)
                 }
-
-                // Opening a day by date is secondary to browsing, so it stays a bar action rather than a FAB.
-                Screen.History -> BarAction(
-                    icon = R.drawable.ic_calendar,
-                    label = R.string.pick_date,
-                    enabled = ready,
-                    onClick = { onPickDay(null) }
-                )
             }
         }
     )
@@ -617,13 +622,9 @@ private fun WorkoutOverlays(
     BarAction(R.drawable.ic_back, label, onClick = onBack)
 }
 
-@Composable private fun BarAction(
-    @DrawableRes icon: Int,
-    @StringRes label: Int,
-    enabled: Boolean = true,
-    onClick: () -> Unit
-) {
-    IconButton(onClick = onClick, enabled = enabled) {
+@Composable
+private fun BarAction(@DrawableRes icon: Int, @StringRes label: Int, onClick: () -> Unit) {
+    IconButton(onClick = onClick) {
         Icon(painterResource(icon), contentDescription = stringResource(label))
     }
 }
