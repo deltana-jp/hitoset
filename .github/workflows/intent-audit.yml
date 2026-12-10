@@ -44,7 +44,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: deltana-jp/intent-audit
-          ref: 68038aefa855d7cb68baa5f8df5ee138e118e5d9
+          ref: 84b075b9a47354a75fe43136fd4182ab0e587046
           path: .intent-audit-cli
           persist-credentials: false
 
