@@ -166,6 +166,7 @@
     <string name="exercise_unilateral_new">左右別に記録する（あとから変更できません）</string>
     <string name="exercise_unilateral_fixed">左右別に記録する（変更できません）</string>
     <string name="change_values">値を変える</string>
+    <string name="change_reps">回数を変える</string>
     <string name="apply">決定</string>
     <string name="discard_title">変更を破棄しますか？</string>
     <string name="discard">破棄</string>
