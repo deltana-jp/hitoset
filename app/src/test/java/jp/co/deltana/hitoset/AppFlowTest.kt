@@ -204,7 +204,7 @@ class AppFlowTest {
         ).performScrollToNode(hasText(ja("2020-01-06", weekday = true)))
         compose.onNodeWithText(ja("2020-01-06", weekday = true)).performClick()
         compose.awaitSetLines(1)
-        compose.onNodeWithText("記録する").assertExists()
+        compose.onNodeWithText("${ja("2020-01-06")}に記録").assertExists()
     }
 
     @Test fun aDeletedSetComesBackInItsPlaceWithUndo() {
@@ -507,7 +507,7 @@ class AppFlowTest {
             .performClick()
         compose.onNodeWithText("30 kg").assertExists()
         compose.enterValues("重量（kg）" to "35", "回数" to "8")
-        compose.onNodeWithText("記録する").performClick()
+        compose.onNodeWithText("${dateText(past, today, Locale.JAPANESE)}に記録").performClick()
         awaitRows(3)
         // Past day shows 35 kg, and editing that set updates the past day's panel to 40 kg without affecting Today's 60 kg.
         compose.onNodeWithText("35 kg").assertExists()
