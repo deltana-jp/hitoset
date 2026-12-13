@@ -163,6 +163,8 @@
     <string name="unit_reps">回</string>
     <string name="record">記録する</string>
     <string name="record_side">%1$sを記録</string>
+    <string name="record_on_date">%1$sに記録</string>
+    <string name="record_side_on_date">%1$sを%2$sに記録</string>
     <string name="exercise_unilateral_new">左右別に記録する（あとから変更できません）</string>
     <string name="exercise_unilateral_fixed">左右別に記録する（変更できません）</string>
     <string name="change_values">値を変える</string>

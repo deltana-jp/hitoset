@@ -172,6 +172,8 @@
     <string name="unit_reps">reps</string>
     <string name="record">Record</string>
     <string name="record_side">Record %1$s</string>
+    <string name="record_on_date">Record for %1$s</string>
+    <string name="record_side_on_date">Record %1$s for %2$s</string>
     <string name="exercise_unilateral_new">Record each side separately (cannot be changed later)</string>
     <string name="exercise_unilateral_fixed">Record each side separately (cannot be changed)</string>
     <string name="change_values">Change values</string>

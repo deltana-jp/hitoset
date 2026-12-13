@@ -40,6 +40,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import java.time.LocalDate
 import java.util.UUID
@@ -78,6 +79,17 @@ import jp.co.deltana.hitoset.model.toRecord
         val seconds = draft.cardioSeconds.trim().toLongOrNull() ?: 0
         durationText(minutes * 60 + seconds).str()
     }
+}
+
+@Composable private fun recordLabel(side: Side?, date: LocalDate): String {
+    val sideLabel = side?.let { stringResource(it.label) }
+    if (date == LocalToday.current) {
+        return sideLabel?.let { stringResource(R.string.record_side, it) }
+            ?: stringResource(R.string.record)
+    }
+    val day = dateText(date)
+    return sideLabel?.let { stringResource(R.string.record_side_on_date, it, day) }
+        ?: stringResource(R.string.record_on_date, day)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -133,12 +145,7 @@ fun RecordPanel(
                     },
                     enabled = !recording,
                     modifier = Modifier.weight(1f).heightIn(min = 56.dp)
-                ) {
-                    Text(
-                        side?.let { stringResource(R.string.record_side, stringResource(it.label)) }
-                            ?: stringResource(R.string.record)
-                    )
-                }
+                ) { Text(recordLabel(side, date), textAlign = TextAlign.Center) }
             }
         }
     }
