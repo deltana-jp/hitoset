@@ -14,6 +14,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
 import androidx.lifecycle.SavedStateHandle
@@ -272,7 +273,7 @@ class UiRecoveryTest {
         assertEquals(count, countRows())
     }
 
-    @Test fun restoredPastDayStaysOpenOnlyOnTheDayItWasOpened() {
+    @Test fun pastDayRestoresPickerAndPendingValuesOnLaterDays() {
         compose.closePicker()
         val past = today.minusDays(1)
         val title = ja(past.toString(), today.toString(), weekday = true)
@@ -289,8 +290,23 @@ class UiRecoveryTest {
         compose.onNodeWithText("種目名で検索").assertExists()
         compose.runOnIdle { today = today.plusDays(1) }
         restoration.emulateSavedInstanceStateRestore()
-        compose.onNodeWithText("日付別").assertExists()
-        compose.onNodeWithText("種目名で検索").assertDoesNotExist()
+        compose.onNodeWithText("種目名で検索").assertExists()
+        compose.startSet("バーベルスクワット")
+        assertEquals("barbell-squat", vm.selected[past])
+        compose.onNode(hasClickLabel("値を変える")).performClick()
+        compose.onNodeWithText("重量（kg）").performTextReplacement("60")
+        compose.onNodeWithText("回数").performTextReplacement("8")
+
+        compose.runOnIdle { today = today.plusDays(1) }
+        restoration.emulateSavedInstanceStateRestore()
+        compose.onNodeWithText("決定").performClick()
+        compose.onNodeWithText("${ja(past.toString(), today.toString())}に記録").performClick()
+        compose.awaitSetLines(1)
+        assertEquals(2, countRows())
+        val squat = vm.rows.single { it.exerciseId == "barbell-squat" }
+        assertEquals(past, squat.date)
+        assertEquals(60000L, squat.weightMilli)
+        assertEquals(8, squat.reps)
     }
 
     @Test fun failedSwipeDeleteRestoresTheRowForRetry() {

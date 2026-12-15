@@ -83,15 +83,6 @@ private val ExerciseDraftSaver: Saver<ExerciseDraft?, Any> = listSaver<ExerciseD
     restore = { if (it.size == 2) ExerciseDraft(it[0], it[1]) else null }
 )
 
-private data class OpenDay(val date: LocalDate, val openedOn: LocalDate)
-
-private val OpenDaySaver: Saver<OpenDay?, Any> = listSaver<OpenDay?, String>(
-    save = { open -> open?.let { listOf(it.date.toString(), it.openedOn.toString()) }.orEmpty() },
-    restore = {
-        if (it.size == 2) OpenDay(LocalDate.parse(it[0]), LocalDate.parse(it[1])) else null
-    }
-)
-
 private enum class Tab(@StringRes val label: Int, @DrawableRes val icon: Int) {
     RECORD(R.string.tab_record, R.drawable.ic_record),
     HISTORY(R.string.tab_history, R.drawable.ic_history)
@@ -162,7 +153,9 @@ fun WorkoutApp(
     val today = rememberToday(now)
     var tab by rememberSaveable(stateSaver = enumSaver(Tab.RECORD)) { mutableStateOf(Tab.RECORD) }
     var settings by rememberSaveable { mutableStateOf(false) }
-    var day by rememberSaveable(stateSaver = OpenDaySaver) { mutableStateOf<OpenDay?>(null) }
+    var day by rememberSaveable(stateSaver = NullableLocalDateSaver) {
+        mutableStateOf<LocalDate?>(null)
+    }
     var progressId by rememberSaveable { mutableStateOf<String?>(null) }
     var pickerOpen by rememberSaveable { mutableStateOf(false) }
     var exerciseDraft by rememberSaveable(stateSaver = ExerciseDraftSaver) {
@@ -179,7 +172,7 @@ fun WorkoutApp(
     val screen = when {
         progressExercise != null -> Screen.Progress(progressExercise)
         settings -> Screen.Settings
-        shownDay != null -> Screen.Day(shownDay.date)
+        shownDay != null -> Screen.Day(shownDay)
         tab == Tab.RECORD -> Screen.Today
         else -> Screen.History
     }
@@ -190,7 +183,7 @@ fun WorkoutApp(
         progressId = null
     }
     val closeDay = {
-        day?.let { screens.removeState(Screen.Day.keyOf(it.date)) }
+        day?.let { screens.removeState(Screen.Day.keyOf(it)) }
         day = null
     }
     fun openDay(date: LocalDate) {
@@ -198,8 +191,8 @@ fun WorkoutApp(
             closeDay()
             tab = Tab.RECORD
         } else {
-            if (day?.date != date) closeDay()
-            day = OpenDay(date, openedOn = today)
+            if (day != date) closeDay()
+            day = date
         }
     }
     var previousToday by rememberSaveable(stateSaver = LocalDateSaver) { mutableStateOf(today) }
@@ -208,13 +201,6 @@ fun WorkoutApp(
             val prevSelected = vm.selected[previousToday]
             if (prevSelected != null && vm.selected[today] == null) vm.select(today, prevSelected)
             previousToday = today
-        }
-        day?.let {
-            if (it.openedOn != today) {
-                pickerOpen = false
-                if (pickingFrom == it.date) pickingFrom = null
-                closeDay()
-            }
         }
     }
 
@@ -338,7 +324,7 @@ fun WorkoutApp(
             vm = vm,
             today = today,
             pickingFrom = pickingFrom,
-            pickerDate = if (pickerOpen) shownDay?.date ?: today else null,
+            pickerDate = if (pickerOpen) shownDay ?: today else null,
             exerciseDraft = exerciseDraft,
             editingSetId = editingSet,
             onDismissPickingDay = { pickingFrom = null },

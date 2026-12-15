@@ -144,7 +144,7 @@ class DateBoundaryTest {
         assertEquals(mapOf(ymd("2026-10-07") to created.id), vm.selected)
     }
 
-    @Test fun midnightClosesThePastDayAndItsExercisePickerBackToHistory() {
+    @Test fun midnightKeepsTheOpenPickerAndRecordsTheSelectionOnThePastDay() {
         compose.runOnIdle { vm.record(testSet(1, ymd("2026-10-05"))) }
         await { vm.rows.size == 1 }
         compose.onNodeWithText("履歴").performClick()
@@ -153,8 +153,15 @@ class DateBoundaryTest {
         compose.onNodeWithText("種目名で検索").assertExists()
         compose.runOnIdle { instant = Instant.parse("2026-10-07T00:00:01Z") }
         advanceToMidnight()
-        compose.onNodeWithText("日付別").assertExists()
-        compose.onNodeWithText("種目名で検索").assertDoesNotExist()
+        compose.onNodeWithText("種目名で検索").assertExists()
+        compose.startSet("バーベルスクワット")
+        assertEquals("barbell-squat", vm.selected[ymd("2026-10-05")])
+        compose.enterValues("重量（kg）" to "60", "回数" to "8")
+        compose.onNodeWithText("${ja("2026-10-05", "2026-10-07")}に記録").performClick()
+        await { vm.rows.size == 2 }
+        val squat = vm.rows.single { it.exerciseId == "barbell-squat" }
+        assertEquals(ymd("2026-10-05"), squat.date)
+        assertEquals(60000L, squat.weightMilli)
     }
 
     @Test fun timezoneChangesTodayInBothDirectionsWithoutRedatingSavedRows() {
@@ -177,7 +184,7 @@ class DateBoundaryTest {
         assertEquals(ymd("2026-10-07"), vm.rows.single().date)
     }
 
-    @Test fun dateChangedBroadcastRefreshesTodayAndNextDayResumeClosesPastDayAndCalendar() {
+    @Test fun dateChangedBroadcastRefreshesTodayAndNextDayResumeKeepsPastDayAndCalendar() {
         compose.runOnIdle { instant = Instant.parse("2026-10-27T08:00:00Z") }
         notifySystem(Intent.ACTION_DATE_CHANGED)
         compose.onNodeWithText(ja("2026-10-27", "2026-10-27")).assertExists()
@@ -192,8 +199,9 @@ class DateBoundaryTest {
         compose.runOnIdle { instant = Instant.parse("2026-10-28T08:00:00Z") }
         compose.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
         compose.waitForIdle()
-        compose.onNodeWithText("OK").assertDoesNotExist()
-        compose.onNodeWithText("今日の記録").assertExists()
+        compose.onNodeWithText("OK").performClick()
+        compose.onNodeWithText(ja("2026-10-26", "2026-10-28", weekday = true)).assertExists()
+        compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
         compose.onNodeWithText(ja("2026-10-28", "2026-10-28")).assertExists()
     }
 }
