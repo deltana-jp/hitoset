@@ -40,6 +40,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import java.time.LocalDate
 import java.util.UUID
@@ -80,6 +81,17 @@ import jp.co.deltana.hitoset.model.toRecord
     }
 }
 
+@Composable private fun recordLabel(side: Side?, date: LocalDate): String {
+    val sideLabel = side?.let { stringResource(it.label) }
+    if (date == LocalToday.current) {
+        return sideLabel?.let { stringResource(R.string.record_side, it) }
+            ?: stringResource(R.string.record)
+    }
+    val day = dateText(date)
+    return sideLabel?.let { stringResource(R.string.record_side_on_date, it, day) }
+        ?: stringResource(R.string.record_on_date, day)
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun RecordPanel(
@@ -117,7 +129,7 @@ fun RecordPanel(
                     onClick = { editing = true },
                     modifier = if (ex.kind.timed) Modifier else Modifier.padding(end = 8.dp)
                 )
-                if (!ex.kind.timed) RepsStepper(draft, onDraftChange)
+                if (!ex.kind.timed) RepsStepper(draft, onDraftChange, onEdit = { editing = true })
             }
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -133,12 +145,7 @@ fun RecordPanel(
                     },
                     enabled = !recording,
                     modifier = Modifier.weight(1f).heightIn(min = 56.dp)
-                ) {
-                    Text(
-                        side?.let { stringResource(R.string.record_side, stringResource(it.label)) }
-                            ?: stringResource(R.string.record)
-                    )
-                }
+                ) { Text(recordLabel(side, date), textAlign = TextAlign.Center) }
             }
         }
     }
@@ -256,9 +263,11 @@ private fun ValuesSheet(
     }
 }
 
-@Composable private fun RepsStepper(draft: Draft, onDraftChange: (Draft) -> Unit) {
+@Composable
+private fun RepsStepper(draft: Draft, onDraftChange: (Draft) -> Unit, onEdit: () -> Unit) {
     val reps = draft.reps.trim().toIntOrNull()
     val label = stringResource(R.string.reps_label)
+    val changeLabel = stringResource(R.string.change_reps)
     Row(verticalAlignment = Alignment.CenterVertically) {
         OutlinedIconButtonText(
             text = "−",
@@ -267,14 +276,20 @@ private fun ValuesSheet(
         ) {
             if (reps != null && reps > 1) onDraftChange(draft.copy(reps = (reps - 1).toString()))
         }
-        Text(
-            reps?.toString() ?: "—",
-            style = MaterialTheme.typography.titleLarge,
-            modifier = Modifier.padding(horizontal = 12.dp).semantics {
-                contentDescription = "$label ${reps ?: ""}"
-            }
-        )
-        Text(stringResource(R.string.unit_reps), modifier = Modifier.padding(end = 12.dp))
+        Row(
+            Modifier.heightIn(min = 48.dp)
+                .clip(RoundedCornerShape(8.dp))
+                .clickable(onClickLabel = changeLabel, role = Role.Button, onClick = onEdit)
+                .padding(horizontal = 12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                reps?.toString() ?: "—",
+                style = MaterialTheme.typography.titleLarge,
+                modifier = Modifier.semantics { contentDescription = "$label ${reps ?: ""}" }
+            )
+            Text(stringResource(R.string.unit_reps), modifier = Modifier.padding(start = 12.dp))
+        }
         OutlinedIconButtonText(
             text = "+",
             description = stringResource(R.string.increase_value, label, "1"),

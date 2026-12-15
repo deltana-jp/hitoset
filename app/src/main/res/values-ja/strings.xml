@@ -71,7 +71,9 @@
     <string name="tab_record">記録</string>
     <string name="settings">設定</string>
     <string name="settings_back">記録に戻る</string>
-    <string name="history_back">履歴に戻る</string>
+    <string name="change_date">日付を変える</string>
+    <string name="delete_set_action">%1$sの%2$dセット目を削除</string>
+    <string name="select_exercise_action">%1$sに切り替える</string>
     <string name="back">戻る</string>
     <string name="backup_title">バックアップ</string>
     <string name="progress">推移</string>
@@ -80,11 +82,7 @@
     <string name="reference_set_group">%1$s × %2$s</string>
     <string name="summary_separator">・</string>
     <string name="exercise_count">%1$s ×%2$d</string>
-    <string name="empty_day">この日の記録はありません。</string>
-    <string name="pick_date">日付を指定</string>
     <string name="history_empty">記録した日がここに並びます。</string>
-    <string name="edit_day">編集</string>
-    <string name="done">完了</string>
     <string name="exercises_empty">記録した種目がここに並びます。押すと推移を見られます。</string>
     <string name="exercise_last">最終 %1$s・%2$s</string>
     <string name="editor_date">"実施日  %1$s"</string>
@@ -155,7 +153,6 @@
     <string name="err_side">左右の指定が種目と合っていません</string>
     <string name="other_exercises">ほかの種目</string>
     <string name="record_no_sets">まだ記録していません。</string>
-    <string name="record_no_sets_short">未記録</string>
     <plurals name="set_count">
         <item quantity="other">%dセット</item>
     </plurals>
@@ -166,9 +163,12 @@
     <string name="unit_reps">回</string>
     <string name="record">記録する</string>
     <string name="record_side">%1$sを記録</string>
+    <string name="record_on_date">%1$sに記録</string>
+    <string name="record_side_on_date">%1$sを%2$sに記録</string>
     <string name="exercise_unilateral_new">左右別に記録する（あとから変更できません）</string>
     <string name="exercise_unilateral_fixed">左右別に記録する（変更できません）</string>
     <string name="change_values">値を変える</string>
+    <string name="change_reps">回数を変える</string>
     <string name="apply">決定</string>
     <string name="discard_title">変更を破棄しますか？</string>
     <string name="discard">破棄</string>

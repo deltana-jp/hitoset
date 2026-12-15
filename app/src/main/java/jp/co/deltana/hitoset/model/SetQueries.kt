@@ -91,20 +91,14 @@ fun recentExercises(
     limit: Int = DEFAULT_RECENT_LIMIT
 ): List<Exercise> = recentExerciseIds(rows, limit).map(catalog::getValue)
 
-// The recent exercises leave out the day's own sets, so recording never reorders them; the day's other exercises follow.
+// The recent exercises leave out the day's own sets, so recording never reorders them.
 fun recordChoices(
     rows: List<SetRecord>,
     catalog: Map<String, Exercise>,
     date: LocalDate
-): List<Exercise> {
-    val recent = recentExerciseIds(rows, limit = DEFAULT_RECENT_LIMIT, excludeDate = date)
-        .map(catalog::getValue)
-    val dayExercises = rows.filter { it.date == date }
-        .map { it.exerciseId }
-        .distinct()
-        .map(catalog::getValue)
-    return recent + dayExercises.filter { it !in recent }
-}
+): List<Exercise> = recentExerciseIds(rows.filter { it.date < date }, limit = DEFAULT_RECENT_LIMIT)
+    .ifEmpty { recentExerciseIds(rows, limit = DEFAULT_RECENT_LIMIT, excludeDate = date) }
+    .map(catalog::getValue)
 
 fun sideNumbers(sets: List<SetRecord>): List<Int> {
     val counts = mutableMapOf<Side?, Int>()

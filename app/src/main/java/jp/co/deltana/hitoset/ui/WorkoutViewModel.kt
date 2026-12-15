@@ -279,12 +279,13 @@ class WorkoutViewModel(
         undoable = undo
     }
 
-    private fun launchAction(action: suspend () -> Unit) {
+    private fun launchAction(onFail: () -> Unit = {}, action: suspend () -> Unit) {
         viewModelScope.launch {
             try {
                 action()
             } catch (e: Exception) {
                 if (e is CancellationException) throw e
+                onFail()
                 error = when {
                     e is Localized -> e.text
                     !e.message.isNullOrBlank() -> text(R.string.err_failed, e.message!!)
@@ -304,9 +305,15 @@ class WorkoutViewModel(
         launchAction {
             try {
                 val exercise = records.save(set, editing = false)
-                logAnalytics(
-                    AnalyticsEvent.SetRecorded(exercise.kind, exercise.custom, set.date != today())
-                )
+                if (exercise != null) {
+                    logAnalytics(
+                        AnalyticsEvent.SetRecorded(
+                            exercise.kind,
+                            exercise.custom,
+                            set.date != today()
+                        )
+                    )
+                }
             } catch (e: Exception) {
                 if (pendingClear != null && pendingDraftClears[key] == pendingClear) {
                     pendingDraftClears.remove(key)
@@ -328,7 +335,7 @@ class WorkoutViewModel(
         }
     }
 
-    fun delete(set: SetRecord, done: () -> Unit) = launchAction {
+    fun delete(set: SetRecord, onFail: () -> Unit = {}, done: () -> Unit) = launchAction(onFail) {
         activeEdits++
         try {
             val deleted = records.delete(set.id)

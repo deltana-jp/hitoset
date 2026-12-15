@@ -4,18 +4,24 @@ import android.app.Application
 import android.net.Uri
 import android.os.Looper
 import android.os.Parcel
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.isRoot
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeLeft
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
 import androidx.sqlite.db.SupportSQLiteDatabase
 import androidx.test.core.app.ApplicationProvider
+import java.time.ZoneId
 import jp.co.deltana.hitoset.data.Backup
 import jp.co.deltana.hitoset.data.BackupData
 import jp.co.deltana.hitoset.data.WorkoutDb
@@ -221,6 +227,8 @@ class ViewModelSavedStateTest {
 @Config(sdk = [35], qualifiers = "ja-h800dp")
 class UiRecoveryTest {
     @get:Rule val compose = createComposeRule()
+    private val restoration = StateRestorationTester(compose)
+    private var today = ymd("2026-10-06")
     private lateinit var db: WorkoutDb
     private lateinit var vm: WorkoutViewModel
     private lateinit var saved: SavedStateHandle
@@ -230,7 +238,10 @@ class UiRecoveryTest {
         db = WorkoutDb.open(app, null)
         saved = SavedStateHandle()
         vm = WorkoutViewModel(app, db, saved)
-        compose.setContent { WorkoutTheme { WorkoutApp(vm) } }
+        val zone = ZoneId.systemDefault()
+        restoration.setContent {
+            WorkoutTheme { WorkoutApp(vm, now = { today.atTime(12, 0).atZone(zone).toInstant() }) }
+        }
         // Reading the semantics lets Robolectric run the main looper, where the first load arrives.
         compose.waitUntil(15000) {
             compose.onAllNodes(isRoot()).fetchSemanticsNodes()
@@ -260,6 +271,67 @@ class UiRecoveryTest {
     private fun awaitSavedCount(count: Int) {
         compose.awaitSetLines(count)
         assertEquals(count, countRows())
+    }
+
+    @Test fun pastDayRestoresPickerAndPendingValuesOnLaterDays() {
+        compose.closePicker()
+        val past = today.minusDays(1)
+        val title = ja(past.toString(), today.toString(), weekday = true)
+        compose.runOnIdle { vm.record(testSet(1, past)) }
+        compose.onNodeWithText("履歴").performClick()
+        compose.waitUntil(15000) {
+            compose.onAllNodesWithText(title).fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithText(title).performClick()
+
+        restoration.emulateSavedInstanceStateRestore()
+        compose.onNode(hasText(title) and hasClickLabel("日付を変える")).assertExists()
+        compose.openPicker()
+        compose.onNodeWithText("種目名で検索").assertExists()
+        compose.runOnIdle { today = today.plusDays(1) }
+        restoration.emulateSavedInstanceStateRestore()
+        compose.onNodeWithText("種目名で検索").assertExists()
+        compose.startSet("バーベルスクワット")
+        assertEquals("barbell-squat", vm.selected[past])
+        compose.onNode(hasClickLabel("値を変える")).performClick()
+        compose.onNodeWithText("重量（kg）").performTextReplacement("60")
+        compose.onNodeWithText("回数").performTextReplacement("8")
+
+        compose.runOnIdle { today = today.plusDays(1) }
+        restoration.emulateSavedInstanceStateRestore()
+        compose.onNodeWithText("決定").performClick()
+        compose.onNodeWithText("${ja(past.toString(), today.toString())}に記録").performClick()
+        compose.awaitSetLines(1)
+        assertEquals(2, countRows())
+        val squat = vm.rows.single { it.exerciseId == "barbell-squat" }
+        assertEquals(past, squat.date)
+        assertEquals(60000L, squat.weightMilli)
+        assertEquals(8, squat.reps)
+    }
+
+    @Test fun failedSwipeDeleteRestoresTheRowForRetry() {
+        enterSet()
+        compose.onNodeWithText("記録する").performClick()
+        awaitSavedCount(1)
+        database().execSQL(
+            """
+            CREATE TRIGGER fail_delete BEFORE DELETE ON sets
+            BEGIN SELECT RAISE(ABORT, 'injected delete failure'); END
+            """.trimIndent()
+        )
+        val row = compose.onNodeWithContentDescription("1 セット目")
+        row.performTouchInput { swipeLeft() }
+        compose.waitUntil(15000) {
+            compose.onAllNodesWithText("完了できませんでした").fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithText("閉じる").performClick()
+        row.assertIsDisplayed()
+        assertEquals(1, countRows())
+        assertNull(vm.undoable)
+
+        database().execSQL("DROP TRIGGER fail_delete")
+        row.performTouchInput { swipeLeft() }
+        awaitSavedCount(0)
     }
 
     @Test fun failedInsertKeepsDraftAndRetryPersistsExactlyOnce() {

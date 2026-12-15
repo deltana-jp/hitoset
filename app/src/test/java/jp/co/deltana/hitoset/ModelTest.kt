@@ -364,21 +364,14 @@ class ModelTest {
         assertEquals(emptyList<SetRecord>(), referenceSets(rows, "push-up", day.minusDays(2)))
     }
 
-    @Test fun todaysSeventhExerciseDoesNotReorderTheSixRecentChoices() {
+    @Test fun theDaysOwnSetsNeitherReorderNorJoinItsChoices() {
         val day = ymd("2026-10-06")
         val exercises = Exercises.builtIn.take(7)
         val past = exercises.take(6).map { row(day.minusDays(1), it.id) }
         val before = recordChoices(past, builtIns, day).map { it.id }
         assertEquals(exercises.take(6).reversed().map { it.id }, before)
-        val today = row(day, exercises[6].id)
-        val after =
-            recordChoices(
-                listOf(today, today.copy(id = UUID.randomUUID().toString())) + past,
-                builtIns,
-                day
-            )
-        assertEquals(before + today.exerciseId, after.map { it.id })
-        assertEquals(after.size, after.map { it.id }.distinct().size)
+        val today = listOf(row(day, exercises[6].id), row(day, exercises[0].id))
+        assertEquals(before, recordChoices(today + past, builtIns, day).map { it.id })
     }
 
     @Test fun recentKeepsLatestFirstWithoutDuplicates() {
@@ -418,8 +411,24 @@ class ModelTest {
             exercisesByLastRecorded(rows, Exercises.builtIn).take(4).map { it.id }
         )
         assertEquals(
-            listOf("bench-press", "plank", "deadlift", "dips"),
+            listOf("bench-press", "plank", "deadlift"),
             recordChoices(rows, builtIns, ymd("2026-11-06")).map { it.id }
+        )
+    }
+
+    @Test fun aPastDayOffersWhatCameBeforeItAndOtherwiseWhatCameAfter() {
+        val rows = listOf(
+            row(ymd("2026-11-06"), "dips"),
+            row(ymd("2026-11-05"), "plank"),
+            row(ymd("2026-11-04"), "deadlift")
+        )
+        assertEquals(
+            listOf("deadlift"),
+            recordChoices(rows, builtIns, ymd("2026-11-05")).map { it.id }
+        )
+        assertEquals(
+            listOf("dips", "plank"),
+            recordChoices(rows, builtIns, ymd("2026-11-04")).map { it.id }
         )
     }
 }

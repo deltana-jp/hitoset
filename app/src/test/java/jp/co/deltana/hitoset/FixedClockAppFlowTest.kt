@@ -5,13 +5,15 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.test.assertHasNoClickAction
+import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.isRoot
+import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -116,26 +118,48 @@ class FixedClockAppFlowTest {
         compose.runOnIdle { assertFalse(vm.recentCollapsed) }
     }
 
-    @Test fun calendarOpensUnrecordedDayForRecordingAndRecordedDayForReading() {
+    private fun pickerShows(day: String) = compose.onNode(
+        hasText(day, substring = true) and isSelected() and hasAnyAncestor(isDialog())
+    ).assertExists()
+
+    private fun pick(day: String) {
+        compose.onNode(
+            hasText(day, substring = true) and hasClickAction() and hasAnyAncestor(isDialog())
+        ).performClick()
+        compose.onNodeWithText("OK").performClick()
+    }
+
+    // The record screen changes its date from the date it shows, and the calendar opens on that date.
+    @Test fun theRecordScreenChangesDateFromTheDateItShows() {
+        launch(listOf(testSet(1, ymd("2026-10-10"))))
+        compose.onNode(hasClickLabel("日付を変える")).performClick()
+        pickerShows("15日")
+        pick("12日")
+        compose.onNodeWithText(ja("2026-10-12", "2026-10-15", weekday = true)).assertIsDisplayed()
+        compose.onNode(hasClickLabel("日付を変える")).performClick()
+        pickerShows("12日")
+        pick("10日")
+        compose.onNodeWithText(ja("2026-10-10", "2026-10-15", weekday = true)).assertIsDisplayed()
+        compose.onNodeWithContentDescription("1 セット目").assertExists()
+        compose.onNodeWithText("記録").assertDoesNotExist()
+        compose.onNodeWithText("履歴").assertDoesNotExist()
+        compose.onNodeWithContentDescription(app.getString(R.string.back)).performClick()
+        compose.onNodeWithText("今日の記録").assertIsDisplayed()
+        compose.onNode(hasClickLabel("日付を変える")).performClick()
+        pickerShows("15日")
+    }
+
+    @Test fun choosingTodayFromAHistoryDayOpensTheRecordTab() {
         launch(listOf(testSet(1, ymd("2026-10-10"))))
         compose.onNodeWithText("履歴").performClick()
-        compose.onNodeWithContentDescription("日付を指定").performClick()
-        compose.onNode(
-            hasText("12日", substring = true) and hasClickAction() and hasAnyAncestor(isDialog())
-        ).performClick()
-        compose.onNodeWithText("OK").performClick()
-        compose.onNodeWithText(ja("2026-10-12", "2026-10-15", weekday = true)).assertIsDisplayed()
-        compose.onNodeWithText("記録する").assertIsDisplayed()
-        compose.onNodeWithContentDescription("完了").assertIsDisplayed()
-        compose.onNodeWithText("履歴").performClick()
-        compose.onNodeWithContentDescription("日付を指定").performClick()
-        compose.onNode(
-            hasText("10日", substring = true) and hasClickAction() and hasAnyAncestor(isDialog())
-        ).performClick()
-        compose.onNodeWithText("OK").performClick()
-        compose.onNodeWithText(ja("2026-10-10", "2026-10-15", weekday = true)).assertIsDisplayed()
-        compose.onNodeWithText("記録する").assertDoesNotExist()
-        compose.onNodeWithContentDescription("編集").assertIsDisplayed()
-        compose.onNodeWithContentDescription("1 セット目").assertHasNoClickAction()
+        compose.onNodeWithContentDescription("日付を指定").assertDoesNotExist()
+        compose.onNode(hasClickLabel("日付を変える")).assertDoesNotExist()
+        compose.onNodeWithText(ja("2026-10-10", "2026-10-15", weekday = true)).performClick()
+        compose.onNodeWithContentDescription("1 セット目").assertHasClickAction()
+        compose.onNode(hasClickLabel("日付を変える")).performClick()
+        pickerShows("10日")
+        pick("15日")
+        compose.onNodeWithText("今日の記録").assertIsDisplayed()
+        compose.onNodeWithText("記録").assertIsSelected()
     }
 }
