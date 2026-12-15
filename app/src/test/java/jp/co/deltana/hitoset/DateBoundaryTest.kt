@@ -103,6 +103,25 @@ class DateBoundaryTest {
         assertEquals(listOf(30000L, 22500L), vm.rows.map { it.weightMilli })
     }
 
+    @Test fun unrecordedExerciseKeepsValuesSheetInputAcrossMidnight() {
+        add()
+        save(1)
+        compose.startSet("バーベルスクワット")
+        compose.onNode(hasClickLabel("値を変える")).performClick()
+        compose.onNodeWithText("重量（kg）").performTextReplacement("60")
+        compose.onNodeWithText("回数").performTextReplacement("8")
+        compose.runOnIdle { instant = Instant.parse("2026-10-07T00:00:01Z") }
+        advanceToMidnight()
+        compose.onNodeWithText("重量（kg）").assertTextContains("60")
+        compose.onNodeWithText("回数").assertTextContains("8")
+        compose.onNodeWithText("決定").performClick()
+        save(2)
+        val squat = vm.rows.single { it.date == ymd("2026-10-07") }
+        assertEquals("barbell-squat", squat.exerciseId)
+        assertEquals(60000L, squat.weightMilli)
+        assertEquals(8, squat.reps)
+    }
+
     @Test fun midnightMovesTheOpenPickerSelectionToTheNewDay() {
         compose.openPicker()
         compose.runOnIdle { instant = Instant.parse("2026-10-07T00:00:01Z") }

@@ -202,7 +202,13 @@ fun WorkoutApp(
             day = OpenDay(date, openedOn = today)
         }
     }
+    var previousToday by rememberSaveable(stateSaver = LocalDateSaver) { mutableStateOf(today) }
     LaunchedEffect(today) {
+        if (previousToday != today) {
+            val prevSelected = vm.selected[previousToday]
+            if (prevSelected != null && vm.selected[today] == null) vm.select(today, prevSelected)
+            previousToday = today
+        }
         day?.let {
             if (it.openedOn != today) {
                 pickerOpen = false
@@ -306,7 +312,8 @@ fun WorkoutApp(
                     WorkoutScreenBody(
                         screen = screen,
                         vm = vm,
-                        today = today,
+                        // Switching dates before the selection is copied would reset the open values sheet.
+                        today = previousToday,
                         snack = snack,
                         onPickOther = { pickerOpen = true },
                         onEditSet = { editingSet = it.id },
