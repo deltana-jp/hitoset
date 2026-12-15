@@ -37,6 +37,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
@@ -67,6 +68,7 @@ import jp.co.deltana.hitoset.model.recordChoices
 import jp.co.deltana.hitoset.model.referenceSetGroups
 import jp.co.deltana.hitoset.model.referenceSets
 import jp.co.deltana.hitoset.model.sideNumbers
+import kotlinx.coroutines.launch
 
 private val BlockShape = RoundedCornerShape(16.dp)
 
@@ -156,7 +158,7 @@ private val BlockShape = RoundedCornerShape(16.dp)
                             reference = reference,
                             onProgress = onProgress,
                             onEdit = onEdit,
-                            onDelete = { vm.delete(it) {} },
+                            onDelete = { set, onFail -> vm.delete(set, onFail) {} },
                             newest = newest,
                             modifier = Modifier.animateItem()
                         )
@@ -265,7 +267,7 @@ private fun CurrentExercise(
     reference: List<SetRecord>,
     onProgress: (String) -> Unit,
     onEdit: (SetRecord) -> Unit,
-    onDelete: (SetRecord) -> Unit,
+    onDelete: (SetRecord, () -> Unit) -> Unit,
     newest: BringIntoViewRequester,
     modifier: Modifier = Modifier
 ) {
@@ -430,17 +432,18 @@ private fun DeletableSetRow(
     number: Int,
     background: Color,
     onEdit: (SetRecord) -> Unit,
-    onDelete: (SetRecord) -> Unit,
+    onDelete: (SetRecord, () -> Unit) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val swipe = rememberSwipeToDismissBoxState()
+    val scope = rememberCoroutineScope()
     val deleteLabel = stringResource(R.string.delete_set_action, exercise.label(), number)
     val colors = MaterialTheme.colorScheme
     SwipeToDismissBox(
         state = swipe,
         modifier = modifier,
         enableDismissFromStartToEnd = false,
-        onDismiss = { onDelete(set) },
+        onDismiss = { onDelete(set) { scope.launch { swipe.reset() } } },
         backgroundContent = {
             if (swipe.dismissDirection == SwipeToDismissBoxValue.EndToStart) {
                 Box(
@@ -467,7 +470,7 @@ private fun DeletableSetRow(
             Modifier.background(background).semantics {
                 customActions = listOf(
                     CustomAccessibilityAction(deleteLabel) {
-                        onDelete(set)
+                        onDelete(set) {}
                         true
                     }
                 )

@@ -279,12 +279,13 @@ class WorkoutViewModel(
         undoable = undo
     }
 
-    private fun launchAction(action: suspend () -> Unit) {
+    private fun launchAction(onFail: () -> Unit = {}, action: suspend () -> Unit) {
         viewModelScope.launch {
             try {
                 action()
             } catch (e: Exception) {
                 if (e is CancellationException) throw e
+                onFail()
                 error = when {
                     e is Localized -> e.text
                     !e.message.isNullOrBlank() -> text(R.string.err_failed, e.message!!)
@@ -334,7 +335,7 @@ class WorkoutViewModel(
         }
     }
 
-    fun delete(set: SetRecord, done: () -> Unit) = launchAction {
+    fun delete(set: SetRecord, onFail: () -> Unit = {}, done: () -> Unit) = launchAction(onFail) {
         activeEdits++
         try {
             val deleted = records.delete(set.id)

@@ -103,6 +103,28 @@ class DateBoundaryTest {
         assertEquals(listOf(30000L, 22500L), vm.rows.map { it.weightMilli })
     }
 
+    @Test fun midnightMovesTheOpenPickerSelectionToTheNewDay() {
+        compose.openPicker()
+        compose.runOnIdle { instant = Instant.parse("2026-10-07T00:00:01Z") }
+        advanceToMidnight()
+        compose.onNodeWithText("種目名で検索").assertExists()
+        compose.startSet("ビハインドネックラットプルダウン")
+        assertEquals(mapOf(ymd("2026-10-07") to "behind-neck-lat-pulldown"), vm.selected)
+    }
+
+    @Test fun exerciseCreatedAcrossMidnightIsSelectedOnTheNewDay() {
+        compose.openPicker()
+        compose.onNodeWithText("種目名で検索").performTextReplacement("斜め懸垂")
+        compose.onNodeWithText("新しい種目を作る").performClick()
+        compose.onNodeWithText("自重×回数").performClick()
+        compose.runOnIdle { instant = Instant.parse("2026-10-07T00:00:01Z") }
+        advanceToMidnight()
+        compose.onNodeWithText("種目を保存").performClick()
+        await { vm.selected.isNotEmpty() && vm.exercises.any { it.name == "斜め懸垂" } }
+        val created = vm.exercises.single { it.name == "斜め懸垂" }
+        assertEquals(mapOf(ymd("2026-10-07") to created.id), vm.selected)
+    }
+
     @Test fun midnightClosesThePastDayAndItsExercisePickerBackToHistory() {
         compose.runOnIdle { vm.record(testSet(1, ymd("2026-10-05"))) }
         await { vm.rows.size == 1 }

@@ -4,6 +4,7 @@ import android.app.Application
 import android.net.Uri
 import android.os.Looper
 import android.os.Parcel
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.isRoot
@@ -13,6 +14,8 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeLeft
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
 import androidx.sqlite.db.SupportSQLiteDatabase
@@ -288,6 +291,31 @@ class UiRecoveryTest {
         restoration.emulateSavedInstanceStateRestore()
         compose.onNodeWithText("日付別").assertExists()
         compose.onNodeWithText("種目名で検索").assertDoesNotExist()
+    }
+
+    @Test fun failedSwipeDeleteRestoresTheRowForRetry() {
+        enterSet()
+        compose.onNodeWithText("記録する").performClick()
+        awaitSavedCount(1)
+        database().execSQL(
+            """
+            CREATE TRIGGER fail_delete BEFORE DELETE ON sets
+            BEGIN SELECT RAISE(ABORT, 'injected delete failure'); END
+            """.trimIndent()
+        )
+        val row = compose.onNodeWithContentDescription("1 セット目")
+        row.performTouchInput { swipeLeft() }
+        compose.waitUntil(15000) {
+            compose.onAllNodesWithText("完了できませんでした").fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithText("閉じる").performClick()
+        row.assertIsDisplayed()
+        assertEquals(1, countRows())
+        assertNull(vm.undoable)
+
+        database().execSQL("DROP TRIGGER fail_delete")
+        row.performTouchInput { swipeLeft() }
+        awaitSavedCount(0)
     }
 
     @Test fun failedInsertKeepsDraftAndRetryPersistsExactlyOnce() {

@@ -31,7 +31,7 @@ object Exercises {
         ),
         Exercise(
             "behind-neck-lat-pulldown",
-            "ビハインドネック・ラットプルダウン",
+            "ビハインドネックラットプルダウン",
             Kind.WEIGHT,
             "Behind-the-neck lat pulldown"
         ),

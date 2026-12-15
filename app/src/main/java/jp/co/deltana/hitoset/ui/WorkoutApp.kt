@@ -43,6 +43,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -163,9 +164,7 @@ fun WorkoutApp(
     var settings by rememberSaveable { mutableStateOf(false) }
     var day by rememberSaveable(stateSaver = OpenDaySaver) { mutableStateOf<OpenDay?>(null) }
     var progressId by rememberSaveable { mutableStateOf<String?>(null) }
-    var pickerDate by rememberSaveable(stateSaver = NullableLocalDateSaver) {
-        mutableStateOf<LocalDate?>(null)
-    }
+    var pickerOpen by rememberSaveable { mutableStateOf(false) }
     var exerciseDraft by rememberSaveable(stateSaver = ExerciseDraftSaver) {
         mutableStateOf<ExerciseDraft?>(null)
     }
@@ -206,7 +205,7 @@ fun WorkoutApp(
     LaunchedEffect(today) {
         day?.let {
             if (it.openedOn != today) {
-                if (pickerDate == it.date) pickerDate = null
+                pickerOpen = false
                 if (pickingFrom == it.date) pickingFrom = null
                 closeDay()
             }
@@ -247,7 +246,7 @@ fun WorkoutApp(
     }
     // With nothing recorded yet there is nothing to choose from on the record screen, so the picker opens by itself, once.
     LaunchedEffect(vm.ready) {
-        if (vm.ready && vm.rows.isEmpty() && vm.offerPicker()) pickerDate = today
+        if (vm.ready && vm.rows.isEmpty() && vm.offerPicker()) pickerOpen = true
     }
 
     val export = rememberLauncherForActivityResult(
@@ -309,7 +308,7 @@ fun WorkoutApp(
                         vm = vm,
                         today = today,
                         snack = snack,
-                        onPickOther = { pickerDate = it },
+                        onPickOther = { pickerOpen = true },
                         onEditSet = { editingSet = it.id },
                         onOpenDay = { openDay(it) },
                         onOpenProgress = {
@@ -332,7 +331,7 @@ fun WorkoutApp(
             vm = vm,
             today = today,
             pickingFrom = pickingFrom,
-            pickerDate = pickerDate,
+            pickerDate = if (pickerOpen) shownDay?.date ?: today else null,
             exerciseDraft = exerciseDraft,
             editingSetId = editingSet,
             onDismissPickingDay = { pickingFrom = null },
@@ -340,7 +339,7 @@ fun WorkoutApp(
                 pickingFrom = null
                 openDay(picked)
             },
-            onDismissPicker = { pickerDate = null },
+            onDismissPicker = { pickerOpen = false },
             onStartExerciseDraft = { exerciseDraft = it },
             onDismissExerciseDraftFor = { id -> if (exerciseDraft?.id == id) exerciseDraft = null },
             onDismissSetEditorFor = { id -> if (editingSet == id) editingSet = null }
@@ -476,7 +475,7 @@ private fun WorkoutScreenBody(
     vm: WorkoutViewModel,
     today: LocalDate,
     snack: SnackbarHostState,
-    onPickOther: (LocalDate) -> Unit,
+    onPickOther: () -> Unit,
     onEditSet: (SetRecord) -> Unit,
     onOpenDay: (LocalDate) -> Unit,
     onOpenProgress: (String) -> Unit,
@@ -490,7 +489,7 @@ private fun WorkoutScreenBody(
             RecordScreen(
                 vm = vm,
                 date = date,
-                onPickOther = { onPickOther(date) },
+                onPickOther = onPickOther,
                 onEdit = onEditSet,
                 onProgress = onOpenProgress,
                 modifier = modifier,
@@ -560,6 +559,7 @@ private fun WorkoutOverlays(
             onEdit = { onStartExerciseDraft(ExerciseDraft(it.id, it.name)) }
         )
     }
+    val currentPickerDate by rememberUpdatedState(pickerDate)
     exerciseDraft?.let { (id, name) ->
         val existing = vm.catalog[id]
         val dismiss = { onDismissExerciseDraftFor(id) }
@@ -574,7 +574,7 @@ private fun WorkoutOverlays(
                     dismiss()
                     // A new exercise made from the picker is the one picked.
                     if (existing == null) {
-                        pickerDate?.let { date ->
+                        currentPickerDate?.let { date ->
                             onDismissPicker()
                             vm.select(date, exercise.id)
                         }
