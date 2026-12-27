@@ -58,13 +58,13 @@ class DateBoundaryTest {
     }
     private fun assertToday(date: String) {
         compose.onNodeWithText("今日 ${ja(date, date, weekday = true)}").assertExists()
-        compose.onNodeWithText("今日へ").assertDoesNotExist()
+        compose.onNodeWithText("今日").assertDoesNotExist()
     }
     private fun assertYesterday() {
         compose.onNodeWithText(
             "昨日 ${ja("2026-10-06", "2026-10-07", weekday = true)}"
         ).assertExists()
-        compose.onNodeWithText("今日へ").assertExists()
+        compose.onNodeWithText("今日").assertExists()
     }
     private fun advanceToMidnight() {
         compose.runOnIdle { instant = Instant.parse("2026-10-07T00:00:01Z") }
@@ -95,7 +95,7 @@ class DateBoundaryTest {
         save(2, "昨日に記録")
         assertEquals(List(2) { ymd("2026-10-06") }, vm.rows.map { it.date })
 
-        compose.onNodeWithText("今日へ").performClick()
+        compose.onNodeWithText("今日").performClick()
         assertToday("2026-10-07")
         compose.awaitSetLines(0)
         save(3)
@@ -185,7 +185,7 @@ class DateBoundaryTest {
         compose.runOnIdle { instant = Instant.parse("2026-10-07T00:30:00Z") }
         notifySystem(Intent.ACTION_TIME_CHANGED)
         assertYesterday()
-        compose.onNodeWithText("今日へ").performClick()
+        compose.onNodeWithText("今日").performClick()
         assertToday("2026-10-07")
         enterBenchValues()
         save(1)
@@ -199,7 +199,7 @@ class DateBoundaryTest {
         compose.runOnIdle { TimeZone.setDefault(TimeZone.getTimeZone("Asia/Tokyo")) }
         notifySystem(Intent.ACTION_TIMEZONE_CHANGED) { putExtra("time-zone", "Asia/Tokyo") }
         assertYesterday()
-        compose.onNodeWithText("今日へ").performClick()
+        compose.onNodeWithText("今日").performClick()
         assertToday("2026-10-07")
         compose.awaitSetLines(1)
         assertEquals(ymd("2026-10-07"), vm.rows.single().date)
@@ -209,7 +209,7 @@ class DateBoundaryTest {
         compose.runOnIdle { instant = Instant.parse("2026-10-27T08:00:00Z") }
         notifySystem(Intent.ACTION_DATE_CHANGED)
         compose.onNodeWithText(ja("2026-10-06", "2026-10-27", weekday = true)).assertExists()
-        compose.onNodeWithText("今日へ").performClick()
+        compose.onNodeWithText("今日").performClick()
         assertToday("2026-10-27")
         compose.onNode(hasClickLabel("日付を変える")).performClick()
         compose.onNode(

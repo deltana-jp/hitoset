@@ -76,7 +76,7 @@
     <string name="settings_back">記録に戻る</string>
     <string name="change_date">日付を変える</string>
     <string name="previous_day">前の日</string>
-    <string name="go_to_today">今日へ</string>
+    <string name="go_to_today">今日</string>
     <string name="return_to_today">今日へ戻る</string>
     <string name="date_today">今日 %1$s</string>
     <string name="date_yesterday">昨日 %1$s</string>

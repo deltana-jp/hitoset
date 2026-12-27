@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.res.Configuration
 import android.content.res.Resources
 import android.os.Build
+import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
@@ -244,6 +245,10 @@ class EnglishAppFlowTest {
         compose.onNodeWithText("Personal best (Max weight)").assertExists()
         compose.onNodeWithContentDescription("Back").performClick()
         compose.onNodeWithText("Log").performClick()
+        compose.onNodeWithContentDescription("Previous day").performClick()
+        compose.onNodeWithText("Today").assertContentDescriptionEquals("Return to today")
+            .performClick()
+        compose.onNodeWithText("Today · ", substring = true).assertExists()
         compose.onNodeWithContentDescription("Settings").performClick()
         compose.onNodeWithText("Save backup").assertExists()
     }

@@ -265,6 +265,7 @@ class EditorTest {
         compose.onNodeWithText("加重（kg・任意）").performTextInput("0")
         compose.onNodeWithText("加重（kg・任意）").performTextInput(".5")
         compose.onNodeWithText("加重（kg・任意）").assertTextContains("0.5")
+        compose.onNodeWithText("約 ", substring = true).assertDoesNotExist()
         compose.onNodeWithText("保存する").performClick()
         compose.runOnIdle {
             assertEquals(500L, saved!!.weightMilli)
@@ -285,12 +286,12 @@ class EditorTest {
         }
     }
 
-    @Test fun switchingWeightUnitKeepsNumberUsesFiveLbStepAndShowsApprox() {
+    @Test fun switchingWeightUnitKeepsNumberAndUsesFiveLbStepWithoutConversion() {
         var saved: SetRecord? = null
         editor("bench-press") { saved = it }
         compose.onNodeWithText("単位を lb に変更").performScrollTo().performClick()
         compose.onNodeWithText("重量（lb）").assertTextContains("20")
-        compose.onNodeWithText("約 9.1 kg").assertExists()
+        compose.onNodeWithText("約 ", substring = true).assertDoesNotExist()
         compose.onNodeWithContentDescription("重量（lb）を5増やす").performScrollTo().performClick()
         compose.onNodeWithText("重量（lb）").assertTextContains("25")
         compose.onNodeWithText("保存する").performClick()

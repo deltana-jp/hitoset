@@ -109,6 +109,7 @@ private data class ExerciseHistoryItem(val exercise: Exercise, val dates: List<L
 ) {
     val days = remember(rows, catalog) {
         rows.groupBy { it.date }
+            .toSortedMap(compareByDescending { it })
             .map { (date, sets) ->
                 val exercises = sets.groupBy { it.exerciseId }
                     .map { (id, exerciseSets) ->

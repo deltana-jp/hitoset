@@ -7,8 +7,10 @@ import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -53,15 +55,18 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -382,7 +387,7 @@ private fun WorkoutTopBar(
                     DateTitle(
                         relativeDateText(screen.date),
                         enabled = ready,
-                        style = style,
+                        style = style.copy(lineBreak = LineBreak.Heading),
                         autoSize = TextAutoSize.StepBased(
                             minFontSize = 11.sp,
                             maxFontSize = style.fontSize
@@ -415,16 +420,19 @@ private fun WorkoutTopBar(
             }
         },
         actions = {
-            when (screen) {
-                is Screen.Progress, Screen.Settings, is Screen.Day, Screen.History -> {}
-
-                is Screen.Record -> if (screen.date == today) {
-                    BarAction(R.drawable.ic_settings, R.string.settings, onClick = onOpenSettings)
-                } else {
-                    TextButton(onClick = { onShowRecordDate(today) }) {
+            if (screen is Screen.Record) {
+                if (screen.date != today) {
+                    val returnLabel = stringResource(R.string.return_to_today)
+                    TextButton(
+                        onClick = { onShowRecordDate(today) },
+                        modifier = Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                            .semantics { contentDescription = returnLabel },
+                        contentPadding = PaddingValues(horizontal = 8.dp)
+                    ) {
                         Text(stringResource(R.string.go_to_today), maxLines = 1)
                     }
                 }
+                BarAction(R.drawable.ic_settings, R.string.settings, onClick = onOpenSettings)
             }
         }
     )
@@ -459,11 +467,15 @@ private fun DateTitle(
             ),
         verticalAlignment = Alignment.CenterVertically
     ) {
+        var wrap by remember(text, LocalConfiguration.current) { mutableStateOf(false) }
         Text(
             text,
             style = style,
             autoSize = autoSize,
-            maxLines = 1,
+            maxLines = if (wrap) 2 else 1,
+            onTextLayout = { result ->
+                if (autoSize != null && result.isLineEllipsized(0)) wrap = true
+            },
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f, fill = false).semantics { heading() }
         )

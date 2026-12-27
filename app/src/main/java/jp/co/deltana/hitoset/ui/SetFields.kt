@@ -40,7 +40,6 @@ import jp.co.deltana.hitoset.model.SetField
 import jp.co.deltana.hitoset.model.Side
 import jp.co.deltana.hitoset.model.UiText
 import jp.co.deltana.hitoset.model.WeightUnit
-import jp.co.deltana.hitoset.model.approxWeightLabel
 import jp.co.deltana.hitoset.model.durationText
 import jp.co.deltana.hitoset.model.weightText
 
@@ -155,8 +154,8 @@ private fun WeightInputSection(
 ) {
     val unit = values.weightUnit
     val other = unit.other
-    val milli = runCatching { Rules.milliFromWeight(values.weight, unit) }.getOrNull()
     if (recentWeights.isNotEmpty()) {
+        val milli = runCatching { Rules.milliFromWeight(values.weight, unit) }.getOrNull()
         RecentWeightChips(recentWeights, values, milli, onChange, addsToBodyweight = zeroIsEmpty)
     }
     NumberInput(
@@ -166,8 +165,7 @@ private fun WeightInputSection(
         increment = unit.step,
         decimal = true,
         error = error,
-        zeroIsEmpty = zeroIsEmpty,
-        hint = milli?.let { approxWeightLabel(unit.convert(it, other), other).str() }.orEmpty()
+        zeroIsEmpty = zeroIsEmpty
     )
     TextButton(
         onClick = { onChange(values.copy(weightUnit = other)) },
@@ -224,8 +222,7 @@ fun SideSelector(selected: Side, onSelect: (Side) -> Unit, modifier: Modifier = 
     decimal: Boolean,
     modifier: Modifier = Modifier,
     error: String? = null,
-    zeroIsEmpty: Boolean = false,
-    hint: String? = null
+    zeroIsEmpty: Boolean = false
 ) {
     val focus = remember { FocusRequester() }
     val bring = remember { BringIntoViewRequester() }
@@ -248,7 +245,7 @@ fun SideSelector(selected: Side, onSelect: (Side) -> Unit, modifier: Modifier = 
                 keyboardType = if (decimal) KeyboardType.Decimal else KeyboardType.Number
             ),
             isError = error != null,
-            supportingText = (error ?: hint)?.let { { Text(it) } },
+            supportingText = error?.let { { Text(it) } },
             modifier = Modifier.fillMaxWidth().focusRequester(focus),
             textStyle = MaterialTheme.typography.headlineMedium
         )
