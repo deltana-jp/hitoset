@@ -96,11 +96,12 @@ class AppFlowTest {
     @Test fun todaysHistoryRowOpensTheRecordTabForEditing() {
         seedBenchToday(2)
         compose.onNodeWithText("履歴").performClick()
-        compose.onNodeWithText("ベンチプレス ×2").assertExists()
+        compose.onNodeWithText("1種目・2セット").assertExists()
         // The day the app saved under, not a second reading of the clock that could fall after midnight.
         val day = vm.rows.first().date
-        compose.onNodeWithText(dateText(day, day, Locale.JAPANESE, weekday = true)).performClick()
-        compose.onNodeWithText("今日の記録").assertIsDisplayed()
+        val date = dateText(day, day, Locale.JAPANESE, weekday = true)
+        compose.onNodeWithText(date).performClick()
+        compose.onNodeWithText("今日 $date").assertIsDisplayed()
         compose.onNodeWithText("記録").assertIsSelected()
         compose.awaitSetLines(2)
         compose.onNodeWithText("記録する").assertExists()
@@ -115,7 +116,7 @@ class AppFlowTest {
         compose.awaitSetLines(1)
         compose.onNodeWithText("40 kg × 10回").assertExists()
         compose.onNodeWithText("履歴").performClick()
-        compose.onNodeWithText("ベンチプレス ×1").assertExists()
+        compose.onNodeWithText("1種目・1セット").assertExists()
     }
 
     @Test fun historyByExerciseLeadsToProgressAndBack() {
@@ -340,7 +341,7 @@ class AppFlowTest {
         compose.onNodeWithText("履歴").performClick()
         shown("記録した日がここに並びます。")
         compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
-        shown("今日の記録")
+        compose.onNodeWithText("今日 ", substring = true).assertIsDisplayed()
         compose.runOnIdle {
             org.junit.Assert.assertFalse(
                 compose.activity.onBackPressedDispatcher.hasEnabledCallbacks()
@@ -402,19 +403,18 @@ class AppFlowTest {
         }
         awaitRows(ids.size)
         val last = builtIn(ids.last()).nameIn(Lang.JA)
-        compose.onNodeWithContentDescription("${last}の推移を見る").performClick()
+        compose.onNodeWithContentDescription("${last}のグラフを見る").performClick()
         shown("自己ベスト（最大回数）")
         compose.onNodeWithContentDescription("戻る").performClick()
-        compose.onNodeWithContentDescription("${last}の推移を見る").assertIsDisplayed()
+        compose.onNodeWithContentDescription("${last}のグラフを見る").assertIsDisplayed()
     }
 
     // The top bar's title is a heading, and the history's two views are one choice of two.
     @Test fun titlesAreHeadingsAndHistoryViewsAreOneChoice() {
         gone("記録を読み込んでいます")
         compose.closePicker()
-        compose.onNodeWithText(
-            "今日の記録"
-        ).assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
+        compose.onNode(hasClickLabel("日付を変える"))
+            .assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
         compose.onNodeWithText("履歴").performClick()
         listOf("日付別", "種目別").forEach {
             compose.onNodeWithText(it).assert(
@@ -545,7 +545,7 @@ class AppFlowTest {
         compose.closePicker()
 
         compose.waitUntil(15000) {
-            compose.onAllNodesWithContentDescription("ベンチプレスの推移を見る")
+            compose.onAllNodesWithContentDescription("ベンチプレスのグラフを見る")
                 .fetchSemanticsNodes().isNotEmpty()
         }
         compose.onNodeWithText("記録する").assertExists()
@@ -655,7 +655,7 @@ class AppFlowTest {
         gone("記録を読み込んでいます")
         compose.startSet("ベンチプレス")
         compose.onNode(hasClickLabel("値を変える")).performClick()
-        compose.onNodeWithText("lb").performClick()
+        compose.onNodeWithText("単位を lb に変更").performClick()
         compose.onNodeWithText("重量（lb）").performTextReplacement("135")
         compose.onNodeWithText("決定").performClick()
         compose.onNodeWithText("記録する").performClick()

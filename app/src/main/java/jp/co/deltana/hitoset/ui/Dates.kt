@@ -18,6 +18,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -28,6 +29,7 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import jp.co.deltana.hitoset.R
 import kotlinx.coroutines.delay
 
 // Today as the screens know it. WorkoutApp provides the date it keeps current, so dates shown across midnight follow it.
@@ -117,3 +119,14 @@ fun dateText(date: LocalDate, today: LocalDate, locale: Locale, weekday: Boolean
 @Composable @ReadOnlyComposable
 fun dateText(date: LocalDate, weekday: Boolean = false): String =
     dateText(date, LocalToday.current, LocalConfiguration.current.locales[0], weekday)
+
+@Composable @ReadOnlyComposable
+fun relativeDateText(date: LocalDate): String {
+    val today = LocalToday.current
+    val text = dateText(date, weekday = true)
+    return when (date) {
+        today -> stringResource(R.string.date_today, text)
+        today.minusDays(1) -> stringResource(R.string.date_yesterday, text)
+        else -> text
+    }
+}

@@ -2,15 +2,22 @@ package jp.co.deltana.hitoset.ui
 
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Card
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
@@ -22,26 +29,40 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import java.time.LocalDate
 import jp.co.deltana.hitoset.R
+import jp.co.deltana.hitoset.model.DayExercise
 import jp.co.deltana.hitoset.model.Exercise
+import jp.co.deltana.hitoset.model.Kind
 import jp.co.deltana.hitoset.model.SetRecord
+import jp.co.deltana.hitoset.model.Side
+import jp.co.deltana.hitoset.model.durationText
+import jp.co.deltana.hitoset.model.loadLabel
 import jp.co.deltana.hitoset.model.recentExercises
+import jp.co.deltana.hitoset.model.setRuns
 
 private enum class HistoryMode(@StringRes val label: Int) {
     BY_DAY(R.string.history_by_day),
     BY_EXERCISE(R.string.history_by_exercise)
 }
 
-private data class ExerciseSetCount(val exercise: Exercise, val count: Int)
-
-private data class DaySummary(val date: LocalDate, val exercises: List<ExerciseSetCount>)
+private class DaySummary(val date: LocalDate, val exercises: List<DayExercise>)
 
 private data class ExerciseHistoryItem(val exercise: Exercise, val dates: List<LocalDate>)
 
@@ -88,11 +109,10 @@ private data class ExerciseHistoryItem(val exercise: Exercise, val dates: List<L
 ) {
     val days = remember(rows, catalog) {
         rows.groupBy { it.date }
-            .toSortedMap(compareByDescending { it })
             .map { (date, sets) ->
                 val exercises = sets.groupBy { it.exerciseId }
                     .map { (id, exerciseSets) ->
-                        ExerciseSetCount(catalog.getValue(id), exerciseSets.size)
+                        DayExercise(catalog.getValue(id), exerciseSets)
                     }
                 DaySummary(date, exercises)
             }
@@ -105,12 +125,138 @@ private data class ExerciseHistoryItem(val exercise: Exercise, val dates: List<L
     ) {
         if (days.isEmpty()) emptyItem(R.string.history_empty)
         items(days, key = { it.date.toString() }) { day ->
-            val separator = stringResource(R.string.summary_separator)
-            val detail = day.exercises.map { (exercise, count) ->
-                stringResource(R.string.exercise_count, exercise.label(), count)
-            }.joinToString(separator)
-            ListCard(dateText(day.date, weekday = true), detail) { onOpen(day.date) }
+            DayCard(day) { onOpen(day.date) }
         }
+    }
+}
+
+@Composable private fun DayCard(day: DaySummary, onClick: () -> Unit) {
+    val exerciseCount = day.exercises.size
+    val setCount = day.exercises.sumOf { it.sets.size }
+    Card(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp)) {
+            TitleWithCount(
+                title = dateText(day.date, weekday = true),
+                titleStyle = MaterialTheme.typography.titleMedium.copy(
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Bold
+                ),
+                count = stringResource(
+                    R.string.day_summary,
+                    pluralStringResource(R.plurals.exercise_count, exerciseCount, exerciseCount),
+                    pluralStringResource(R.plurals.set_count, setCount, setCount)
+                )
+            )
+            day.exercises.forEachIndexed { index, entry ->
+                if (index == 0) {
+                    Spacer(Modifier.height(10.dp))
+                } else {
+                    HorizontalDivider(
+                        Modifier.padding(vertical = 10.dp),
+                        color = MaterialTheme.colorScheme.outlineVariant
+                    )
+                }
+                ExerciseBlock(entry)
+            }
+        }
+    }
+}
+
+@Composable private fun TitleWithCount(title: String, titleStyle: TextStyle, count: String) {
+    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text(title, style = titleStyle, modifier = Modifier.weight(1f).alignByBaseline())
+        // Capped, so large text cannot squeeze the title out of a narrow row.
+        Text(
+            count,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.End,
+            modifier = Modifier.widthIn(max = 144.dp).alignByBaseline()
+        )
+    }
+}
+
+@Composable private fun ExerciseBlock(entry: DayExercise) {
+    val exercise = entry.exercise
+    val sets = entry.sets
+    val runs = remember(sets) { setRuns(sets) }
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        TitleWithCount(
+            title = exercise.label(),
+            titleStyle = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium),
+            count = if (exercise.unilateral) {
+                val left = sets.count { it.side == Side.LEFT }
+                pluralStringResource(
+                    R.plurals.both_sides_set_count,
+                    sets.size,
+                    left,
+                    sets.size - left
+                )
+            } else {
+                pluralStringResource(R.plurals.set_count, sets.size, sets.size)
+            }
+        )
+        runs.forEach { SetRunLine(it, exercise.kind) }
+    }
+}
+
+@Composable private fun SetRunLine(run: List<SetRecord>, kind: Kind) {
+    val first = run.first()
+    val color = MaterialTheme.colorScheme.onSurfaceVariant
+    val style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum")
+    Row(
+        Modifier.padding(start = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        first.side?.let { SideLabel(it, style, color) }
+        FlowRow(
+            Modifier.weight(1f),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            itemVerticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(runText(run, kind), style = style, color = color)
+            if (first.warmup) {
+                Text(
+                    stringResource(R.string.warmup),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = color
+                )
+            }
+        }
+    }
+}
+
+// Both labels are laid out, so either side takes the same width and the values line up in any language.
+@Composable private fun SideLabel(side: Side, style: TextStyle, color: Color) {
+    Box {
+        Side.entries.forEach { entry ->
+            Text(
+                stringResource(entry.label),
+                style = style,
+                color = color,
+                modifier = if (entry == side) {
+                    Modifier
+                } else {
+                    Modifier.alpha(0f).clearAndSetSemantics {}
+                }
+            )
+        }
+    }
+}
+
+@Composable private fun runText(run: List<SetRecord>, kind: Kind): AnnotatedString {
+    if (kind.timed) {
+        val times = run.map { durationText((it.seconds ?: 0).toLong()).str() }
+        return AnnotatedString(times.joinToString(", "))
+    }
+    val load = run.first().loadLabel(kind).str()
+    val reps = run.map { it.reps ?: 0 }
+    val text = pluralStringResource(R.plurals.set_run, reps.sum(), load, reps.joinToString(", "))
+    val loadStart = text.indexOf(load)
+    val loadStyle = SpanStyle(color = MaterialTheme.colorScheme.onSurface)
+    return buildAnnotatedString {
+        append(text)
+        addStyle(loadStyle, loadStart, loadStart + load.length)
     }
 }
 

@@ -515,11 +515,11 @@ class ProgressAnalyticsFlowTest {
 
     @Test fun openingFromEachScreenSendsOnceAndRecompositionSendsNothing() {
         compose.runOnIdle { assertTrue(analytics.events.isEmpty()) }
-        compose.onNodeWithContentDescription("ベンチプレスの推移を見る").performClick()
+        compose.onNodeWithContentDescription("ベンチプレスのグラフを見る").performClick()
         assertOpened("record", 1)
         compose.onNodeWithText("履歴").performClick()
-        compose.onNodeWithText("ベンチプレス ×1").performClick()
-        compose.onNodeWithContentDescription("ベンチプレスの推移を見る").performClick()
+        compose.onNodeWithText("1種目・1セット").performClick()
+        compose.onNodeWithContentDescription("ベンチプレスのグラフを見る").performClick()
         assertOpened("day", 2)
         compose.onNodeWithContentDescription("戻る").performClick()
         compose.onNodeWithText("種目別").performClick()

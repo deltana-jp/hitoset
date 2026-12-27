@@ -288,7 +288,7 @@ class EditorTest {
     @Test fun switchingWeightUnitKeepsNumberUsesFiveLbStepAndShowsApprox() {
         var saved: SetRecord? = null
         editor("bench-press") { saved = it }
-        compose.onNodeWithText("lb").performClick()
+        compose.onNodeWithText("単位を lb に変更").performScrollTo().performClick()
         compose.onNodeWithText("重量（lb）").assertTextContains("20")
         compose.onNodeWithText("約 9.1 kg").assertExists()
         compose.onNodeWithContentDescription("重量（lb）を5増やす").performScrollTo().performClick()
@@ -303,7 +303,7 @@ class EditorTest {
     @Test fun switchingUnitOnPlainBodyweightSetDoesNotAskToDiscard() {
         var closed = false
         editor("push-up", close = { closed = true }) {}
-        compose.onNodeWithText("lb").performScrollTo().performClick()
+        compose.onNodeWithText("単位を lb に変更").performScrollTo().performClick()
         compose.onNodeWithText("キャンセル").performClick()
         compose.runOnIdle { assertTrue(closed) }
     }

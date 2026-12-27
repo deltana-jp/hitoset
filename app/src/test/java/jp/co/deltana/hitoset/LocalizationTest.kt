@@ -222,7 +222,7 @@ class EnglishAppFlowTest {
         compose.waitUntil(15000) {
             compose.onAllNodesWithText("Loading records").fetchSemanticsNodes().isEmpty()
         }
-        compose.onNodeWithText("Today's sets").assertExists()
+        compose.onNodeWithText("Today · ", substring = true).assertExists()
         compose.awaitSetLines(0, "Set ")
         compose.openPicker("Other exercises", "Search exercises")
         compose.onAllNodes(

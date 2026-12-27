@@ -10,7 +10,6 @@
     <string name="close">閉じる</string>
     <string name="cancel">キャンセル</string>
     <string name="ok">OK</string>
-    <string name="today_records">今日の記録</string>
     <string name="day_summary">%1$s・%2$s</string>
     <string name="set_number">%1$d セット目</string>
     <string name="warmup_suffix">・ウォームアップ</string>
@@ -23,12 +22,16 @@
     <plurals name="set_summary">
         <item quantity="other">%1$s × %2$d回</item>
     </plurals>
+    <plurals name="set_run">
+        <item quantity="other">%1$s × %2$s回</item>
+    </plurals>
     <string name="editor_edit">セットを編集</string>
     <string name="seconds_label">時間（秒）</string>
     <string name="seconds_name">秒数</string>
     <string name="weight_label">重量（%1$s）</string>
     <string name="added_weight_label">加重（%1$s・任意）</string>
     <string name="weight_added">自重＋%1$s %2$s</string>
+    <string name="added_weight_value">＋%1$s %2$s</string>
     <string name="reps_label">回数</string>
     <string name="warmup">ウォームアップ</string>
     <string name="check_input">入力を確認してください</string>
@@ -72,18 +75,22 @@
     <string name="settings">設定</string>
     <string name="settings_back">記録に戻る</string>
     <string name="change_date">日付を変える</string>
+    <string name="previous_day">前の日</string>
+    <string name="go_to_today">今日へ</string>
+    <string name="return_to_today">今日へ戻る</string>
+    <string name="date_today">今日 %1$s</string>
+    <string name="date_yesterday">昨日 %1$s</string>
     <string name="delete_set_action">%1$sの%2$dセット目を削除</string>
     <string name="select_exercise_action">%1$sに切り替える</string>
     <string name="back">戻る</string>
     <string name="backup_title">バックアップ</string>
-    <string name="progress">推移</string>
+    <string name="progress">グラフ</string>
     <string name="recent_exercises">最近の種目</string>
     <string name="reference_date">前回 %1$s</string>
     <string name="reference_set_group">%1$s × %2$s</string>
     <string name="summary_separator">・</string>
-    <string name="exercise_count">%1$s ×%2$d</string>
     <string name="history_empty">記録した日がここに並びます。</string>
-    <string name="exercises_empty">記録した種目がここに並びます。押すと推移を見られます。</string>
+    <string name="exercises_empty">記録した種目がここに並びます。押すとグラフを見られます。</string>
     <string name="exercise_last">最終 %1$s・%2$s</string>
     <string name="editor_date">"実施日  %1$s"</string>
     <string name="picker_new_exercise">新しい種目を作る</string>
@@ -118,9 +125,9 @@
     <plurals name="estimated_max">
         <item quantity="other">推定1RM 約 %1$s %2$s（%3$s の %4$s %5$s × %6$d回から）</item>
     </plurals>
-    <string name="chart_needs_two_days">2日分の記録がたまると、ここに推移のグラフが出ます。</string>
-    <string name="chart_title">%1$sの推移</string>
-    <string name="chart_description">%1$sの推移。%2$s。最初 %3$s、最新 %4$s、最高 %5$s</string>
+    <string name="chart_needs_two_days">2日分の記録がたまると、ここにグラフが出ます。</string>
+    <string name="chart_title">%1$sのグラフ</string>
+    <string name="chart_description">%1$sのグラフ。%2$s。最初 %3$s、最新 %4$s、最高 %5$s</string>
     <plurals name="count_days">
         <item quantity="other">%d日分</item>
     </plurals>
@@ -138,7 +145,7 @@
     <string name="decrease_value">%1$sを%2$s減らす</string>
     <string name="increase_value">%1$sを%2$s増やす</string>
     <string name="edit_set_action">%1$sの%2$dセット目を編集</string>
-    <string name="view_exercise_progress">%1$sの推移を見る</string>
+    <string name="view_exercise_progress">%1$sのグラフを見る</string>
     <string name="edit_exercise_action">種目「%1$s」を編集</string>
     <string name="pick_exercise_action">%1$sを記録</string>
     <string name="backup_format_note">JSON形式のファイルを保存します。端末が使えなくなったときに備えて、端末の外にも保管してください。</string>
@@ -156,13 +163,21 @@
     <plurals name="set_count">
         <item quantity="other">%dセット</item>
     </plurals>
+    <plurals name="both_sides_set_count">
+        <item quantity="other">左%1$d・右%2$dセット</item>
+    </plurals>
+    <plurals name="exercise_count">
+        <item quantity="other">%d種目</item>
+    </plurals>
     <string name="side_set_count">%1$s %2$s</string>
     <string name="unit_kg">kg</string>
     <string name="unit_lb">lb</string>
-    <string name="weight_unit_label">重量の単位</string>
+    <string name="switch_unit">単位を %1$s に変更</string>
     <string name="unit_reps">回</string>
     <string name="record">記録する</string>
     <string name="record_side">%1$sを記録</string>
+    <string name="record_yesterday">昨日に記録</string>
+    <string name="record_side_yesterday">%1$sを昨日に記録</string>
     <string name="record_on_date">%1$sに記録</string>
     <string name="record_side_on_date">%1$sを%2$sに記録</string>
     <string name="exercise_unilateral_new">左右別に記録する（あとから変更できません）</string>

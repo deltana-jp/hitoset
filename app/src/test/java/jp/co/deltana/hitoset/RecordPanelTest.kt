@@ -12,11 +12,15 @@ import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
 import java.time.LocalDate
 import jp.co.deltana.hitoset.model.Draft
@@ -46,6 +50,7 @@ class RecordPanelTest {
         ex: Exercise = builtIn("bench-press"),
         side: Side? = null,
         date: LocalDate = today,
+        rows: List<SetRecord> = emptyList(),
         onRecord: (SetRecord) -> Unit = {}
     ) = compose.setContent {
         var draft by remember { mutableStateOf(initial) }
@@ -55,7 +60,7 @@ class RecordPanelTest {
                     ex = ex,
                     side = side,
                     date = date,
-                    rows = emptyList(),
+                    rows = rows,
                     saved = draft,
                     recording = false,
                     onDraftChange = { draft = it },
@@ -112,6 +117,75 @@ class RecordPanelTest {
         compose.onNodeWithText("決定").performClick()
         compose.onNodeWithText("決定").assertDoesNotExist()
         compose.onNodeWithContentDescription("回数 6").assertIsDisplayed()
+    }
+
+    private fun chip(label: String) = compose.onNode(hasText(label) and isSelectable())
+
+    @Test fun weightChipsFollowTheSheetUnitAndMatchTheNumericValue() {
+        val rows = listOf(10, 15, 20, 25, 30).mapIndexed { index, kg ->
+            testSet(index, today, weightMilli = kg * 1000L)
+        } + testSet(5, today, weightMilli = 45000, weightUnit = WeightUnit.LB)
+        var saved: SetRecord? = null
+        panel(Draft(weight = "20.0", reps = "8"), rows = rows) { saved = it }
+        compose.onNode(hasClickLabel("値を変える")).performClick()
+        chip("10 kg").assertDoesNotExist()
+        chip("15 kg").assertExists()
+        chip("20 kg").assertIsSelected()
+        chip("25 kg").assertExists()
+        chip("30 kg").assertExists()
+        chip("45 lb").assertDoesNotExist()
+        compose.onNodeWithText("単位を lb に変更").performScrollTo().performClick()
+        chip("20 kg").assertDoesNotExist()
+        chip("45 lb").performClick().assertIsSelected()
+        compose.onNodeWithText("重量（lb）").assertTextContains("45")
+        compose.onNodeWithText("決定").performClick()
+        compose.onNodeWithText("記録する").performClick()
+        compose.runOnIdle {
+            assertEquals(45000L, saved?.weightMilli)
+            assertEquals(WeightUnit.LB, saved?.weightUnit)
+        }
+    }
+
+    @Test fun switchingToAnUnusedUnitHidesAllWeightChips() {
+        panel(Draft(weight = "40", reps = "8"), rows = listOf(testSet(1, today)))
+        compose.onNode(hasClickLabel("値を変える")).performClick()
+        chip("40 kg").assertIsSelected()
+        compose.onNodeWithText("単位を lb に変更").performScrollTo().performClick()
+        compose.onNodeWithText("重量（lb）").assertTextContains("40")
+        compose.onNode(isSelectable()).assertDoesNotExist()
+    }
+
+    @Test fun bodyweightChipsClearAddedLoadAndDisappearWithoutMatchingHistory() {
+        val rows = listOf(3, 6, 9, 12).mapIndexed { index, kg ->
+            testSet(index, today, "pull-up", kg * 1000L)
+        }
+        panel(Draft(reps = "8"), ex = builtIn("pull-up"), rows = rows)
+        compose.onNode(hasClickLabel("値を変える")).performClick()
+        chip("自重").assertIsSelected()
+        chip("＋3 kg").assertDoesNotExist()
+        chip("＋6 kg").assertExists()
+        chip("＋9 kg").assertExists()
+        chip("＋12 kg").performClick().assertIsSelected()
+        compose.onNodeWithText("加重（kg・任意）").assertTextContains("12")
+        chip("自重").performClick().assertIsSelected()
+        compose.onNodeWithText("加重（kg・任意）").assertTextContains("")
+        compose.onNodeWithText("単位を lb に変更").performScrollTo().performClick()
+        compose.onNodeWithText("加重（lb・任意）").assertExists()
+        chip("自重").assertDoesNotExist()
+        chip("＋12 kg").assertDoesNotExist()
+        compose.onNodeWithText("単位を kg に変更").performScrollTo().performClick()
+        chip("自重").assertIsSelected()
+        chip("＋12 kg").assertExists()
+    }
+
+    @Test fun yesterdayUsesARelativeLabelForTheSelectedSide() {
+        panel(
+            Draft(weight = "20", reps = "10"),
+            ex = builtIn("one-arm-dumbbell-row"),
+            side = Side.RIGHT,
+            date = today.minusDays(1)
+        )
+        compose.onNodeWithText("右を昨日に記録").assertIsDisplayed()
     }
 
     @Test fun aPastDayNamesItsDateOnTheRecordButton() {
