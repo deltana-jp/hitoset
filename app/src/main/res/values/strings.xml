@@ -10,7 +10,6 @@
     <string name="close">Close</string>
     <string name="cancel">Cancel</string>
     <string name="ok">OK</string>
-    <string name="today_records">Today\'s sets</string>
     <string name="day_summary">%1$s · %2$s</string>
     <string name="set_number">Set %1$d</string>
     <string name="warmup_suffix">" · Warm-up"</string>
@@ -24,12 +23,17 @@
         <item quantity="one">%1$s × %2$d rep</item>
         <item quantity="other">%1$s × %2$d reps</item>
     </plurals>
+    <plurals name="set_run">
+        <item quantity="one">%1$s × %2$s rep</item>
+        <item quantity="other">%1$s × %2$s reps</item>
+    </plurals>
     <string name="editor_edit">Edit set</string>
     <string name="seconds_label">Time (seconds)</string>
     <string name="seconds_name">Seconds</string>
     <string name="weight_label">Weight (%1$s)</string>
     <string name="added_weight_label">Added weight (%1$s, optional)</string>
     <string name="weight_added">Bodyweight + %1$s %2$s</string>
+    <string name="added_weight_value">+%1$s %2$s</string>
     <string name="reps_label">Reps</string>
     <string name="warmup">Warm-up</string>
     <string name="check_input">Please check your input</string>
@@ -75,6 +79,11 @@
     <string name="settings">Settings</string>
     <string name="settings_back">Back to log</string>
     <string name="change_date">Change date</string>
+    <string name="previous_day">Previous day</string>
+    <string name="go_to_today">Today</string>
+    <string name="return_to_today">Return to today</string>
+    <string name="date_today">Today · %1$s</string>
+    <string name="date_yesterday">Yesterday · %1$s</string>
     <string name="delete_set_action">Delete %1$s, set %2$d</string>
     <string name="select_exercise_action">Switch to %1$s</string>
     <string name="back">Back</string>
@@ -84,7 +93,6 @@
     <string name="reference_date">Last %1$s</string>
     <string name="reference_set_group">%1$s × %2$s</string>
     <string name="summary_separator">" · "</string>
-    <string name="exercise_count">%1$s ×%2$d</string>
     <string name="history_empty">Days you log will appear here.</string>
     <string name="exercises_empty">Exercises you log will appear here. Tap one to see its progress.</string>
     <string name="exercise_last">Last %1$s · %2$s</string>
@@ -165,13 +173,23 @@
         <item quantity="one">%d set</item>
         <item quantity="other">%d sets</item>
     </plurals>
+    <plurals name="both_sides_set_count">
+        <item quantity="one">Left %1$d · Right %2$d set</item>
+        <item quantity="other">Left %1$d · Right %2$d sets</item>
+    </plurals>
+    <plurals name="exercise_count">
+        <item quantity="one">%d exercise</item>
+        <item quantity="other">%d exercises</item>
+    </plurals>
     <string name="side_set_count">%1$s %2$s</string>
     <string name="unit_kg">kg</string>
     <string name="unit_lb">lb</string>
-    <string name="weight_unit_label">Weight unit</string>
+    <string name="switch_unit">Change unit to %1$s</string>
     <string name="unit_reps">reps</string>
     <string name="record">Record</string>
     <string name="record_side">Record %1$s</string>
+    <string name="record_yesterday">Record for yesterday</string>
+    <string name="record_side_yesterday">Record %1$s for yesterday</string>
     <string name="record_on_date">Record for %1$s</string>
     <string name="record_side_on_date">Record %1$s for %2$s</string>
     <string name="exercise_unilateral_new">Record each side separately (cannot be changed later)</string>

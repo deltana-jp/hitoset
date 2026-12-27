@@ -41,6 +41,33 @@ fun inheritedWeightUnit(
     ?: lastWeightedSet(rows)?.weightUnit
     ?: fallback
 
+private fun newestFirst(rows: List<SetRecord>): Sequence<SetRecord> = sequence {
+    var blockStart = 0
+    while (blockStart < rows.size) {
+        val day = rows[blockStart].date
+        var blockEnd = blockStart + 1
+        while (blockEnd < rows.size && rows[blockEnd].date == day) blockEnd++
+        for (i in blockEnd - 1 downTo blockStart) yield(rows[i])
+        blockStart = blockEnd
+    }
+}
+
+fun recentWeights(
+    rows: List<SetRecord>,
+    exercise: Exercise,
+    onOrBefore: LocalDate,
+    unit: WeightUnit,
+    limit: Int
+): List<Pair<Long, WeightUnit>> {
+    if (exercise.kind.timed) return emptyList()
+    return newestFirst(rows)
+        .filter { it.exerciseId == exercise.id && it.date <= onOrBefore && it.weightUnit == unit }
+        .mapNotNull { it.weightMilli?.let { milli -> milli to unit } }
+        .distinct()
+        .take(limit)
+        .toList()
+}
+
 private const val DEFAULT_RECENT_LIMIT = 6
 
 // rows are ordered date DESC, createdAt ASC, rowid ASC, so scanning each date block backwards visits the most

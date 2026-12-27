@@ -16,6 +16,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModelProvider
 import java.time.Instant
 import java.util.TimeZone
+import jp.co.deltana.hitoset.model.WeightUnit
 import jp.co.deltana.hitoset.ui.WorkoutApp
 import jp.co.deltana.hitoset.ui.WorkoutTheme
 import jp.co.deltana.hitoset.ui.WorkoutViewModel
@@ -45,7 +46,7 @@ class DateBoundaryTest {
             compose.activity.setContent { WorkoutTheme { WorkoutApp(vm, now = { instant }) } }
         }
         await { vm.ready }
-        compose.onNodeWithText(ja("2026-10-06", "2026-10-06")).assertExists()
+        assertToday("2026-10-06")
     }
 
     @After fun restoreZone() {
@@ -55,7 +56,18 @@ class DateBoundaryTest {
         compose.onAllNodes(isRoot()).fetchSemanticsNodes()
         condition()
     }
+    private fun assertToday(date: String) {
+        compose.onNodeWithText("今日 ${ja(date, date, weekday = true)}").assertExists()
+        compose.onNodeWithText("今日").assertDoesNotExist()
+    }
+    private fun assertYesterday() {
+        compose.onNodeWithText(
+            "昨日 ${ja("2026-10-06", "2026-10-07", weekday = true)}"
+        ).assertExists()
+        compose.onNodeWithText("今日").assertExists()
+    }
     private fun advanceToMidnight() {
+        compose.runOnIdle { instant = Instant.parse("2026-10-07T00:00:01Z") }
         compose.mainClock.advanceTimeBy(1200)
         compose.waitForIdle()
     }
@@ -63,85 +75,91 @@ class DateBoundaryTest {
         compose.runOnIdle { compose.activity.sendBroadcast(Intent(action).apply(configure)) }
         compose.waitForIdle()
     }
-    private fun add(weight: String = "22.5") {
+    private fun enterBenchValues() {
         compose.startSet()
-        compose.enterValues("重量（kg）" to weight, "回数" to "10")
+        compose.enterValues("重量（kg）" to "22.5", "回数" to "10")
     }
-    private fun save(rows: Int) {
+    private fun save(rows: Int, button: String = "記録する") {
         await { !vm.recording }
-        compose.onNodeWithText("記録する").performClick()
+        compose.onNodeWithText(button).performClick()
         await { vm.error == null && vm.rows.size == rows }
     }
 
-    @Test fun midnightMovesInputToTheNewDay() {
-        add()
+    @Test fun midnightKeepsThePageAndSavesThereUntilReturningToToday() {
+        enterBenchValues()
         save(1)
-        assertEquals(ymd("2026-10-06"), vm.rows.single().date)
-        compose.runOnIdle { instant = Instant.parse("2026-10-07T00:00:01Z") }
         advanceToMidnight()
-        compose.onNodeWithText(ja("2026-10-07", "2026-10-07")).assertExists()
+        assertYesterday()
+        compose.awaitSetLines(1)
+        compose.onNodeWithText("記録する").assertDoesNotExist()
+        save(2, "昨日に記録")
+        assertEquals(List(2) { ymd("2026-10-06") }, vm.rows.map { it.date })
+
+        compose.onNodeWithText("今日").performClick()
+        assertToday("2026-10-07")
         compose.awaitSetLines(0)
-        add("30")
-        save(2)
-        assertEquals(listOf(ymd("2026-10-07"), ymd("2026-10-06")), vm.rows.map { it.date })
-        assertEquals(listOf(30000L, 22500L), vm.rows.map { it.weightMilli })
+        save(3)
+        assertEquals(ymd("2026-10-07"), vm.rows.first().date)
     }
 
-    @Test fun openValuesSheetKeepsPendingInputAcrossMidnightAndAppliesToNewDay() {
-        add()
+    @Test fun openValuesSheetKeepsPendingInputAndAppliesToTheOriginalDay() {
+        enterBenchValues()
         save(1)
         compose.onNode(hasClickLabel("値を変える")).performClick()
-        compose.onNodeWithText("重量（kg）").performTextReplacement("30")
-        compose.runOnIdle { instant = Instant.parse("2026-10-07T00:00:01Z") }
+        compose.onNodeWithText("単位を lb に変更").performClick()
+        compose.onNodeWithText("重量（lb）").performTextReplacement("65")
+        compose.onNodeWithText("回数").performTextReplacement("7")
         advanceToMidnight()
-        compose.onNodeWithText("決定").assertExists()
-        compose.onNodeWithText("重量（kg）").assertTextContains("30")
+        compose.onNodeWithText("重量（lb）").assertTextContains("65")
+        compose.onNodeWithText("回数").assertTextContains("7")
         compose.onNodeWithText("決定").performClick()
-        compose.onNodeWithText("30 kg").assertExists()
-        save(2)
-        assertEquals(listOf(ymd("2026-10-07"), ymd("2026-10-06")), vm.rows.map { it.date })
-        assertEquals(listOf(30000L, 22500L), vm.rows.map { it.weightMilli })
+        assertYesterday()
+        compose.onNodeWithText("65 lb").assertExists()
+        assertEquals(1, vm.rows.size)
+        save(2, "昨日に記録")
+        assertEquals(List(2) { ymd("2026-10-06") }, vm.rows.map { it.date })
+        assertEquals(listOf(22500L, 65000L), vm.rows.map { it.weightMilli })
+        assertEquals(listOf(WeightUnit.KG, WeightUnit.LB), vm.rows.map { it.weightUnit })
+        assertEquals(listOf(10, 7), vm.rows.map { it.reps })
     }
 
     @Test fun unrecordedExerciseKeepsValuesSheetInputAcrossMidnight() {
-        add()
+        enterBenchValues()
         save(1)
         compose.startSet("バーベルスクワット")
         compose.onNode(hasClickLabel("値を変える")).performClick()
         compose.onNodeWithText("重量（kg）").performTextReplacement("60")
         compose.onNodeWithText("回数").performTextReplacement("8")
-        compose.runOnIdle { instant = Instant.parse("2026-10-07T00:00:01Z") }
         advanceToMidnight()
         compose.onNodeWithText("重量（kg）").assertTextContains("60")
         compose.onNodeWithText("回数").assertTextContains("8")
         compose.onNodeWithText("決定").performClick()
-        save(2)
-        val squat = vm.rows.single { it.date == ymd("2026-10-07") }
-        assertEquals("barbell-squat", squat.exerciseId)
+        assertYesterday()
+        save(2, "昨日に記録")
+        val squat = vm.rows.single { it.exerciseId == "barbell-squat" }
+        assertEquals(ymd("2026-10-06"), squat.date)
         assertEquals(60000L, squat.weightMilli)
         assertEquals(8, squat.reps)
     }
 
-    @Test fun midnightMovesTheOpenPickerSelectionToTheNewDay() {
+    @Test fun midnightKeepsTheOpenPickerSelectionOnTheDisplayedDay() {
         compose.openPicker()
-        compose.runOnIdle { instant = Instant.parse("2026-10-07T00:00:01Z") }
         advanceToMidnight()
         compose.onNodeWithText("種目名で検索").assertExists()
         compose.startSet("ビハインドネックラットプルダウン")
-        assertEquals(mapOf(ymd("2026-10-07") to "behind-neck-lat-pulldown"), vm.selected)
+        assertEquals(mapOf(ymd("2026-10-06") to "behind-neck-lat-pulldown"), vm.selected)
     }
 
-    @Test fun exerciseCreatedAcrossMidnightIsSelectedOnTheNewDay() {
+    @Test fun exerciseCreatedAcrossMidnightIsSelectedOnTheDisplayedDay() {
         compose.openPicker()
         compose.onNodeWithText("種目名で検索").performTextReplacement("斜め懸垂")
         compose.onNodeWithText("新しい種目を作る").performClick()
         compose.onNodeWithText("自重×回数").performClick()
-        compose.runOnIdle { instant = Instant.parse("2026-10-07T00:00:01Z") }
         advanceToMidnight()
         compose.onNodeWithText("種目を保存").performClick()
         await { vm.selected.isNotEmpty() && vm.exercises.any { it.name == "斜め懸垂" } }
         val created = vm.exercises.single { it.name == "斜め懸垂" }
-        assertEquals(mapOf(ymd("2026-10-07") to created.id), vm.selected)
+        assertEquals(mapOf(ymd("2026-10-06") to created.id), vm.selected)
     }
 
     @Test fun midnightKeepsTheOpenPickerAndRecordsTheSelectionOnThePastDay() {
@@ -151,7 +169,6 @@ class DateBoundaryTest {
         compose.onNodeWithText(ja("2026-10-05", "2026-10-06", weekday = true)).performClick()
         compose.openPicker()
         compose.onNodeWithText("種目名で検索").assertExists()
-        compose.runOnIdle { instant = Instant.parse("2026-10-07T00:00:01Z") }
         advanceToMidnight()
         compose.onNodeWithText("種目名で検索").assertExists()
         compose.startSet("バーベルスクワット")
@@ -164,22 +181,26 @@ class DateBoundaryTest {
         assertEquals(60000L, squat.weightMilli)
     }
 
-    @Test fun timezoneChangesTodayInBothDirectionsWithoutRedatingSavedRows() {
+    @Test fun timezoneChangeClampsAFuturePageWithoutRedatingSavedRows() {
         compose.runOnIdle { instant = Instant.parse("2026-10-07T00:30:00Z") }
         notifySystem(Intent.ACTION_TIME_CHANGED)
-        compose.onNodeWithText(ja("2026-10-07", "2026-10-07")).assertExists()
-        add()
+        assertYesterday()
+        compose.onNodeWithText("今日").performClick()
+        assertToday("2026-10-07")
+        enterBenchValues()
         save(1)
         // Even if the broadcast arrives before TimeZone.setDefault updates, the intent extra switches today.
         notifySystem(Intent.ACTION_TIMEZONE_CHANGED) {
             putExtra("time-zone", "America/Los_Angeles")
         }
-        compose.onNodeWithText(ja("2026-10-06", "2026-10-06")).assertExists()
+        assertToday("2026-10-06")
         assertEquals(ymd("2026-10-07"), vm.rows.single().date)
         compose.awaitSetLines(0)
         compose.runOnIdle { TimeZone.setDefault(TimeZone.getTimeZone("Asia/Tokyo")) }
         notifySystem(Intent.ACTION_TIMEZONE_CHANGED) { putExtra("time-zone", "Asia/Tokyo") }
-        compose.onNodeWithText(ja("2026-10-07", "2026-10-07")).assertExists()
+        assertYesterday()
+        compose.onNodeWithText("今日").performClick()
+        assertToday("2026-10-07")
         compose.awaitSetLines(1)
         assertEquals(ymd("2026-10-07"), vm.rows.single().date)
     }
@@ -187,13 +208,17 @@ class DateBoundaryTest {
     @Test fun dateChangedBroadcastRefreshesTodayAndNextDayResumeKeepsPastDayAndCalendar() {
         compose.runOnIdle { instant = Instant.parse("2026-10-27T08:00:00Z") }
         notifySystem(Intent.ACTION_DATE_CHANGED)
-        compose.onNodeWithText(ja("2026-10-27", "2026-10-27")).assertExists()
+        compose.onNodeWithText(ja("2026-10-06", "2026-10-27", weekday = true)).assertExists()
+        compose.onNodeWithText("今日").performClick()
+        assertToday("2026-10-27")
         compose.onNode(hasClickLabel("日付を変える")).performClick()
         compose.onNode(
             hasText("26日", substring = true) and hasClickAction() and hasAnyAncestor(isDialog())
         ).performClick()
         compose.onNodeWithText("OK").performClick()
-        compose.onNodeWithText(ja("2026-10-26", "2026-10-27", weekday = true)).performClick()
+        compose.onNodeWithText(
+            "昨日 ${ja("2026-10-26", "2026-10-27", weekday = true)}"
+        ).performClick()
         compose.onNodeWithText("OK").assertExists()
         compose.activityRule.scenario.moveToState(Lifecycle.State.STARTED)
         compose.runOnIdle { instant = Instant.parse("2026-10-28T08:00:00Z") }
@@ -202,6 +227,6 @@ class DateBoundaryTest {
         compose.onNodeWithText("OK").performClick()
         compose.onNodeWithText(ja("2026-10-26", "2026-10-28", weekday = true)).assertExists()
         compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
-        compose.onNodeWithText(ja("2026-10-28", "2026-10-28")).assertExists()
+        assertToday("2026-10-28")
     }
 }

@@ -8,6 +8,7 @@ import jp.co.deltana.hitoset.R
 object Rules {
     // The years a set may be dated in; the date picker caps selection at today within this span.
     val years = 1900..2100
+    val MIN_DATE: LocalDate = LocalDate.of(years.first, 1, 1)
 
     const val MAX_REPS = 10_000
     const val MAX_SECONDS = 86_400

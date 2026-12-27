@@ -25,7 +25,7 @@ fun durationText(seconds: Long): UiText = if (seconds >= 60) {
     text(R.string.duration_sec, seconds)
 }
 
-private fun SetRecord.loadLabel(kind: Kind): UiText = when {
+fun SetRecord.loadLabel(kind: Kind): UiText = when {
     weightMilli == null -> text(R.string.weight_bodyweight)
 
     kind == Kind.BODYWEIGHT -> text(
@@ -78,4 +78,24 @@ fun referenceSetGroups(sets: List<SetRecord>, kind: Kind): List<UiText> {
         }
     }
     return groups
+}
+
+// Left before right, each side in recorded order; a run ends where the side, load or warm-up changes.
+fun setRuns(sets: List<SetRecord>): List<List<SetRecord>> {
+    val runs = mutableListOf<MutableList<SetRecord>>()
+    for (set in sets.sortedBy { it.side }) {
+        val previous = runs.lastOrNull()?.last()
+        if (
+            previous != null &&
+            previous.side == set.side &&
+            previous.weightMilli == set.weightMilli &&
+            previous.weightUnit == set.weightUnit &&
+            previous.warmup == set.warmup
+        ) {
+            runs.last().add(set)
+        } else {
+            runs.add(mutableListOf(set))
+        }
+    }
+    return runs
 }

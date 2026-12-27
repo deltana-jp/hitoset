@@ -56,6 +56,7 @@ import jp.co.deltana.hitoset.model.SetRecord
 import jp.co.deltana.hitoset.model.Side
 import jp.co.deltana.hitoset.model.WeightUnit
 import jp.co.deltana.hitoset.model.durationText
+import jp.co.deltana.hitoset.model.recentWeights
 import jp.co.deltana.hitoset.model.text
 import jp.co.deltana.hitoset.model.toRecord
 
@@ -86,6 +87,10 @@ import jp.co.deltana.hitoset.model.toRecord
     if (date == LocalToday.current) {
         return sideLabel?.let { stringResource(R.string.record_side, it) }
             ?: stringResource(R.string.record)
+    }
+    if (date == LocalToday.current.minusDays(1)) {
+        return sideLabel?.let { stringResource(R.string.record_side_yesterday, it) }
+            ?: stringResource(R.string.record_yesterday)
     }
     val day = dateText(date)
     return sideLabel?.let { stringResource(R.string.record_side_on_date, it, day) }
@@ -155,6 +160,7 @@ fun RecordPanel(
             side = side,
             date = date,
             initialDraft = draft,
+            rows = rows,
             onApply = {
                 onDraftChange(it)
                 editing = false
@@ -205,11 +211,16 @@ private fun ValuesSheet(
     side: Side?,
     date: LocalDate,
     initialDraft: Draft,
+    rows: List<SetRecord>,
     onApply: (Draft) -> Unit,
     onDismiss: () -> Unit
 ) {
     var draft by rememberSaveable(stateSaver = DraftSaver) { mutableStateOf(initialDraft) }
     var error by remember { mutableStateOf<FieldError?>(null) }
+    val weights = remember(rows, exercise, date, draft.weightUnit) {
+        val limit = if (exercise.kind == Kind.BODYWEIGHT) 3 else 4
+        recentWeights(rows, exercise, date, draft.weightUnit, limit)
+    }
 
     fun applyIfValid() {
         try {
@@ -253,7 +264,8 @@ private fun ValuesSheet(
                         draft = it
                         error = null
                     },
-                    error = { field -> error?.textFor(field) }
+                    error = { field -> error?.textFor(field) },
+                    recentWeights = weights
                 )
                 error?.textFor(SetField.OTHER)?.let {
                     Text(it.str(), color = MaterialTheme.colorScheme.error)

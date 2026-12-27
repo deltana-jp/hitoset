@@ -14,8 +14,10 @@ import jp.co.deltana.hitoset.model.WeightUnit
 import jp.co.deltana.hitoset.model.exercisesByLastRecorded
 import jp.co.deltana.hitoset.model.inheritedWeightUnit
 import jp.co.deltana.hitoset.model.recentExercises
+import jp.co.deltana.hitoset.model.recentWeights
 import jp.co.deltana.hitoset.model.recordChoices
 import jp.co.deltana.hitoset.model.referenceSets
+import jp.co.deltana.hitoset.model.setRuns
 import jp.co.deltana.hitoset.model.sideNumbers
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
@@ -372,6 +374,64 @@ class ModelTest {
         assertEquals(exercises.take(6).reversed().map { it.id }, before)
         val today = listOf(row(day, exercises[6].id), row(day, exercises[0].id))
         assertEquals(before, recordChoices(today + past, builtIns, day).map { it.id })
+    }
+
+    @Test fun recentWeightsFiltersBeforeTakingDistinctLoadsInRecordingOrder() {
+        val date = ymd("2026-10-15")
+        val bench = builtIn("bench-press")
+        val rows = listOf(
+            testSet(9, date.plusDays(1), weightMilli = 90000),
+            testSet(4, date, weightMilli = 40000),
+            testSet(5, date, weightMilli = 50000),
+            testSet(6, date, weightMilli = 40000),
+            testSet(7, date, weightMilli = 50000, weightUnit = WeightUnit.LB),
+            testSet(8, date, "barbell-squat", 80000),
+            testSet(1, date.minusDays(1), weightMilli = 10000),
+            testSet(2, date.minusDays(1), weightMilli = 20000),
+            testSet(3, date.minusDays(1), weightMilli = 30000)
+        )
+        assertEquals(
+            listOf(40000L, 50000L, 30000L, 20000L).map { it to WeightUnit.KG },
+            recentWeights(rows, bench, date, WeightUnit.KG, limit = 4)
+        )
+        assertEquals(
+            listOf(50000L to WeightUnit.LB),
+            recentWeights(rows, bench, date, WeightUnit.LB, limit = 4)
+        )
+    }
+
+    @Test fun recentWeightsSkipsPlainBodyweightAndTimedExercises() {
+        val date = ymd("2026-10-15")
+        val pullUp = builtIn("pull-up")
+        val rows = listOf(
+            testSet(1, date, pullUp.id, 12000),
+            testSet(2, date, pullUp.id, null)
+        )
+        assertEquals(
+            listOf(12000L to WeightUnit.KG),
+            recentWeights(rows, pullUp, date, WeightUnit.KG, limit = 3)
+        )
+        assertTrue(recentWeights(rows, pullUp, date, WeightUnit.LB, limit = 3).isEmpty())
+        for (kind in listOf(Kind.TIME, Kind.CARDIO)) {
+            val timed = pullUp.copy(kind = kind)
+            assertTrue(recentWeights(rows, timed, date, WeightUnit.KG, limit = 4).isEmpty())
+        }
+    }
+
+    @Test fun runsKeepOnlyConsecutiveSetsWithTheSameLoadUnitAndWarmupStatus() {
+        val date = ymd("2026-10-15")
+        val sets = listOf(
+            testSet(1, date, warmup = true),
+            testSet(2, date),
+            testSet(3, date, reps = 7),
+            testSet(4, date, weightUnit = WeightUnit.LB),
+            testSet(5, date),
+            testSet(6, date, weightMilli = 50000),
+            testSet(7, date)
+        )
+        val runs = setRuns(sets)
+        assertEquals(sets, runs.flatten())
+        assertEquals(listOf(1, 2, 1, 1, 1, 1), runs.map { it.size })
     }
 
     @Test fun recentKeepsLatestFirstWithoutDuplicates() {

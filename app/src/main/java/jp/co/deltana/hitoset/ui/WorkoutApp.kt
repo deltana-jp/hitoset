@@ -7,23 +7,24 @@ import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -33,6 +34,7 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.TopAppBarScrollBehavior
@@ -53,14 +55,21 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
 import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -73,6 +82,7 @@ import jp.co.deltana.hitoset.data.ProgressSource
 import jp.co.deltana.hitoset.model.CUSTOM_ID_PREFIX
 import jp.co.deltana.hitoset.model.Exercise
 import jp.co.deltana.hitoset.model.Progress
+import jp.co.deltana.hitoset.model.Rules
 import jp.co.deltana.hitoset.model.SetRecord
 import jp.co.deltana.hitoset.model.inheritedWeightUnit
 
@@ -114,8 +124,8 @@ private sealed interface Screen {
         override val showsBottomTabs get() = false
     }
 
-    data object Today : Screen {
-        override val key = "record"
+    data class Record(val date: LocalDate) : Screen {
+        override val key get() = "record-$date"
         override val isRecordScreen get() = true
     }
 
@@ -152,6 +162,7 @@ fun WorkoutApp(
     // An open draft keeps the date it was started on; today follows midnight, clock and timezone changes.
     val today = rememberToday(now)
     var tab by rememberSaveable(stateSaver = enumSaver(Tab.RECORD)) { mutableStateOf(Tab.RECORD) }
+    var recordDate by rememberSaveable(stateSaver = LocalDateSaver) { mutableStateOf(today) }
     var settings by rememberSaveable { mutableStateOf(false) }
     var day by rememberSaveable(stateSaver = NullableLocalDateSaver) {
         mutableStateOf<LocalDate?>(null)
@@ -173,7 +184,7 @@ fun WorkoutApp(
         progressExercise != null -> Screen.Progress(progressExercise)
         settings -> Screen.Settings
         shownDay != null -> Screen.Day(shownDay)
-        tab == Tab.RECORD -> Screen.Today
+        tab == Tab.RECORD -> Screen.Record(recordDate)
         else -> Screen.History
     }
 
@@ -186,26 +197,28 @@ fun WorkoutApp(
         day?.let { screens.removeState(Screen.Day.keyOf(it)) }
         day = null
     }
+    fun showRecordDate(date: LocalDate) {
+        if (date == recordDate) return
+        if (recordDate != today) screens.removeState(Screen.Record(recordDate).key)
+        recordDate = date
+    }
     fun openDay(date: LocalDate) {
-        if (date == today) {
+        if (tab == Tab.RECORD || date == today) {
             closeDay()
+            showRecordDate(date)
             tab = Tab.RECORD
         } else {
             if (day != date) closeDay()
             day = date
         }
     }
-    var previousToday by rememberSaveable(stateSaver = LocalDateSaver) { mutableStateOf(today) }
-    LaunchedEffect(today) {
-        if (previousToday != today) {
-            val prevSelected = vm.selected[previousToday]
-            if (prevSelected != null && vm.selected[today] == null) vm.select(today, prevSelected)
-            previousToday = today
-        }
+    LaunchedEffect(today, recordDate) {
+        if (recordDate > today) showRecordDate(today)
     }
 
     BackHandler(settings) { settings = false }
     BackHandler(day != null) { closeDay() }
+    BackHandler(screen is Screen.Record && recordDate != today) { showRecordDate(today) }
     // The record tab is where the app starts, so it is also the last screen before Back leaves the app.
     BackHandler(screen == Screen.History) { tab = Tab.RECORD }
     // Last, so it is handled first: the progress page sits above the screen it was opened from.
@@ -264,7 +277,8 @@ fun WorkoutApp(
                     onCloseSettings = { settings = false },
                     onCloseDay = { closeDay() },
                     onOpenSettings = { settings = true },
-                    onPickDay = { pickingFrom = it }
+                    onPickDay = { pickingFrom = it },
+                    onShowRecordDate = { showRecordDate(it) }
                 )
             },
             bottomBar = {
@@ -272,7 +286,14 @@ fun WorkoutApp(
                 if (screen.showsBottomTabs) {
                     WorkoutBottomBar(
                         selectedTab = tab,
-                        onSelectTab = { tab = it }
+                        canReturnToToday = tab == Tab.RECORD && recordDate != today,
+                        onSelectTab = { selected ->
+                            if (selected == Tab.RECORD && tab == Tab.RECORD) {
+                                showRecordDate(today)
+                            } else {
+                                tab = selected
+                            }
+                        }
                     )
                 }
             }
@@ -298,15 +319,13 @@ fun WorkoutApp(
                     WorkoutScreenBody(
                         screen = screen,
                         vm = vm,
-                        // Switching dates before the selection is copied would reset the open values sheet.
-                        today = previousToday,
                         snack = snack,
                         onPickOther = { pickerOpen = true },
                         onEditSet = { editingSet = it.id },
                         onOpenDay = { openDay(it) },
                         onOpenProgress = {
                             val source = when (screen) {
-                                Screen.Today -> ProgressSource.RECORD
+                                is Screen.Record -> ProgressSource.RECORD
                                 is Screen.Day -> ProgressSource.DAY
                                 else -> ProgressSource.HISTORY
                             }
@@ -324,7 +343,7 @@ fun WorkoutApp(
             vm = vm,
             today = today,
             pickingFrom = pickingFrom,
-            pickerDate = if (pickerOpen) shownDay ?: today else null,
+            pickerDate = if (pickerOpen) shownDay ?: recordDate else null,
             exerciseDraft = exerciseDraft,
             editingSetId = editingSet,
             onDismissPickingDay = { pickingFrom = null },
@@ -351,76 +370,92 @@ private fun WorkoutTopBar(
     onCloseSettings: () -> Unit,
     onCloseDay: () -> Unit,
     onOpenSettings: () -> Unit,
-    onPickDay: (LocalDate) -> Unit
+    onPickDay: (LocalDate) -> Unit,
+    onShowRecordDate: (LocalDate) -> Unit
 ) {
     TopAppBar(
         scrollBehavior = scrollBehavior,
         title = {
-            if (screen is Screen.Day) {
-                DateTitle(screen.date, enabled = ready) { onPickDay(screen.date) }
-            } else {
-                val title = when (screen) {
-                    is Screen.Progress -> screen.exercise.label()
-                    Screen.Settings -> stringResource(R.string.settings)
-                    Screen.Today -> stringResource(R.string.today_records)
-                    else -> stringResource(R.string.tab_history)
+            when (screen) {
+                is Screen.Day -> DateTitle(
+                    dateText(screen.date, weekday = true),
+                    enabled = ready
+                ) { onPickDay(screen.date) }
+
+                is Screen.Record -> {
+                    val style = MaterialTheme.typography.titleMedium
+                    DateTitle(
+                        relativeDateText(screen.date),
+                        enabled = ready,
+                        style = style.copy(lineBreak = LineBreak.Heading),
+                        autoSize = TextAutoSize.StepBased(
+                            minFontSize = 11.sp,
+                            maxFontSize = style.fontSize
+                        )
+                    ) { onPickDay(screen.date) }
                 }
-                Text(
-                    title,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.semantics { heading() }
-                )
+
+                is Screen.Progress -> BarTitle(screen.exercise.label())
+
+                Screen.Settings -> BarTitle(stringResource(R.string.settings))
+
+                Screen.History -> BarTitle(stringResource(R.string.tab_history))
             }
         },
         navigationIcon = {
             when (screen) {
                 is Screen.Progress -> BackButton(R.string.back, onCloseProgress)
+
                 Screen.Settings -> BackButton(R.string.settings_back, onCloseSettings)
+
                 is Screen.Day -> BackButton(R.string.back, onCloseDay)
-                Screen.Today, Screen.History -> {}
+
+                is Screen.Record -> BarAction(
+                    R.drawable.ic_previous,
+                    R.string.previous_day,
+                    enabled = screen.date > Rules.MIN_DATE
+                ) { onShowRecordDate(screen.date.minusDays(1)) }
+
+                Screen.History -> {}
             }
         },
         actions = {
-            when (screen) {
-                is Screen.Progress, Screen.Settings, is Screen.Day, Screen.History -> {}
-
-                Screen.Today -> {
-                    TodayDate(today, enabled = ready) { onPickDay(today) }
-                    BarAction(R.drawable.ic_settings, R.string.settings, onClick = onOpenSettings)
+            if (screen is Screen.Record) {
+                if (screen.date != today) {
+                    val returnLabel = stringResource(R.string.return_to_today)
+                    TextButton(
+                        onClick = { onShowRecordDate(today) },
+                        modifier = Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                            .semantics { contentDescription = returnLabel },
+                        contentPadding = PaddingValues(horizontal = 8.dp)
+                    ) {
+                        Text(stringResource(R.string.go_to_today), maxLines = 1)
+                    }
                 }
+                BarAction(R.drawable.ic_settings, R.string.settings, onClick = onOpenSettings)
             }
         }
     )
 }
 
 @Composable
-private fun TodayDate(today: LocalDate, enabled: Boolean, onClick: () -> Unit) {
-    Row(
-        Modifier.heightIn(min = 48.dp)
-            .clip(RoundedCornerShape(8.dp))
-            .clickable(
-                enabled = enabled,
-                onClickLabel = stringResource(R.string.change_date),
-                role = Role.Button,
-                onClick = onClick
-            )
-            .padding(horizontal = 8.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Icon(
-            painterResource(R.drawable.ic_calendar),
-            contentDescription = null,
-            modifier = Modifier.size(18.dp),
-            tint = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        Spacer(Modifier.width(8.dp))
-        Text(dateText(today), style = MaterialTheme.typography.titleMedium)
-    }
+private fun BarTitle(text: String) {
+    Text(
+        text,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+        modifier = Modifier.semantics { heading() }
+    )
 }
 
 @Composable
-private fun DateTitle(date: LocalDate, enabled: Boolean, onClick: () -> Unit) {
+private fun DateTitle(
+    text: String,
+    enabled: Boolean,
+    style: TextStyle = LocalTextStyle.current,
+    autoSize: TextAutoSize? = null,
+    onClick: () -> Unit
+) {
     Row(
         Modifier.heightIn(min = 48.dp)
             .clip(RoundedCornerShape(8.dp))
@@ -432,9 +467,15 @@ private fun DateTitle(date: LocalDate, enabled: Boolean, onClick: () -> Unit) {
             ),
         verticalAlignment = Alignment.CenterVertically
     ) {
+        var wrap by remember(text, LocalConfiguration.current) { mutableStateOf(false) }
         Text(
-            dateText(date, weekday = true),
-            maxLines = 1,
+            text,
+            style = style,
+            autoSize = autoSize,
+            maxLines = if (wrap) 2 else 1,
+            onTextLayout = { result ->
+                if (autoSize != null && result.isLineEllipsized(0)) wrap = true
+            },
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f, fill = false).semantics { heading() }
         )
@@ -447,7 +488,12 @@ private fun DateTitle(date: LocalDate, enabled: Boolean, onClick: () -> Unit) {
 }
 
 @Composable
-private fun WorkoutBottomBar(selectedTab: Tab, onSelectTab: (Tab) -> Unit) {
+private fun WorkoutBottomBar(
+    selectedTab: Tab,
+    canReturnToToday: Boolean,
+    onSelectTab: (Tab) -> Unit
+) {
+    val returnLabel = stringResource(R.string.return_to_today)
     NavigationBar {
         Tab.entries.forEach { destination ->
             NavigationBarItem(
@@ -456,7 +502,20 @@ private fun WorkoutBottomBar(selectedTab: Tab, onSelectTab: (Tab) -> Unit) {
                 icon = {
                     Icon(painterResource(destination.icon), contentDescription = null)
                 },
-                label = { Text(stringResource(destination.label)) }
+                label = { Text(stringResource(destination.label)) },
+                // A selected tab is not exposed as clickable, so a click label would never be announced.
+                modifier = if (destination == Tab.RECORD && canReturnToToday) {
+                    Modifier.semantics {
+                        customActions = listOf(
+                            CustomAccessibilityAction(returnLabel) {
+                                onSelectTab(Tab.RECORD)
+                                true
+                            }
+                        )
+                    }
+                } else {
+                    Modifier
+                }
             )
         }
     }
@@ -466,7 +525,6 @@ private fun WorkoutBottomBar(selectedTab: Tab, onSelectTab: (Tab) -> Unit) {
 private fun WorkoutScreenBody(
     screen: Screen,
     vm: WorkoutViewModel,
-    today: LocalDate,
     snack: SnackbarHostState,
     onPickOther: () -> Unit,
     onEditSet: (SetRecord) -> Unit,
@@ -506,7 +564,7 @@ private fun WorkoutScreenBody(
             onFeedbackAddressCopied = vm::feedbackAddressCopied
         )
 
-        Screen.Today -> RecordFor(today)
+        is Screen.Record -> RecordFor(screen.date)
 
         is Screen.Day -> RecordFor(screen.date)
 
@@ -616,8 +674,13 @@ private fun WorkoutOverlays(
 }
 
 @Composable
-private fun BarAction(@DrawableRes icon: Int, @StringRes label: Int, onClick: () -> Unit) {
-    IconButton(onClick = onClick) {
+private fun BarAction(
+    @DrawableRes icon: Int,
+    @StringRes label: Int,
+    enabled: Boolean = true,
+    onClick: () -> Unit
+) {
+    IconButton(onClick = onClick, enabled = enabled) {
         Icon(painterResource(icon), contentDescription = stringResource(label))
     }
 }

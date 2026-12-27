@@ -225,7 +225,7 @@ class ProgressScreenTest {
             "推定1RM 約 54 kg（${ja("2026-11-03", today)} の 45 kg × 6回から）"
         ).assertExists()
         compose.onNodeWithContentDescription(
-            "最大重量の推移。2日分。最初 40 kg、最新 45 kg、最高 45 kg"
+            "最大重量のグラフ。2日分。最初 40 kg、最新 45 kg、最高 45 kg"
         ).assertExists()
         compose.onNodeWithText("${ja("2026-11-03", today)}・45 kg").assertExists()
         compose.onNodeWithTag("chart").performTouchInput { click(centerLeft) }
@@ -253,7 +253,7 @@ class ProgressScreenTest {
 
     @Test fun oneDayExplainsTheMissingChart() {
         show(bench, listOf(testSet(1, ymd("2026-11-01"))))
-        compose.onNodeWithText("2日分の記録がたまると、ここに推移のグラフが出ます。").assertExists()
+        compose.onNodeWithText("2日分の記録がたまると、ここにグラフが出ます。").assertExists()
         compose.onNodeWithTag("chart").assertDoesNotExist()
     }
 }
@@ -284,7 +284,7 @@ class CoreFeaturesFlowTest {
         compose.awaitSetLines(1)
         compose.onAllNodesWithText("斜め懸垂")[0].assertExists()
         compose.onNodeWithContentDescription("回数 7").assertExists()
-        compose.onNodeWithText("推移").performClick()
+        compose.onNodeWithText("グラフ").performClick()
         compose.onNodeWithText("自己ベスト（最大回数）").assertExists()
         compose.onNodeWithText("7回").assertExists()
         compose.onNodeWithContentDescription("戻る").performClick()

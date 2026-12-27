@@ -13,16 +13,16 @@
 
 ## スクリーンショット
 
-| 記録画面 | 推移グラフ | 履歴一覧 | ダークテーマ |
+| 記録画面 | グラフ | 履歴一覧 | ダークテーマ |
 | :---: | :---: | :---: | :---: |
-| <img src="docs/images/01-record.png" alt="記録画面" width="200" /> | <img src="docs/images/02-progress.png" alt="推移グラフ" width="200" /> | <img src="docs/images/03-history.png" alt="履歴一覧" width="200" /> | <img src="docs/images/04-dark.png" alt="ダークテーマ" width="200" /> |
+| <img src="docs/images/01-record.png" alt="記録画面" width="200" /> | <img src="docs/images/02-progress.png" alt="グラフ" width="200" /> | <img src="docs/images/03-history.png" alt="履歴一覧" width="200" /> | <img src="docs/images/04-dark.png" alt="ダークテーマ" width="200" /> |
 
 ## 主な機能
 
 - 種目を選ぶと前回のセット内容を引き継ぎ、インターバル中に 1 タップで手早く記録できます。
 - 記録画面にその日の他種目も一覧でき、日付を切り替えれば過去日もそのまま記録できます。セット行は左スワイプで削除でき、「元に戻す」に対応しています。
 - 重量×回数、自重×回数（加重対応）、キープ時間、有酸素（分・秒）の 4 種類の記録形式に対応しています。ワンハンド／片脚種目の左右別記録やウォームアップ区分も扱えます。
-- 日付別・種目別の履歴、自己ベスト、推移グラフ、推定 1RM（Epley 式）を表示します。
+- 日付別・種目別の履歴、自己ベスト、グラフ、推定 1RM（Epley 式）を表示します。
 - 記録はオフラインで端末内（Room / SQLite）に保存され、アカウント登録は不要です。JSON ファイルでの手動バックアップ・復元と Android 自動バックアップに対応しています。
 - 日本語／英語（Android 13 以降のアプリ別言語設定）、ライト／ダークテーマ、テーマ付きアイコン、TalkBack に対応しています。
 
